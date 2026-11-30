@@ -75,8 +75,8 @@ describe('UI Foundation Batch 5D — Rates', () => {
       'divisionOverrides.length', 'marginLabel(item)',
       'materialLevelCostBand(guide.rules, rule)', 'guide.slabPricingMultiplier',
       'historyCount', 'addRateItem(nextCategory)',
-      '<RateBook />', '<CatalogAddToQuoteButton',
-      "kind: 'rate'", '<CatalogQuoteInsert',
+      '<RateBook />', '<CatalogQuoteLauncher',
+      "source={{kind:'rate',item}}",
       '<MobileCatalogReferenceCard', '<MobileCatalogFilterSheet',
       '<MobileCatalogToolsSheet',
     ]) expect(page, `Rate behavior changed: ${required}`).toContain(required);

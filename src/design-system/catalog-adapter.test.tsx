@@ -15,7 +15,7 @@ describe('UI Foundation Batch 5A — Catalog shell', () => {
       { id: 'sinks', label: 'Sinks', description: 'Models & variants' },
       { id: 'other', label: 'Other', description: 'Accessories & shop inputs' },
       { id: 'rates', label: 'Rates', description: 'Labor & pricing rules' },
-      { id: 'suppliers', label: 'Suppliers', description: 'Sources & price lists' },
+      { id: 'tags', label: 'Tags', description: 'Material classifications' },
     ];
     const html = renderToStaticMarkup(<SectionTabs items={items} selected="rates"
       onSelect={() => {}} aria-label="Catalog sections" className="catalog-section-nav" />);
@@ -24,7 +24,7 @@ describe('UI Foundation Batch 5A — Catalog shell', () => {
     expect(html).toContain('aria-current="page"');
     expect((html.match(/aria-current="page"/g) ?? [])).toHaveLength(1);
     expect((html.match(/type="button"/g) ?? [])).toHaveLength(5);
-    expect(html).toContain('Suppliers');
+    expect(html).toContain('Tags');
   });
 
   it('composes the shared header and coming-soon panel without an extra global toolbar', () => {
@@ -41,13 +41,15 @@ describe('UI Foundation Batch 5A — Catalog shell', () => {
     expect(panel).toContain('Accessories &amp; shop inputs');
   });
 
-  it('keeps all five Catalog sections and their existing workspaces mounted', () => {
+  it('routes all five current Catalog sections and retains legacy Suppliers navigation', () => {
     for (const required of [
-      "id: 'materials'", "id: 'sinks'", "id: 'other'", "id: 'rates'", "id: 'suppliers'",
-      '<WorkspaceHeader', '<SectionTabs', '<Panel',
+      "id: 'materials'", "id: 'sinks'", "id: 'other'", "id: 'rates'", "id: 'tags'",
+      '<WorkspaceHeader', '<SectionTabs',
       "onSelect={next=>{setCatalogSearch('');setSection(next);}}", 'sectionScrollRef.current.scrollTop = 0',
-      'MaterialsWorkspace embedded', 'SinksWorkspace embedded',
-      'RatesWorkspace embedded', '<SuppliersWorkspace externalQuery={catalogSearch} />',
+      'MaterialsWorkspace embedded', '<CatalogSinksWorktable', '<CatalogOtherWorktable',
+      'RatesWorkspace embedded', '<CatalogTagsWorkspace externalQuery={catalogSearch} />',
+      "label:'Suppliers · Connections',onClick:openSuppliers", "setView('dashboard')",
+      "catalogSection:'materials'",
       'catalog-section-host',
     ]) {
       expect(page, `Catalog shell lost: ${required}`).toContain(required);
@@ -63,7 +65,7 @@ describe('UI Foundation Batch 5A — Catalog shell', () => {
 
   it('preserves mobile drawer navigation and the touch-first browsing workspace', () => {
     expect(chrome).toContain('catalogSection');
-    expect(chrome).toContain('setCatalogSection');
+    expect(page).toContain('onMobileTabChange={value=>{setCatalogSearch(\'\');setSection(value as typeof section);}}');
     expect(chrome).toContain('mobile-app-drawer');
     expect(chrome).toContain("view === 'catalog'");
     expect(css).toContain('(orientation: landscape) and (max-height: 520px) and (pointer: coarse)');

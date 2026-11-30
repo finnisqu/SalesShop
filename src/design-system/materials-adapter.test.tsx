@@ -71,7 +71,7 @@ describe('UI Foundation Batch 5B — Materials', () => {
       'setBrandFilter', 'setFinishFilter', 'setThicknessFilter',
       'setPinnedKeys', 'restoreScrollAnchor', 'renderVariantBrowser',
       'materialPurchaseCostPerSf', 'materialPurchaseSlabCost',
-      '<CatalogAddToQuoteButton', '<CatalogQuoteInsert',
+      '<CatalogQuoteLauncher', "source={{kind:'material',material,variantId:variant.id}}",
       '<MaterialRateBook query={query}', '<SupplierImportLauncher',
       'mobileFilterOpen', 'mobileToolsOpen',
     ]) {

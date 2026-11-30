@@ -63,7 +63,7 @@ describe('Catalog to Quote worktable and cloud parity',()=>{
   expect(modal).toContain('if(insertPending.current)return');
   expect(modal).toContain('insertPending.current=true;setInserting(true)');
   expect(modal).toContain('committed=true;');
-  expect(modal).toContain('if(!committed){insertPending.current=false;setInserting(false)}');
+  expect(modal).toContain('if(!committed){insertPending.current=false;setInserting(false);}');
   expect(modal).toContain('catalogQuoteWholeUnits(source)');
  });
  it('round-trips private OTHER catalog snapshots using existing rate_reference JSONB',()=>{

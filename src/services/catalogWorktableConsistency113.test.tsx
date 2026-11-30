@@ -10,7 +10,7 @@ describe('Batch #113 — Catalog worktable and shared interaction parity',()=>{
   expect(menu).toContain('items[index-1]?.section!==item.section');
   expect(menu).toContain('aria-pressed={item.active===undefined?undefined:item.active}');
   expect(src('workspace-header-standard.css')).toContain('line-height:1.27!important');
-  expect(src('components/QuotesMobileBeta.tsx')).toContain("section:'Document types'");
+  expect(src('components/QuotesMobileBeta.tsx')).toContain('className="qmb-records-document-type">Document type');
   expect(src('components/TasksWorkspace.tsx')).toContain("section:'Due date filters'");
  });
  it('uses full worktables for Sink and Other catalogs with physical variants and pin boards',()=>{
@@ -42,7 +42,7 @@ describe('Batch #113 — Catalog worktable and shared interaction parity',()=>{
   }
   expect(other).toContain('Variant notes');
   expect(otherStore).toContain('other_catalog');
-  expect(src('supabase/migrations/20261112141430_catalog_other_worktable.sql'))
+  expect(src('../supabase/migrations/20261112141430_catalog_other_worktable.sql'))
    .toContain('other_catalog jsonb not null');
  });
  it('retains existing Quote picking but removes repetitive Add to Quote row actions',()=>{

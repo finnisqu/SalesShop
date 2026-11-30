@@ -44,8 +44,9 @@ describe('Batch #117 — all five Catalog worktables paginate consistently',()=>
   const css=src('catalog-product-worktable.css');
   const chrome=src('components/WorktableChrome.tsx');
   expect(view).toContain('<WorktablePagination');
-  expect(chrome).toContain('{range.first}–{range.last} of {total}');
+  expect(chrome).toContain('{range.first}–{range.last} of {safeTotal}');
   expect(chrome).toContain('disabled={range.page<=1}');
+  expect(chrome).toContain("aria-label={label+' per page'}");
   expect(chrome).toContain('disabled={range.page>=range.pageCount}');
   expect(css).toContain('Batch 117: one usable Materials-style pagination band');
   expect(css).toContain('.catalog-pagination-size');

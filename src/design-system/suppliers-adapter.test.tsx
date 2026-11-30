@@ -73,7 +73,7 @@ describe('UI Foundation Batch 5E — Suppliers',()=>{
 
   it('applies scoped token pairs to supplier navigation, records, editors and mobile details',()=>{
     for(const rule of [
-      '.sales-app.view-catalog .supplier-workbench','--ss-supplier-card',
+      '.sales-app:is(.view-catalog,.view-dashboard) .supplier-workbench','--ss-supplier-card',
       '--ss-supplier-ink','--ss-supplier-muted','--ss-supplier-border',
       '.supplier-foundation-search','.supplier-nav-list','.supplier-record',
       '.supplier-edit-grid','.supplier-foundation-profile-fields',

@@ -6,45 +6,21 @@
  */
 import {createClient} from '@supabase/supabase-js';
 
-const required=(name)=>{
-  const value=process.env[name]?.trim();
-  if(!value)throw new Error(`Missing staging-only environment variable: ${name}`);
-  return value;
-};
-const url=required('STAGING_SUPABASE_URL');
-const publicKey=required('STAGING_SUPABASE_ANON_KEY');
-const orgId=required('STAGING_ORG_ID');
-if(required('STAGING_RELEASE_ACK')!=='disposable-auth-fixtures')
-  throw new Error('Refusing real-auth tests without explicit disposable fixture acknowledgement.');
-const parsed=new URL(url);
-if(parsed.protocol!=='https:'||!parsed.hostname.endsWith('.supabase.co')||
-  parsed.hostname==='pvchgibllozuwickhfqz.supabase.co')
-  throw new Error('Refusing non-Supabase or production SalesShop endpoint.');
+import {assert,readStagingConfig,withStagingClients} from './staging-fixtures.mjs';
 
-const fixture={
-  privateQuoteA:required('STAGING_PRIVATE_QUOTE_A'),
-  privateQuoteB:required('STAGING_PRIVATE_QUOTE_B'),
-  sharedQuoteA:required('STAGING_SHARED_QUOTE_A'),
-  privateCompanyA:required('STAGING_PRIVATE_COMPANY_A'),
-  privateContactA:required('STAGING_PRIVATE_CONTACT_A'),
-  privateProjectA:required('STAGING_PRIVATE_PROJECT_A'),
-  privateActivityA:required('STAGING_PRIVATE_ACTIVITY_A'),
-  signedSignatureId:required('STAGING_SIGNED_SIGNATURE_ID'),
+const keys={
+ privateQuoteA:'STAGING_PRIVATE_QUOTE_A', privateQuoteB:'STAGING_PRIVATE_QUOTE_B',
+ sharedQuoteA:'STAGING_SHARED_QUOTE_A', privateCompanyA:'STAGING_PRIVATE_COMPANY_A',
+ privateContactA:'STAGING_PRIVATE_CONTACT_A', privateProjectA:'STAGING_PRIVATE_PROJECT_A',
+ privateActivityA:'STAGING_PRIVATE_ACTIVITY_A', signedSignatureId:'STAGING_SIGNED_SIGNATURE_ID',
 };
-const roles=['owner','admin','salesperson_a','salesperson_b','viewer','outsider'];
-const assert=(check,message)=>{if(!check)throw new Error(message);};
-const clients={};
-const sessions={};
-for(const role of roles){
-  const upper=role.toUpperCase();
-  const email=required(`STAGING_${upper}_EMAIL`);
-  const password=required(`STAGING_${upper}_PASSWORD`);
-  const client=createClient(url,publicKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-  const {data,error}=await client.auth.signInWithPassword({email,password});
-  assert(!error&&data.user&&data.session,`Failed to authenticate staging ${role} fixture`);
-  clients[role]=client;
-  sessions[role]=data.session;
-}
+const config=readStagingConfig(process.env,Object.values(keys));
+const {url,publicKey,orgId}=config;
+const fixture=Object.fromEntries(Object.entries(keys).map(([key,name])=>[key,config.fixtures[name]]));
+assert(new Set([fixture.privateQuoteA,fixture.privateQuoteB,fixture.sharedQuoteA]).size===3,
+ 'Private and shared quote fixtures must be distinct.');
+
+await withStagingClients(config,createClient,async({clients,sessions})=>{
 // All fixture IDs are TEST ONLY. Never display names, snapshots, or emails.
 async function rowVisible(role,table,id){
   const {data,error}=await clients[role].from(table).select('id').eq('organization_id',orgId).eq('id',id).maybeSingle();
@@ -137,5 +113,5 @@ for(const role of ['salesperson_b','owner','admin','viewer','outsider']){
   assert(records.length===0,`${role} can read salesperson A private Deal roles`);
 }
 
-for(const client of Object.values(clients))await client.auth.signOut();
+});
 console.log('PASS: staging JWT role matrix — quotes, CRM, grants, Deal roles and signed-only Shop Outcomes.');

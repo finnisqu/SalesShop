@@ -25,7 +25,8 @@ describe('Private Deal contact role permissions gate',()=>{
   });
   it('requires a real signed-in staging role-matrix read gate for private Deal labels',()=>{
     const staged=readFileSync(join(process.cwd(),'scripts/security/staging-role-matrix.mjs'),'utf8');
-    expect(staged).toContain("parsed.hostname==='pvchgibllozuwickhfqz.supabase.co'");
+    expect(staged).toContain("readStagingConfig(process.env");
+    expect(staged).toContain("withStagingClients(config,createClient");
     expect(staged).toContain("from('deal_contact_roles')");
     expect(staged).toContain('privateRolesForA.length===1');
     expect(staged).toContain("sessions.salesperson_a.user.id");

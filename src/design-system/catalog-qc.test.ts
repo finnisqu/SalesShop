@@ -119,12 +119,12 @@ describe('UI Foundation Batch 6 — Catalog-wide QC',()=>{
     const material=load('../components/MaterialsWorkspace.tsx');
     const sink=load('../components/SinksWorkspace.tsx');
     const supplier=load('../components/SuppliersWorkspace.tsx');
-    expect(material).toContain('<CatalogAddToQuoteButton');
+    expect(material).toContain('<CatalogQuoteLauncher');
     expect(material).toContain('resolveStockMaterialCostReference');
     expect(sink).toContain('addVariant(selected.id)');
-    expect(sink).toContain('<CatalogAddToQuoteButton');
+    expect(load('../components/CatalogSinksWorktable.tsx')).toContain('<CatalogQuoteLauncher');
     expect(rate).toContain('materialLevelCostBand');
-    expect(rate).toContain('<CatalogAddToQuoteButton');
+    expect(rate).toContain('<CatalogQuoteLauncher');
     expect(supplier).toContain('createRulesFromPublished(');
     expect(supplier).toContain('mergeSupplierProfiles(');
     expect(supplier).toContain('fetchSupplierImportPublicationHistory(200)');

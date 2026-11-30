@@ -2,6 +2,14 @@ name: Supabase Staging Privacy Role Matrix
 
 on:
   workflow_dispatch:
+    inputs:
+      matrix:
+        description: Choose the disposable staging fixture set
+        type: choice
+        options:
+          - private-records
+          - privileged-reads
+        default: private-records
 
 permissions:
   contents: read
@@ -20,11 +28,13 @@ jobs:
           node-version: 22
       # The repository has no npm lockfile; npm ci would fail before the privacy matrix.
       - run: npm install --no-audit --no-fund
-      - name: Validate real signed-in users, direct RLS and Shop Outcomes
+      - name: Validate selected real-Auth permission matrix
         env:
           STAGING_RELEASE_ACK: disposable-auth-fixtures
+          STAGING_PROJECT_REF: ${{ secrets.STAGING_PROJECT_REF }}
           STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
           STAGING_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          STAGING_OUTSIDER_ORG_ID: ${{ secrets.STAGING_OUTSIDER_ORG_ID }}
           STAGING_ORG_ID: ${{ secrets.STAGING_ORG_ID }}
           STAGING_OWNER_EMAIL: ${{ secrets.STAGING_OWNER_EMAIL }}
           STAGING_OWNER_PASSWORD: ${{ secrets.STAGING_OWNER_PASSWORD }}
@@ -46,4 +56,13 @@ jobs:
           STAGING_PRIVATE_PROJECT_A: ${{ secrets.STAGING_PRIVATE_PROJECT_A }}
           STAGING_PRIVATE_ACTIVITY_A: ${{ secrets.STAGING_PRIVATE_ACTIVITY_A }}
           STAGING_SIGNED_SIGNATURE_ID: ${{ secrets.STAGING_SIGNED_SIGNATURE_ID }}
-        run: node scripts/security/staging-role-matrix.mjs
+          STAGING_INVITE_TOKEN: ${{ secrets.STAGING_INVITE_TOKEN }}
+          STAGING_INVITE_ID: ${{ secrets.STAGING_INVITE_ID }}
+          STAGING_TRANSFER_REQUEST_ID: ${{ secrets.STAGING_TRANSFER_REQUEST_ID }}
+          STAGING_MATRIX: ${{ inputs.matrix }}
+        run: |
+          case "$STAGING_MATRIX" in
+            private-records) node scripts/security/staging-role-matrix.mjs ;;
+            privileged-reads) node scripts/security/staging-privileged-reads.mjs ;;
+            *) echo "Invalid staging matrix selection"; exit 1 ;;
+          esac

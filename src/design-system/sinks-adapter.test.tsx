@@ -45,12 +45,14 @@ describe('UI Foundation Batch 5C — Sinks', () => {
       'selected.variants.length > 1', 'window.confirm',
       'variant.internalCost', 'variant.sellPrice', 'variant.effectiveDate',
       'variant.history.length > 1', 'variant.default', 'variant.ada',
-      'CatalogAddToQuoteButton', "kind: 'sink'", 'CatalogQuoteInsert',
       'setMobileToolsOpen(true)', 'setExpandedMobileSinkId',
       'MobileCatalogReferenceCard', 'MobileCatalogToolsSheet',
     ]) {
       expect(page, `Sinks feature missing: ${required}`).toContain(required);
     }
+    const worktable=readFileSync(new URL('../components/CatalogSinksWorktable.tsx', import.meta.url), 'utf8');
+    expect(worktable).toContain('model.active&&variant.active&&<CatalogQuoteLauncher');
+    expect(worktable).toContain("source={{kind:'sink',model,variantId:variant.id}}");
     expect(page).toContain('priceMeta=');
     expect(page).toContain('priceAriaLabel=');
   });

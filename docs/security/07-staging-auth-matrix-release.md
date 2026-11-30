@@ -2,6 +2,14 @@
 
 **Status:** Security test script and manual GitHub Actions workflow committed; no Supabase branch created, no live SQL applied, no test logins provisioned, no Edge Function deployed.
 
+## November 30 follow-up
+
+This is the proposed **private-record** cutover matrix, not the current live
+organization-sharing policy. See [privileged RPC audit and staging read
+gate](08-privileged-rpc-audit-2026-11-30.md) for the current policy comparison,
+new manual matrix choice, and additional `STAGING_PROJECT_REF` and
+`STAGING_OUTSIDER_ORG_ID` prerequisites. No real Auth run is implied.
+
 ## Cost / permission gate
 
 The connected SalesShop Supabase organization reports a **development-branch cost of $0.01344 per hour** at the time of the check. A Supabase branch may accrue charges while it exists. Before creating the branch, ask the workspace owner to acknowledge the cost and select the existing SalesShop Supabase organization (`zwlgeicjqtvxfbldvrvh`) and project (`pvchgibllozuwickhfqz`), then use the Supabase tool's actual cost confirmation flow. Never treat a broad "continue development" message as approval for a billable recurring resource.
@@ -38,7 +46,7 @@ Historical unassigned CRM/quotes are an explicit admin-only recovery category; n
 
 `scripts/security/staging-role-matrix.mjs`:
 - fails before calling any service unless all fixture values exist;
-- refuses invalid hostnames and the exact live SalesShop Supabase hostname;
+- refuses nonmatching project endpoints, privileged keys, the exact live SalesShop project ref, duplicate identities and mismatched organization roles;
 - signs in through six **real** staging Auth users, not simulated `auth.uid()` transaction roles;
 - directly checks PostgREST visible rows and `can_access_quote` read/edit RPC;
 - checks signed-only Shop Outcomes membership and response allowlist;
