@@ -32,12 +32,25 @@
  #sales-quote-print-root .qpp-print-sheet .customer-quote-paper{padding:25px 20px;min-height:780px;}
 }
 @page{size:letter;margin:.55in;}
+/* Chromium 131+ supports author-defined page margin boxes. Empty boxes
+ * replace the six native header/footer positions without changing paper
+ * size, margins or pagination. Keep this scoped to the quote print portal;
+ * other workspaces retain their existing printing behavior. */
+@page sales-quote-print{
+ size:letter;margin:.55in;
+ @top-left{content:"";}
+ @top-center{content:"";}
+ @top-right{content:"";}
+ @bottom-left{content:"";}
+ @bottom-center{content:"";}
+ @bottom-right{content:"";}
+}
 @media print{
  html:has(body.sales-quote-print-active),body.sales-quote-print-active{
   height:auto!important;min-height:0!important;overflow:visible!important;
   background:white!important;margin:0!important;padding:0!important;}
  body.sales-quote-print-active>*:not(#sales-quote-print-root){display:none!important;}
- #sales-quote-print-root.qpp-overlay{position:static!important;display:block!important;
+ #sales-quote-print-root.qpp-overlay{page:sales-quote-print;position:static!important;display:block!important;
   inset:auto!important;width:auto!important;height:auto!important;min-height:0!important;
   background:white!important;margin:0!important;padding:0!important;overflow:visible!important;}
  #sales-quote-print-root .qpp-dialog{display:block!important;width:auto!important;
