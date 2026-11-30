@@ -140,21 +140,21 @@ export function PersonRecordPage({ contactId, onBack, backLabel }: { contactId: 
   const associatedOwnCompany=isInternal?ownCompany:undefined;
 
   return <><RecordPageLayout entityType="person" recordKey={person.id} title={displayName} onBack={onBack} backLabel={backLabel}
-    subtitle={[person.title, isInternal?(ownCompany?.name??'Our Organization'):related.company?.name].filter(Boolean).join(' · ') || 'Contact'}
+    companyName={isInternal?(ownCompany?.name??'Our Organization'):related.company?.name}
     badge={isInternal?<span>Internal contact</span>:null}
      headerShortcuts={<>
        {person.email&&<a href={'mailto:'+person.email.trim()} aria-label={'Email '+displayName} title="Email Person"><RecordContactIcon374 kind="email"/></a>}
        {person.phone&&<a href={'tel:'+person.phone.replace(/[^0-9+*#]/g,'')} aria-label={'Call '+displayName} title="Call Person"><RecordContactIcon374 kind="call"/></a>}
        {person.phone&&<a href={'sms:'+person.phone.replace(/[^0-9+*#]/g,'')} aria-label={'Text '+displayName} title="Text Person"><RecordContactIcon374 kind="text"/></a>}
-       {canEditRecord&&<button type="button" title="Log Activity with this Person"
-         aria-label={'Log Activity with '+displayName}
-         onClick={()=>openActivityComposer({associations:[{
-          type:'contact',id:person.id,label:'Person · '+displayName,
-         }]})}><RecordContactIcon374 kind="activity"/></button>}
      </>}
     actions={<>
       {canEditRecord&&!isOurOrgContact(person,companies)&&<RecordActionsMenu
     onDelete={async()=>{await useCrmStore.getState().deleteContact(person.id);onBack();}}/>}
+      {canEditRecord&&<button type="button" className="sales-log-launcher" title="Log Activity with this Person"
+         aria-label={'Log Activity with '+displayName}
+         onClick={()=>openActivityComposer({associations:[{
+          type:'contact',id:person.id,label:'Person · '+displayName,
+         }]})}>Log Activity</button>}
     <QuickCreate context={{kind:'person',id:person.id,name:displayName}} launcherLabel="+ New"/>
     </>}
     left={<>

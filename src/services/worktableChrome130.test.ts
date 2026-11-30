@@ -1,6 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {readFileSync} from 'node:fs';
-import {worktableStoredSort} from './worktableSortPreference';
+import {connectionDirectoryDefaultSort,worktableStoredSort} from './worktableSortPreference';
 import {worktablePageRange,WORKTABLE_PAGE_SIZES,DEFAULT_WORKTABLE_PAGE_SIZE}
  from '../components/WorktableChrome';
 
@@ -23,6 +23,42 @@ describe('Batch #130 — common Records/Catalog worktable chrome',()=>{
   const chrome=src('components/WorktableChrome.tsx');
   expect(chrome).toContain("(item.section??'')+':'+item.label+':'+index");
  });
+
+ it('defaults core CRM entity lists to newest created without changing task, activity or document workflows',()=>{
+  for(const directory of ['companies','people','deals']){
+   expect(connectionDirectoryDefaultSort(directory)).toEqual({key:'created',reverse:true});
+  }
+  expect(connectionDirectoryDefaultSort('tasks')).toEqual({key:'due',reverse:false});
+  expect(connectionDirectoryDefaultSort('activity')).toEqual({key:'occurred',reverse:true});
+  expect(connectionDirectoryDefaultSort('documents')).toEqual({key:'updated',reverse:true});
+  expect(connectionDirectoryDefaultSort('pages')).toEqual({key:'updated',reverse:true});
+  expect(connectionDirectoryDefaultSort('tags')).toEqual({key:'name',reverse:false});
+ });
+ it('migrates the legacy auto-saved default once, not a named view or other explicit sort',()=>{
+  const fallback=connectionDirectoryDefaultSort('people');
+  const allowed=['name','created','updated'];
+  const legacy='{"key":"name","reverse":false}';
+  expect(worktableStoredSort(legacy,fallback,allowed,true)).toEqual(fallback);
+  expect(worktableStoredSort(legacy,fallback,allowed,false)).toEqual({key:'name',reverse:false});
+  expect(worktableStoredSort('{"key":"name","reverse":false,"version":2}',fallback,allowed,true))
+   .toEqual({key:'name',reverse:false});
+  expect(worktableStoredSort('{"key":"name","reverse":true}',fallback,allowed,true))
+   .toEqual({key:'name',reverse:true});
+  expect(worktableStoredSort('{"key":"updated","reverse":true}',fallback,allowed,true))
+   .toEqual({key:'updated',reverse:true});
+  const table=src('components/ConnectionsTable.tsx');
+  expect(table).toContain("!localStorage.getItem(recordViewsScope+':selected')");
+  expect(table).toContain('reverse:sortState.reverse,version:2');
+ });
+ it('uses actual creation timestamps rather than Updated or localized date labels',()=>{
+  const records=src('components/Connections.tsx');
+  for(const [directory,record] of [['company','c'],['people','c'],['deal','d']]){
+   const rows=records.slice(records.indexOf('const '+directory+'TableRows='));
+   expect(rows.slice(0,rows.indexOf('const ',10))).toContain('created:Date.parse('+record+'.createdAt)||0');
+  }
+  expect(records.match(/\{key:'created',label:'Created'\}/g)).toHaveLength(3);
+ });
+
  it('clamps stale, fractional and invalid pagination values to valid table slices',()=>{
   expect(worktablePageRange(83,0,50).page).toBe(1);
   expect(worktablePageRange(83,1.9,50).page).toBe(1);

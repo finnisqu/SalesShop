@@ -21,7 +21,7 @@ export function RecordProperty({ label, children }: { label: string; children: R
 
 /** Reusable entity record shell: one scroll surface, three responsive information regions. */
 export function RecordPageLayout({
-  entityType, recordKey, recordTypeLabel, collectionLabel, title, subtitle, badge, headerShortcuts, actions, onBack, backLabel='Records', left, center, right,
+  entityType, recordKey, recordTypeLabel, collectionLabel, title, companyName, badge, headerShortcuts, actions, onBack, backLabel='Records', left, center, right,
 }: {
   entityType: 'company' | 'person' | 'project';
   /** Stable database ID: reset editor state on record changes, not renaming. */
@@ -29,7 +29,8 @@ export function RecordPageLayout({
   recordTypeLabel?: string;
   collectionLabel?: string;
   title: string;
-  subtitle?: ReactNode;
+  /** Associated company is context, not a redundant record-type label. */
+  companyName?: string;
   badge?: ReactNode;
   headerShortcuts?:ReactNode;
   actions?: ReactNode;
@@ -60,14 +61,15 @@ export function RecordPageLayout({
       <span aria-current="page">{title}</span>
     </nav>
     <header className="connections-record-header">
-      <div className="connections-record-heading">
-        <span className="connections-record-type">{recordTypeLabel ?? (entityType === 'project' ? 'Deal' : entityType)}</span>
-        <h1>{title}</h1>
-        {subtitle && <p>{subtitle}</p>}
-        {headerShortcuts && <div className="ss-record-header-shortcuts">{headerShortcuts}</div>}
-        {badge && <div className="connections-record-badges">{badge}</div>}
+      {companyName && <p className="connections-record-company">{companyName}</p>}
+      <div className="connections-record-title-row">
+        <div className="connections-record-heading">
+          <h1>{title}</h1>
+          {headerShortcuts && <div className="ss-record-header-shortcuts">{headerShortcuts}</div>}
+          {badge && <div className="connections-record-badges">{badge}</div>}
+        </div>
+        {actions && <div className="connections-record-actions ss-record-page-actions">{actions}</div>}
       </div>
-      {actions && <div className="connections-record-actions ss-record-page-actions">{actions}</div>}
     </header>
     <nav className="connections-record-jump-nav" aria-label="Jump to record section">
       <button type="button" onClick={() => jumpTo('details')}>Details</button>

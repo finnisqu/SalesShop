@@ -33,6 +33,41 @@ describe('Connections record layout parity', () => {
     });
   }
 
+
+  it('places company context above a shared inline identity and action row', () => {
+    const html = renderToStaticMarkup(<RecordPageLayout entityType="person"
+      title="Sample person" companyName="Example company"
+      headerShortcuts={<><a href="mailto:test@example.com">Email</a><a href="tel:5551234">Call</a></>}
+      actions={<><button>More</button><button>Log Activity</button><button>+ New</button></>}
+      onBack={() => {}} left={null} center={null} right={null} />);
+    const header=html.slice(html.indexOf('<header class="connections-record-header">'),html.indexOf('</header>'));
+    expect(header).toContain('<p class="connections-record-company">Example company</p><div class="connections-record-title-row">');
+    expect(header).toContain('<h1>Sample person</h1><div class="ss-record-header-shortcuts">');
+    expect(header).toContain('</div></div><div class="connections-record-actions ss-record-page-actions">');
+    expect(header).toContain('<button>More</button><button>Log Activity</button><button>+ New</button>');
+    expect(header).not.toContain('connections-record-type');
+  });
+  it('omits a generic eyebrow when a record has no associated company', () => {
+    const html=renderToStaticMarkup(<RecordPageLayout entityType="person" title="Independent contact"
+      onBack={()=>{}} left={null} center={null} right={null}/>);
+    expect(html).not.toContain('connections-record-company');
+    expect(html).not.toContain('connections-record-type');
+    expect(html).toContain('aria-label="person record"');
+  });
+  it('keeps Person activity association and permission guard in the labeled action slot',()=>{
+    const person=readFileSync(new URL('./PersonRecordPage.tsx',import.meta.url),'utf8');
+    const shortcuts=person.slice(person.indexOf('headerShortcuts={'),person.indexOf('actions={<>'));
+    expect(shortcuts).toContain('kind="email"');
+    expect(shortcuts).toContain('kind="call"');
+    expect(shortcuts).toContain('kind="text"');
+    expect(shortcuts).not.toContain('kind="activity"');
+    const actions=person.slice(person.indexOf('actions={<>'),person.indexOf('left={<>'));
+    expect(actions).toContain('canEditRecord&&<button');
+    expect(actions).toContain("type:'contact',id:person.id");
+    expect(actions.indexOf('<RecordActionsMenu')).toBeLessThan(actions.indexOf('>Log Activity</button>'));
+    expect(actions.indexOf('>Log Activity</button>')).toBeLessThan(actions.indexOf('<QuickCreate'));
+  });
+
   it('moves keyboard focus with the three mobile section jumps',()=>{
     const layout=readFileSync(new URL('./RecordPageLayout.tsx',import.meta.url),'utf8');
     expect(layout).toContain('element.focus({ preventScroll: true })');

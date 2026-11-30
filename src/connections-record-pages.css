@@ -15,17 +15,22 @@
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:250px;
 }
 .sales-app.view-dashboard .connections-record-header{
-  display:flex;gap:16px;align-items:center;justify-content:space-between;
+  display:flex;flex-direction:column;gap:4px;align-items:stretch;
   padding:0 0 16px;border-bottom:1px solid var(--ss-connections-border,var(--ss-border));
 }
-.sales-app.view-dashboard .connections-record-heading{display:grid;gap:7px;min-width:0}
-.sales-app.view-dashboard .connections-record-type{
-  text-transform:uppercase;letter-spacing:.09em;font-size:11px;font-weight:800;
+.sales-app.view-dashboard .connections-record-title-row{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;min-width:0;
+}
+.sales-app.view-dashboard .connections-record-heading{
+ display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0;flex:1 1 240px;
+}
+.sales-app.view-dashboard .connections-record-company{
+  margin:0;font-size:12px;font-weight:650;overflow-wrap:anywhere;
   color:var(--ss-connections-muted,var(--ss-text-muted));
 }
 .sales-app.view-dashboard .connections-record-heading h1{
   margin:0;font:700 clamp(22px,2.6vw,32px)/1.16 var(--ss-font-editorial,Georgia,serif);
-  overflow-wrap:anywhere;color:var(--ss-connections-ink,var(--ss-text));
+  min-width:0;max-width:100%;overflow-wrap:anywhere;color:var(--ss-connections-ink,var(--ss-text));
 }
 .sales-app.view-dashboard .connections-record-heading p{margin:0;font-size:12px;color:var(--ss-connections-muted,var(--ss-text-muted))}
 .sales-app.view-dashboard .connections-record-badges,.sales-app.view-dashboard .connections-record-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
@@ -501,7 +506,7 @@
 }
 :root[data-sales-theme] .sales-app.view-dashboard .connections-record-header{
  gap:9px!important;min-height:0!important;
- align-items:end!important;padding:1px 0 9px!important;
+ align-items:stretch!important;padding:1px 0 9px!important;
 }
 :root[data-sales-theme] .sales-app.view-dashboard .connections-record-heading{
  gap:3px;min-width:0;
@@ -516,7 +521,7 @@
  padding:3px 8px;font-size:10px;
 }
 :root[data-sales-theme] .sales-app.view-dashboard .connections-record-actions{
- align-self:end;align-items:center;gap:6px;flex-wrap:wrap;
+ align-self:center;align-items:center;gap:6px;flex-wrap:wrap;
 }
 :root[data-sales-theme] .sales-app.view-dashboard .connections-record-actions>button,
 :root[data-sales-theme] .sales-app.view-dashboard .connections-record-actions
@@ -526,7 +531,7 @@
 /* Person title stays visible; these shortcuts are independent from the
  * header's edit/unlink operations and never imply an Activity was logged. */
 :root[data-sales-theme] .sales-app.view-dashboard .ss-record-header-shortcuts{
- display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:2px 0 1px;
+ display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex:0 0 auto;max-width:100%;margin:0;
 }
 :root[data-sales-theme] .sales-app.view-dashboard .ss-record-header-shortcuts :is(a,button){
  display:inline-flex;align-items:center;justify-content:center;
@@ -603,21 +608,21 @@
  >.connections-record-header{
  order:1!important;position:relative!important;inset:auto!important;
  transform:none!important;float:none!important;flex:0 0 auto!important;
- box-sizing:border-box;display:flex!important;align-items:end!important;
- justify-content:space-between!important;flex-wrap:wrap;
- gap:10px!important;height:auto!important;min-height:0!important;
+ box-sizing:border-box;display:flex!important;flex-direction:column!important;align-items:stretch!important;
+ justify-content:flex-start!important;
+ gap:4px!important;height:auto!important;min-height:0!important;
  max-height:none!important;margin:0!important;padding:3px 0 10px!important;
 }
 :root[data-sales-theme] .sales-app.view-dashboard .connections-record-page
  >.connections-record-header .connections-record-heading{
  position:static!important;transform:none!important;inset:auto!important;
- display:grid!important;gap:4px!important;
- min-width:170px;flex:1 1 220px;align-content:start;
+ display:flex!important;flex-wrap:wrap;align-items:center;gap:8px!important;
+ min-width:0;flex:1 1 240px;
 }
 :root[data-sales-theme] .sales-app.view-dashboard .connections-record-page
- >.connections-record-header .connections-record-type{
+ >.connections-record-header .connections-record-company{
  position:static!important;transform:none!important;
- display:block!important;line-height:1.25!important;
+ display:block!important;line-height:1.25!important;margin:0!important;
 }
 :root[data-sales-theme] .sales-app.view-dashboard .connections-record-page
  >.connections-record-header h1{
@@ -707,5 +712,44 @@
  :root[data-sales-theme] .sales-app.view-dashboard
  .connections-record-page>.connections-record-columns{
   height:auto!important;min-height:0!important;
+ }
+}
+
+
+/* Compact record identity: company context sits over one title/action row. */
+:root[data-sales-theme] .sales-app.view-dashboard .connections-record-title-row
+ >.connections-record-actions{
+ display:flex;align-self:center;align-items:center;flex:0 1 auto;
+ justify-content:flex-end;max-width:100%;gap:6px;
+}
+:root[data-sales-theme] .sales-app.view-dashboard .connections-record-title-row
+ >.connections-record-actions>button,
+:root[data-sales-theme] .sales-app.view-dashboard .connections-record-title-row
+ >.connections-record-actions .ss-record-actions-menu>summary{
+ box-sizing:border-box;height:36px;min-height:36px;padding:7px 10px;
+ white-space:nowrap;
+}
+:root[data-sales-theme] .sales-app.view-dashboard .connections-record-title-row
+ >.connections-record-actions>.sales-log-launcher{
+ background:var(--ss-theme-card);color:var(--ss-theme-ink);
+ border-color:var(--ss-theme-border);
+}
+:root[data-sales-theme] .sales-app.view-dashboard .connections-record-title-row
+ >.connections-record-actions>.sales-log-launcher:hover{
+ background:var(--ss-theme-tint);
+}
+@media(max-width:700px), (orientation:landscape) and (max-height:520px) and (pointer:coarse){
+ :root[data-sales-theme] .sales-app.view-dashboard .connections-record-title-row
+ >.connections-record-heading{flex-basis:100%;}
+ :root[data-sales-theme] .sales-app.view-dashboard .connections-record-title-row
+ >.connections-record-actions{width:100%;justify-content:flex-start;}
+ :root[data-sales-theme] .sales-app.view-dashboard .connections-record-title-row
+ >.connections-record-actions>button{
+  width:auto;flex:0 1 auto;min-height:44px;height:44px;
+ }
+ :root[data-sales-theme] .sales-app.view-dashboard .connections-record-title-row
+ >.connections-record-actions .ss-record-actions-menu>summary{min-height:44px;height:44px;}
+ :root[data-sales-theme] .sales-app.view-dashboard .ss-record-header-shortcuts :is(a,button){
+  width:44px;height:44px;min-width:44px;min-height:44px;
  }
 }

@@ -14,7 +14,7 @@ import {WorkspaceChromeIcon} from './WorkspaceChromeIcon';
 import {TrashIcon} from './TrashIcon';
 import {CatalogPagination,DEFAULT_CATALOG_PAGE_SIZE,CATALOG_PAGE_SIZES,catalogPageRange} from './CatalogPagination';
 import {WorktableFilterMenu,WorktablePagination,WorktableSurface,WorktableSelectPageCheckbox,WorktableHorizontalHint} from './WorktableChrome';
-import {worktableStoredSort} from '../services/worktableSortPreference';
+import {connectionDirectoryDefaultSort,worktableStoredSort} from '../services/worktableSortPreference';
 import {useWorktableDirectoryState} from './useWorktableDirectoryState';
 import {useAuthStore} from '../store/authStore';
 import {recordViewsStorageKey,readSavedRecordViews,createSavedRecordView,
@@ -82,16 +82,12 @@ export function ConnectionsTable({tableKey,columns,rows,onOpen,onRecordEdit,onBu
  const [bulkEditing,setBulkEditing]=useWorktableDirectoryState(tableKey,()=>false);
  const [bulkTaskEditing,setBulkTaskEditing]=useWorktableDirectoryState(tableKey,()=>false);
  const [mobileBulkMode,setMobileBulkMode]=useWorktableDirectoryState(tableKey,()=>false);
- const defaultSort=()=>{
-  const key=tableKey==='activity'?'occurred':
-    tableKey==='documents'||tableKey==='pages'?'updated':
-    tableKey==='tasks'?'due':'name';
-  return {key,reverse:tableKey==='documents'||tableKey==='pages'||tableKey==='activity'};
- };
+ const defaultSort=()=>connectionDirectoryDefaultSort(tableKey);
  const readSort=()=>{
   const fallback=defaultSort();
   try{return worktableStoredSort(localStorage.getItem(storage(tableKey,'sort')),
-    fallback,[...columns.map(c=>c.key),fallback.key]);}
+    fallback,[...columns.map(c=>c.key),fallback.key],
+    !localStorage.getItem(recordViewsScope+':selected'));}
   catch{return fallback;}
  };
  // Carry the source table's identity with its sort so changing Records tabs
@@ -120,7 +116,7 @@ export function ConnectionsTable({tableKey,columns,rows,onOpen,onRecordEdit,onBu
  useEffect(()=>{if(catalogPagination)setPage(1);},[catalogPagination,catalogPaginationKey]);
  useEffect(()=>{
   try{localStorage.setItem(storage(sortState.tableKey,'sort'),
-    JSON.stringify({key:sortState.key,reverse:sortState.reverse}));}
+    JSON.stringify({key:sortState.key,reverse:sortState.reverse,version:2}));}
   catch{/* device-only worktable preference is optional */}
  },[sortState]);
  // Named views are scoped to one directory and one account in the current

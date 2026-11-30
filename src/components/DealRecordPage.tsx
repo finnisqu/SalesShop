@@ -209,7 +209,7 @@ export function DealRecordPage({ dealId, onBack, backLabel }: { dealId: string; 
   </section>;
 
   return <><RecordPageLayout entityType="project" recordKey={deal.id} recordTypeLabel="Deal" collectionLabel="Deals" title={deal.name} onBack={onBack} backLabel={backLabel}
-    subtitle={related.company?.name || deal.companyName || 'No associated company'}
+    companyName={related.company?.name || deal.companyName}
     badge={<><select className="ss-deal-stage-control" aria-label="Deal stage" title="Change Deal stage"
  value={deal.stage} disabled={!canEditCrm}
  onChange={event=>updateDeal(deal.id,{stage:event.target.value as ProjectStage})}>
@@ -218,7 +218,7 @@ export function DealRecordPage({ dealId, onBack, backLabel }: { dealId: string; 
     actions={<>
       {canEditCrm&&!related.linkedQuotes.length&&!outsideQuotes.length&&!directIds.size&&
  <RecordActionsMenu onDelete={async()=>{await useCrmStore.getState().deleteCleanProject(deal.id);onBack();}}/>}
- {canEditCrm&&<button type="button" onClick={()=>logDealActivity()}>Log Activity</button>}
+ {canEditCrm&&<button type="button" className="sales-log-launcher" onClick={()=>logDealActivity()}>Log Activity</button>}
       <QuickCreate context={{kind:'deal',id:deal.id,name:deal.name}} launcherLabel="+ New"/>
     </>}
     left={<>

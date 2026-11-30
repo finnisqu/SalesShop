@@ -179,7 +179,7 @@ export function CompanyRecordPage({ companyId, onBack, backLabel }: { companyId:
     actions={<>
       {canEditRecord&&!isOurCompany(company)&&<RecordActionsMenu
          onDelete={async()=>{await useCrmStore.getState().deleteCompany(company.id);onBack();}}/>}
-      <button type="button" onClick={()=>openActivityComposer({associations:[{
+      <button type="button" className="sales-log-launcher" onClick={()=>openActivityComposer({associations:[{
         type:'company',id:company.id,label:'Company · '+company.name,
       }]})}>Log Activity</button>
       <QuickCreate context={{kind:'company',id:company.id,name:company.name}} launcherLabel="+ New"/>

@@ -118,11 +118,12 @@ const companyColumns:ConnectionColumn[]=[
  {key:'created',label:'Created'},{key:'updated',label:'Updated'}];
 const peopleColumns:ConnectionColumn[]=[
  {key:'name',label:'Name'},{key:'company',label:'Company'},{key:'title',label:'Job title'},
- {key:'email',label:'Email'},{key:'phone',label:'Phone'},{key:'updated',label:'Updated'}];
+ {key:'email',label:'Email'},{key:'phone',label:'Phone'},
+ {key:'created',label:'Created'},{key:'updated',label:'Updated'}];
 const dealColumns:ConnectionColumn[]=[
  {key:'name',label:'Deal name'},{key:'company',label:'Company'},{key:'pipeline',label:'Pipeline'},{key:'stage',label:'Stage'},
  {key:'due',label:'Due'},{key:'amount',label:'Value'},{key:'next',label:'Next action'},
- {key:'updated',label:'Updated'}];
+ {key:'created',label:'Created'},{key:'updated',label:'Updated'}];
 const quoteColumns:ConnectionColumn[]=[
  {key:'name',label:'Quote / document'},{key:'number',label:'Number'},{key:'type',label:'Source / type'},
  {key:'company',label:'Company'},{key:'deal',label:'Deal'},{key:'status',label:'Status'},
@@ -437,19 +438,19 @@ export function Connections() {
       deals:String(counts.dealsByCompany.get(c.id)??0),
       quotes:String(counts.quotesByCompany.get(c.id)??0),
       created:timeLabel(c.createdAt),updated:timeLabel(c.updatedAt)},
-    sortValues:{created:c.createdAt,updated:c.updatedAt}})):[],[tab,companyRows,counts]);
+    sortValues:{created:Date.parse(c.createdAt)||0,updated:c.updatedAt}})):[],[tab,companyRows,counts]);
   const peopleTableRows=useMemo<ConnectionTableRow[]>(()=>tab==='people'?peopleRows.map(c=>({
     id:c.id,name:c.name||c.email||'Unnamed person',
     association:{type:'contact',id:c.id,label:'Person · '+(c.name||c.email||'Unnamed')},
     values:{name:c.name||c.email||'Unnamed person',company:companiesById.get(c.companyId??'')?.name??'',
-      title:c.title??'',email:c.email??'',phone:c.phone??'',updated:timeLabel(c.updatedAt)},
-    sortValues:{updated:c.updatedAt}})):[],[tab,peopleRows,companiesById]);
+      title:c.title??'',email:c.email??'',phone:c.phone??'',created:timeLabel(c.createdAt),updated:timeLabel(c.updatedAt)},
+    sortValues:{created:Date.parse(c.createdAt)||0,updated:c.updatedAt}})):[],[tab,peopleRows,companiesById]);
   const dealTableRows=useMemo<ConnectionTableRow[]>(()=>tab==='deals'?projectRows.map(d=>({
     id:d.id,name:d.name,association:{type:'project',id:d.id,label:'Deal · '+d.name},
     values:{name:d.name,company:d.companyName??companiesById.get(d.companyId??'')?.name??'',
       pipeline:dealPipelineLabel(d.pipeline),stage:d.stage,due:d.dueDate?timeLabel(d.dueDate):'',amount:d.amount===undefined?'':money.format(d.amount),
-      next:d.nextAction??'',updated:timeLabel(d.updatedAt)},
-    sortValues:{amount:d.amount??0,due:d.dueDate??'9999-12-31',updated:d.updatedAt}})):[],[tab,projectRows,companiesById]);
+      next:d.nextAction??'',created:timeLabel(d.createdAt),updated:timeLabel(d.updatedAt)},
+    sortValues:{amount:d.amount??0,due:d.dueDate??'9999-12-31',created:Date.parse(d.createdAt)||0,updated:d.updatedAt}})):[],[tab,projectRows,companiesById]);
   const allowedCompanyIds=useMemo(()=>new Set(companyRows.map(company=>company.id)),[companyRows]);
   const allowedDealIds=useMemo(()=>new Set(projectRows.map(deal=>deal.id)),[projectRows]);
   const quoteTableRows=useMemo<ConnectionTableRow[]>(()=>tab==='quotes'?quoteRows.map(q=>({
