@@ -65,7 +65,10 @@ describe('Build #374 — Records layout and record-linked inline Notebook',()=>{
   const refined=code('record-page-refinement.css');
   expect(refined).toContain('.ss-record-tabbed-body .ss-deal-relations');
   expect(refined).toContain('max-height:none!important;overflow:visible!important');
-  expect(code('components/DealPersonRelationships.tsx'))
-   .toContain('<strong>Deals</strong><span>{direct.length}</span>');
+  // The shared tab toolbar owns the combined count, not a second direct-only heading.
+  const person=code('components/PersonRecordPage.tsx');
+  expect(person).toContain("count:dealCount");
+  expect(person).toContain("linkedDeals={related.linkedDeals}");
+  expect(code('components/DealPersonRelationships.tsx')).not.toContain('<strong>Deals</strong><span>{direct.length}</span>');
  });
 });

@@ -9,9 +9,10 @@ import {useRolePerspectiveStore} from '../store/rolePerspectiveStore';
 import {canEditTeamArea} from '../services/teamDepartments';
 import type {Contact,Project} from '../types/crm';
 import {recordNameKey} from '../services/recordNameKey';
+import type {PersonLinkedDeal} from '../services/personRecordView';
 import '../deal-person-relationships.css';
 
-function useLinks(){
+export function useDealPeopleLinks(){
  const mode=useAuthStore(s=>s.mode),org=useAuthStore(s=>s.organizationId),
   user=useAuthStore(s=>s.user?.id),role=useAuthStore(s=>s.teamRole),
   department=useAuthStore(s=>s.teamDepartment);
@@ -22,7 +23,8 @@ function useLinks(){
   links=useDealPeopleStore(s=>s.links),load=useDealPeopleStore(s=>s.load);
  const add=useDealPeopleStore(s=>s.add),remove=useDealPeopleStore(s=>s.remove);
  useEffect(()=>{void load(scope);},[load,scope]);
- return {ready:loaded&&active===scope,loading,error,links:active===scope?links:[],
+ return {ready:Boolean(scope)&&loaded&&active===scope,loading,error:active===scope?error:null,
+  links:loaded&&scope&&active===scope?links:[],
   editable:!perspective&&Boolean(scope)&&(mode==='local'||
     Boolean(user&&org&&canEditTeamArea(role,department,'crm'))),
   add,remove,retry:()=>void load(scope,true)};
@@ -31,7 +33,7 @@ function useLinks(){
 export function DealPeopleRelationships({dealId,people,onOpenPerson,editing=false,linkedCount}:{
  dealId:string;people:readonly Contact[];onOpenPerson:(id:string)=>void;editing?:boolean;linkedCount?:number;
 }){
- const manager=useLinks();
+ const manager=useDealPeopleLinks();
  const createPerson=useCrmStore(s=>s.createContact);
  const deals=useCrmStore(s=>s.projects);
  const [role,setRole]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -96,10 +98,10 @@ export function DealPeopleRelationships({dealId,people,onOpenPerson,editing=fals
  </section>;
 }
 
-export function PersonDealRelationships({personId,deals,onOpenDeal,editing=false}:{
- personId:string;deals:readonly Project[];onOpenDeal:(id:string)=>void;editing?:boolean;
+export function PersonDealRelationships({personId,deals,linkedDeals,manager,onOpenDeal,editing=false}:{
+ personId:string;deals:readonly Project[];linkedDeals:readonly PersonLinkedDeal[];
+ manager:ReturnType<typeof useDealPeopleLinks>;onOpenDeal:(id:string)=>void;editing?:boolean;
 }){
- const manager=useLinks();
  const createDeal=useCrmStore(s=>s.createProject);
  const [role,setRole]=useState(''),
   [busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -113,26 +115,23 @@ export function PersonDealRelationships({personId,deals,onOpenDeal,editing=false
   try{await action();}catch(e){setError(e instanceof Error?e.message:'Unable to change linked Deal.');}
   finally{setBusy(false);}
  };
- return <section className="ss-deal-relations" aria-label="Directly linked Deals">
-  <div className="ss-deal-relations-heading"><strong>Deals</strong><span>{direct.length}</span></div>
-  {!manager.ready?<p role="status" className="connections-record-helper">
+ return <section className="ss-deal-relations" aria-label="Linked Deals">
+  {!manager.ready&&<p role="status" className="connections-record-helper">
    {manager.error?'Unable to load links: '+manager.error:'Loading shared Deal links…'}
-   {manager.error&&<button type="button" onClick={manager.retry}>Retry</button>}</p>:
+   {manager.error&&<button type="button" onClick={manager.retry}>Retry</button>}</p>}
   <div className="ss-deal-relations-list">
-   {direct.map(link=>{
-    const deal=deals.find(item=>item.id===link.dealId);
-    return deal?<div className="ss-deal-relations-row" key={deal.id}>
+   {linkedDeals.map(({project:deal,directLink,quoteCount})=><div className="ss-deal-relations-row" key={deal.id}>
       <button type="button" className="ss-deal-relations-name" onClick={()=>onOpenDeal(deal.id)}>
-       <strong>{deal.name}</strong><small>{link.role||'Direct contact'} · Open Deal →</small>
+       <strong>{deal.name}</strong><small>{directLink?(directLink.role||'Direct contact'):'Quote contact'}
+       {quoteCount>0?' · '+quoteCount+' linked '+(quoteCount===1?'quote':'quotes'):''} · Open Deal →</small>
       </button>
-      {editing&&manager.editable&&<RecordUnlinkButton disabled={busy}
+      {directLink&&manager.ready&&editing&&manager.editable&&<RecordUnlinkButton disabled={busy}
        ariaLabel={'Unlink Deal '+deal.name}
        confirmation={'Unlink this Deal? Existing Quotes and Activities are preserved.'}
        onUnlink={()=>apply(()=>manager.remove(deal.id,personId))}/>}
-     </div>:null;
-   })}
-   {!direct.length&&<p className="connections-record-empty">Not assigned directly to any Deals.</p>}
-  </div>}
+     </div>)}
+   {manager.ready&&!linkedDeals.length&&<p className="connections-record-empty">No Deals linked yet.</p>}
+  </div>
   {manager.ready&&manager.editable&&<UnifiedRecordPicker kind="Deal"
     items={choices.map(deal=>({id:deal.id,name:deal.name,detail:deal.stage}))}
     disabled={busy}

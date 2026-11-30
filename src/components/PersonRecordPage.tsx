@@ -17,7 +17,7 @@ import {UnifiedRecordPicker} from './UnifiedRecordPicker';
 import {RecordTasksPanel} from './RecordTasksPanel';
 import {RecordEmailThreadsPanel} from './RecordEmailThreadsPanel';
 import {CalendarActivityPreview} from './CalendarActivityPreview';
-import {PersonDealRelationships} from './DealPersonRelationships';
+import {PersonDealRelationships,useDealPeopleLinks} from './DealPersonRelationships';
 import {RecordEditField,RecordFormFeedback,RECORD_CHANGE_APPLIED_MESSAGE,recordEmailError,type RecordFormNotice} from './RecordFormFeedback';
 import { personRecordView } from '../services/personRecordView';
 import { useCrmStore } from '../store/crmStore';
@@ -42,6 +42,8 @@ export function PersonRecordPage({ contactId, onBack, backLabel }: { contactId: 
   const projects = useCrmStore((state) => state.projects);
   const quotes = useQuoteStore((state) => state.quotes);
   const hydrateQuotes = useQuoteStore((state) => state.hydrate);
+  const quotesHydrated = useQuoteStore((state) => state.hydrated);
+  const dealLinks = useDealPeopleLinks();
   const updateContact = useCrmStore((state) => state.updateContact);
   const resolveCompany = useCrmStore((state) => state.resolveCompany);
   const updateCompany = useCrmStore((state) => state.updateCompany);
@@ -71,8 +73,8 @@ export function PersonRecordPage({ contactId, onBack, backLabel }: { contactId: 
     title: person?.title ?? '', companyId: person?.companyId ?? '',
   });
   const related = useMemo(
-    () => person ? personRecordView(person, companies, activities, projects, quotes) : null,
-    [person, companies, activities, projects, quotes],
+    () => person ? personRecordView(person, companies, activities, projects, quotes, dealLinks.links) : null,
+    [person, companies, activities, projects, quotes, dealLinks.links],
   );
   useEffect(() => { hydrateQuotes(); }, [hydrateQuotes]);
 
@@ -134,6 +136,7 @@ export function PersonRecordPage({ contactId, onBack, backLabel }: { contactId: 
       setNotice({kind:'applied',message:RECORD_CHANGE_APPLIED_MESSAGE});
     }catch(reason){setEditError(reason instanceof Error?reason.message:'Unable to apply person changes.');}
   };
+  const dealCount=dealLinks.ready&&quotesHydrated?related.linkedDeals.length:undefined;
   const displayName = person.name || person.email || 'Unnamed contact';
   const isInternal=isOurOrgContact(person,companies);
   const ownCompany=companies.find(isOurCompany);
@@ -236,18 +239,12 @@ export function PersonRecordPage({ contactId, onBack, backLabel }: { contactId: 
  </>}
  center={<>
       <RecordTabbedGroup372 title="Connections" showTitle items={[
- {id:'deals',label:'Deals',count:related.linkedDeals.length,tools:canEditRecord?<button type="button" aria-label={unlinking?'Done managing links':'Manage links'}
+ {id:'deals',label:'Deals',count:dealCount,toolbar:{meta:dealCount===undefined?(dealLinks.error?'Deal links unavailable':'Loading links…'):dealCount+' linked'},tools:canEditRecord?<button type="button" aria-label={unlinking?'Done managing links':'Manage links'}
     onClick={()=>setUnlinking(v=>!v)}>{unlinking?'Done':'Manage'}</button>:undefined,
   content:<>
-<RecordCard title="Deals" extra={<span>{related.linkedDeals.length} via Quotes</span>}>
-        {related.linkedDeals.length>0&&<div className="connections-record-entity-list">
-          {related.linkedDeals.map(({ project, quoteCount }) =>
-            <button type="button" key={project.id} onClick={() => openProject(project.id)}>
-              <strong>{project.name}</strong>
-              <small>Quote contact · {quoteCount} {quoteCount === 1 ? 'linked quote' : 'linked quotes'} →</small>
-            </button>)}
-          </div>}
-        <PersonDealRelationships personId={person.id} deals={projects} onOpenDeal={openProject} editing={unlinking}/>
+<RecordCard title="Deals">
+        <PersonDealRelationships personId={person.id} deals={projects} linkedDeals={related.linkedDeals}
+          manager={dealLinks} onOpenDeal={openProject} editing={unlinking}/>
       </RecordCard>
  </>},
  {id:'tasks',label:'Tasks',tools:canEditRecord?<button type="button" aria-label={unlinking?'Done managing links':'Manage links'}
