@@ -1,3 +1,4 @@
+import { LocaleType } from '@univerjs/core';
 import {describe,expect,it} from 'vitest';
 import {
   autoDetectPricingScheduleMapping,
@@ -28,6 +29,14 @@ function fixture(){
 }
 
 describe('Pricing Schedule workbook correctness and Excel parity',()=>{
+  it('preserves the serialized Univer locale without requiring the editor runtime in pricing helpers',async()=>{
+    const data=createBlankPricingScheduleWorkbook('locale-check');
+    expect(data.locale).toBe(LocaleType.EN_US);
+    const excel=await buildExcelPricingWorkbook(data);
+    const bytes=new Uint8Array(await excel.xlsx.writeBuffer() as ArrayBuffer);
+    const imported=await importExcelPricingWorkbook(new File([bytes],'locale-check.xlsx'));
+    expect((imported as typeof data).locale).toBe(LocaleType.EN_US);
+  });
   it('does not publish an empty price as zero, but accepts explicit $0',()=>{
     const {data,sheet,mapping}=fixture();
     sheet.cellData['1']={'5':{v:'A-series countertop'},'6':{v:''}};

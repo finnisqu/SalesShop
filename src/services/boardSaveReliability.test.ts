@@ -30,7 +30,8 @@ describe('Board deal editor save reliability',()=>{
   expect(sync).toContain('const inFlight=new Map<CloudDocumentKey,Promise<void>>()');
   expect(sync).toContain('const operation=(inFlight.get(key)??Promise.resolve()).catch(()=>{}).then(()=>');
   expect(sync).toContain('scheduledRevision.get(key)!==revision');
-  expect(sync).toContain("window.addEventListener('online',retryFailed)");
+  expect(sync).toContain('const retryWhenOnline=()=>retryFailed();');
+  expect(sync).toContain("window.addEventListener('online',retryWhenOnline)");
   expect(sync).toContain("document.addEventListener('visibilitychange',retryWhenVisible)");
   expect(sync).toContain('options.onRecovered?.()');
   const auth=source('store/authStore.ts');

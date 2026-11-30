@@ -12,11 +12,15 @@ describe('Connections on-demand directory table calculations',()=>{
     }
   });
   it('computes quote totals only when the Quotes metadata tab is open',()=>{
-    expect(source).toContain("()=>tab==='quotes'?quoteRows.map(q=>{");
-    expect(source).toContain('const total=quoteTotal(q);');
+    // Native and external quote totals now come from the merged registry.
+    // Guard the registry itself as well as the table mapping.
+    expect(source).toContain("()=>tab==='quotes'?buildSalesQuoteRegistry(quotes,activities,projects):[]");
+    expect(source).toContain('[tab,quotes,activities,projects]');
+    expect(source).toContain('mySalesQuoteRegistry(');
+    expect(source).toContain("()=>tab==='quotes'?quoteRows.map");
     expect(source).not.toContain('const quoteTotals=useMemo');
-    expect(source).toContain('value:money.format(total)');
-    expect(source).toContain('sortValues:{value:total,updated:q.updatedAt}');
+    expect(source).toContain("value:q.value===undefined?'':money.format(q.value)");
+    expect(source).toContain('sortValues:{value:q.value??0,updated:q.sentDate??q.updatedAt}');
   });
   it('preserves each tab table and explicit company/deal counts',()=>{
     expect(source).toContain('rows={companyTableRows}');

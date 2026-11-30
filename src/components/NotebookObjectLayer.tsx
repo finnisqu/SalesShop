@@ -12,7 +12,7 @@ import type {
   PostItTone,
 } from '../types/notebook';
 import { RoughShapeArtwork } from './RoughShapeArtwork';
-import { SpreadsheetObjectEditor } from './SpreadsheetObjectEditor';
+import { NotebookSpreadsheetBoundary } from './NotebookSpreadsheetBoundary';
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const POST_IT_TONES: PostItTone[] = ['yellow', 'pink', 'blue', 'green'];
@@ -144,7 +144,7 @@ function ObjectContent({ entryId, object, selected }: { entryId: string; object:
 
   if (object.type === 'spreadsheet') {
     return (
-      <SpreadsheetObjectEditor
+      <NotebookSpreadsheetBoundary
         objectId={object.id}
         workbookData={object.workbookData}
         interactive={selected}

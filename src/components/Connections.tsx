@@ -401,8 +401,10 @@ export function Connections() {
     .filter(project=>matchesDealPipeline(project,pipelineFilter))
     .filter((project) => findText(project.name, project.companyName, project.stage, project.nextAction, dealPipelineLabel(project.pipeline)).includes(needle))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [projects, needle,pipelineFilter]);
-  const quoteRegistry=useMemo(()=>buildSalesQuoteRegistry(quotes,activities,projects),
-    [quotes,activities,projects]);
+  // The merged native/external Quote registry calculates commercial totals.
+  // No other directory consumes it; counts have their own lightweight index.
+  const quoteRegistry=useMemo(()=>tab==='quotes'?buildSalesQuoteRegistry(quotes,activities,projects):[],
+    [tab,quotes,activities,projects]);
   const personalQuoteRecords=useMemo(()=>mySalesQuoteRegistry(
     quoteRegistry,authMode,authUser,projects),[quoteRegistry,authMode,authUser,projects]);
   const quoteRows=useMemo(()=>personalQuoteRecords.filter(q=>

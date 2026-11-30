@@ -1,5 +1,4 @@
-import type { IWorkbookData } from '@univerjs/core';
-import { LocaleType } from '@univerjs/core';
+import type { IWorkbookData, LocaleType } from '@univerjs/core';
 import {
   createPricingScheduleBuilderData,
   deriveBuilderCustomerItems,
@@ -18,6 +17,11 @@ import {
   applyPricingStyleToExcel,excelCellStyleToPricing,resolvedPricingCellStyle,
   type PricingCellStyle,
 } from './pricingScheduleFormatting';
+
+// Workbook JSON uses Univer's serialized locale value. Keep the shared pricing
+// helpers independent of the expensive editor runtime; the editors themselves
+// still use the library's enum. A regression test checks compatibility.
+const WORKBOOK_LOCALE = 'enUS' as LocaleType.EN_US;
 
 export const PRICING_SCHEDULE_FIELD_LABELS: Record<PricingScheduleField, string> = {
   series: 'Series',
@@ -64,7 +68,7 @@ export function createBlankPricingScheduleWorkbook(quoteId: string): IWorkbookDa
     id: `schedule_workbook_${quoteId}`,
     name: 'Pricing Schedule',
     appVersion: '1.0.3',
-    locale: LocaleType.EN_US,
+    locale: WORKBOOK_LOCALE,
     styles: {},
     sheetOrder: [sheetId],
     sheets: {
@@ -413,7 +417,7 @@ export async function importExcelPricingWorkbook(file: File): Promise<IWorkbookD
     sheets[id] = { id, name: worksheet.name || `Sheet ${sheetOrder.length}`, rowCount: Math.max(worksheet.rowCount, 200), columnCount: Math.max(worksheet.columnCount, 24), cellData, columnData, rowData, mergeData: merges };
   });
   if (!sheetOrder.length) return createBlankPricingScheduleWorkbook(`import_${crypto.randomUUID()}`);
-  return { id: `schedule_workbook_${crypto.randomUUID()}`, name: file.name.replace(/\.xlsx?$/i, '') || 'Pricing Schedule', appVersion: '1.0.3', locale: LocaleType.EN_US, styles: {}, sheetOrder, sheets, resources: [] } as IWorkbookData;
+  return { id: `schedule_workbook_${crypto.randomUUID()}`, name: file.name.replace(/\.xlsx?$/i, '') || 'Pricing Schedule', appVersion: '1.0.3', locale: WORKBOOK_LOCALE, styles: {}, sheetOrder, sheets, resources: [] } as IWorkbookData;
 }
 
 /** Separate the in-memory XLSX writer for reliable round-trip tests without DOM downloads. */

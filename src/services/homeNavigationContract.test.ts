@@ -18,7 +18,8 @@ describe('HOME and Beta global navigation accessibility',()=>{
    const beta=file('src/components/QuotesMobileBeta.tsx');
    expect(chrome).toContain('aria-label="Open SalesShop navigation"');
    expect(chrome).toContain('mobile-app-drawer-nav');
-   expect(chrome).toContain("const isEditingQuote = view === 'quotes' && betaQuotesEnabled");
+   expect(chrome).toContain("const isEditingQuote = view === 'quotes' && !quoteReadOnly && !preview");
+   expect(chrome).toContain("quoteLibraryMode !== 'team' && betaQuoteLocation.page !== 'library' && activeQuote !== null");
    expect(beta).toContain("'sales-shop:quotes-beta-back'");
  });
 });
