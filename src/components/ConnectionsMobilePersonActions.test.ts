@@ -29,10 +29,16 @@ describe('Connections mobile record cards and Person quick contact actions',()=>
   expect(preview).toContain('pendingPersonMethod&&canLog');
   expect(preview).toContain('role="alertdialog" aria-modal="true"');
   expect(preview).toContain('Yes, log it');
-  expect(preview).toContain('>No</button>');
+  expect(preview).toContain("pendingLoggedActivityRef.current?'Close':'No'");
+  expect(preview).toContain("setPendingPersonMethod(null);setPersonActionError('');");
   expect(preview).toContain('onClick={logConfirmedPersonInteraction}');
   expect(preview).toContain("type:'manual-touchpoint'");
   expect(preview).toContain('contactId:person.id,companyId:person.companyId');
-  expect(preview).toContain('relatedRecords:contextualLinks.filter');
+  expect(preview).toContain("const links=contextualLinks.filter(link=>link.type==='contact'||link.type==='company')");
+  expect(preview).toContain('relatedRecords:links.map');
+  const begin=preview.slice(preview.indexOf('const beginPersonContact='),preview.indexOf('const logConfirmedPersonInteraction='));
+  expect(begin).not.toContain('logPersonActivity(');
+  expect(preview).toContain('pendingLoggedActivityRef.current??logPersonActivity(');
+  expect(preview).toContain('pendingLoggedActivityRef.current=loggedId');
  });
 });

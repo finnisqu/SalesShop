@@ -110,8 +110,17 @@ describe('Material Catalog source refresh safety',()=>{
    .toThrow(/variant is inactive or unavailable/);
   const program=stone();
   program.variants![0].purchaseOptions![0].active=false;
+  // A fully retired variant must reject both automatic and explicit choice.
+  expect(()=>quoteMaterialSourcePatch(line,program,'3cm'))
+   .toThrow(/no active supplier purchase program/);
+  expect(()=>quoteMaterialSourcePatch(line,program,'3cm','standard'))
+   .toThrow(/no active supplier purchase program/);
+  // A different valid source does not silently replace the requested retired one.
+  program.variants![0].purchaseOptions!.push({...program.variants![0].purchaseOptions![0],id:'alternate',active:true});
   expect(()=>quoteMaterialSourcePatch(line,program,'3cm','standard'))
    .toThrow(/purchase program is inactive or unavailable/);
+  expect(quoteMaterialSourcePatch(line,program,'3cm','alternate').materialReference?.purchaseOptionId)
+   .toBe('alternate');
   expect(line.rate).toBe(62);
  });
  it('seeds slab pricing only for the first unpriced Material selection',()=>{

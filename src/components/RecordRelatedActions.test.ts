@@ -47,10 +47,15 @@ describe('Unified CRM Add existing / Create new actions',()=>{
   expect(direct).toContain('await manager.add(dealId,personId,role)');
   expect(direct).toContain('await manager.add(id,personId,role)');
  });
- it('retains SELF Company membership and hides identity behind advanced edit section',()=>{
-  expect(company).toContain('Company identity');
-  expect(company).toContain('This is our company');
-  expect(company).toContain('ourCompanyPatch');
+ it('retains SELF membership and restricts SELF changes to Company Settings',()=>{
+  const settings=read('src/components/CompanySettings.tsx');
+  expect(company).not.toContain('This is our company');
+  expect(company).not.toContain('ourCompanyPatch');
+  expect(settings).toContain('This is our company');
+  expect(settings).toContain('ourCompanyPatch(updated,true)');
+  expect(settings).toContain('ourCompanyPatch(old,false)');
+  expect(company).toContain('isOurCompany(company)');
+  expect(company).toContain('SELF · Linked to Our Organization');
   expect(company).toContain('ourOrgPeople(contacts,companies)');
   const roster=read('src/components/OurOrganizationDirectory.tsx');
   expect(roster).toContain('View {ownCompany.name} · SELF');

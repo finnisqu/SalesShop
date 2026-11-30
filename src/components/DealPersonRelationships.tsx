@@ -30,10 +30,10 @@ export function useDealPeopleLinks(){
   add,remove,retry:()=>void load(scope,true)};
 }
 
-export function DealPeopleRelationships({dealId,people,onOpenPerson,editing=false,linkedCount}:{
- dealId:string;people:readonly Contact[];onOpenPerson:(id:string)=>void;editing?:boolean;linkedCount?:number;
+export function DealPeopleRelationships({dealId,people,manager,onOpenPerson,editing=false,linkedCount}:{
+ dealId:string;people:readonly Contact[];onOpenPerson:(id:string)=>void;editing?:boolean;
+ manager:ReturnType<typeof useDealPeopleLinks>;linkedCount?:number;
 }){
- const manager=useDealPeopleLinks();
  const createPerson=useCrmStore(s=>s.createContact);
  const deals=useCrmStore(s=>s.projects);
  const [role,setRole]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -48,7 +48,7 @@ export function DealPeopleRelationships({dealId,people,onOpenPerson,editing=fals
   finally{setBusy(false);}
  };
  return <section className="ss-deal-relations" aria-label="Direct Deal people">
-  <RecordTabToolbar label="People" meta={(linkedCount??direct.length)+' linked'}
+  <RecordTabToolbar label="People" meta={linkedCount===undefined?(manager.error?'Deal contacts unavailable':'Loading links…'):linkedCount+' linked'}
    actions={manager.ready&&manager.editable?<UnifiedRecordPicker kind="Person" triggerLabel="+ Add Person"
     items={choices.map(person=>({id:person.id,name:person.name||person.email||'Unnamed person',
       detail:person.email||person.title}))}

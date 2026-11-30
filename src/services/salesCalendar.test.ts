@@ -318,15 +318,19 @@ describe('SalesShop shared Calendar',()=>{
   expect(sources.deals.map(item=>item.id)).toEqual(['mine']);
   expect(sources.activities.map(item=>item.id)).toEqual(['external']);
  });
- it('shows external sent quotes and created records as system Activity with method icons',()=>{
+ it('keeps external bids editable as Activity while native deliveries and record creation are system history',()=>{
   const sent=activity('sent','quote-sent','2026-11-09T18:00:00Z',
    {externalQuoteSent:true,bidSentDate:'2026-11-09'});
   const created=activity('created','project-created','2026-11-08T18:00:00Z');
   const email=activity('email','manual-touchpoint','2026-11-07T18:00:00Z',
    {interactionMethod:'email'});
   const recent=recentHomeItems([],[sent,created,email],[],null);
-  expect(recent.map(item=>item.kind)).toEqual(['system','system','activity']);
-  expect(recent[0]).toMatchObject({activityType:'quote-sent'});
+  expect(recent.map(item=>item.kind)).toEqual(['activity','system','activity']);
+  expect(recent[0]).toMatchObject({recordId:'sent',activityType:'quote-sent',detail:'External quote · Sent 2026-11-09'});
+  const native=activity('native','quote-sent','2026-11-09T19:00:00Z',{deliveryConfirmed:true});
+  expect(recentHomeItems([],[native],[],null)[0]).toMatchObject({
+   kind:'system',activityType:'quote-sent',detail:'Quote delivered',
+  });
   expect(recent[2]).toMatchObject({method:'email'});
  });
 

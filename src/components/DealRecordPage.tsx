@@ -13,8 +13,7 @@ import {RecordTasksPanel} from './RecordTasksPanel';
 import {RecordFilesPanel} from './RecordFilesPanel';
 import {RecordEmailThreadsPanel} from './RecordEmailThreadsPanel';
 import {DealBidReminder} from './DealBidReminder';
-import {DealPeopleRelationships} from './DealPersonRelationships';
-import {useDealPeopleStore,dealPeopleScope} from '../store/dealPeopleStore';
+import {DealPeopleRelationships,useDealPeopleLinks} from './DealPersonRelationships';
 import {RecordEditField,RecordFormFeedback,nonnegativeFieldError,RECORD_CHANGE_APPLIED_MESSAGE,type RecordFormNotice} from './RecordFormFeedback';
 
 import { dealRecordView } from '../services/dealRecordView';
@@ -61,10 +60,10 @@ export function DealRecordPage({ dealId, onBack, backLabel }: { dealId: string; 
   const previewRole=useRolePerspectiveStore(state=>state.activePerspective);
   const canEditCrm=!previewRole&&(mode==='local'||Boolean(orgId&&userId&&
     canEditTeamArea(teamRole,department,'crm')));
-  const directScope=useDealPeopleStore(state=>state.scope);
-  const allDirectLinks=useDealPeopleStore(state=>state.links);
-  const directIds=new Set(directScope===dealPeopleScope(mode,orgId)
-    ?allDirectLinks.filter(link=>link.dealId===dealId).map(link=>link.personId):[]);
+  const dealLinks=useDealPeopleLinks();
+  // Keep raw link IDs for deletion eligibility, but never include an
+  // unavailable Person in the visible count.
+  const directIds=new Set(dealLinks.links.filter(link=>link.dealId===dealId).map(link=>link.personId));
   const updateDeal = useCrmStore(state => state.updateProject);
   const assignDeal = useCrmStore(state => state.assignProject);
   const {members:assignees}=useDealAssigneeDirectory();
@@ -73,6 +72,7 @@ export function DealRecordPage({ dealId, onBack, backLabel }: { dealId: string; 
   const updateCompany = useCrmStore(state => state.updateCompany);
   const quotes = useQuoteStore(state => state.quotes);
   const hydrateQuotes = useQuoteStore(state => state.hydrate);
+  const quotesHydrated = useQuoteStore(state => state.hydrated);
   const openQuote = useNavigationStore(state => state.openQuote);
   const openNotebookPage=useNavigationStore(state=>state.openNotebookPage);
   const openCompany = useNavigationStore(state => state.openCompany);
@@ -139,6 +139,11 @@ export function DealRecordPage({ dealId, onBack, backLabel }: { dealId: string; 
     <button type="button" onClick={onBack}>Back to Deals</button>
   </section>;
 
+  const linksReady=dealLinks.ready&&quotesHydrated;
+  const linkedPeopleCount=linksReady?new Set([
+    ...related.dealPeople.map(person=>person.id),
+    ...contacts.filter(person=>directIds.has(person.id)).map(person=>person.id),
+  ]).size:undefined;
   const saveDeal = async (event: FormEvent) => {
     event.preventDefault();
     if(!canEditCrm){setSaveError('You no longer have permission to edit this Deal.');return;}
@@ -216,7 +221,7 @@ export function DealRecordPage({ dealId, onBack, backLabel }: { dealId: string; 
  {PROJECT_STAGES.map(stage=><option key={stage} value={stage}>{stage}</option>)}
  </select><span>{dealPipelineLabel(deal.pipeline)}</span><span>{related.linkedQuotes.length+outsideQuotes.length} linked quotes</span></>}
     actions={<>
-      {canEditCrm&&!related.linkedQuotes.length&&!outsideQuotes.length&&!directIds.size&&
+      {canEditCrm&&linksReady&&!related.linkedQuotes.length&&!outsideQuotes.length&&!directIds.size&&
  <RecordActionsMenu onDelete={async()=>{await useCrmStore.getState().deleteCleanProject(deal.id);onBack();}}/>}
  {canEditCrm&&<button type="button" className="sales-log-launcher" onClick={()=>logDealActivity()}>Log Activity</button>}
       <QuickCreate context={{kind:'deal',id:deal.id,name:deal.name}} launcherLabel="+ New"/>
@@ -373,13 +378,13 @@ export function DealRecordPage({ dealId, onBack, backLabel }: { dealId: string; 
     </>}
     center={<>
       <RecordTabbedGroup372 title="Connections" showTitle items={[
- {id:'people',label:'People',count:new Set([...related.dealPeople.map(person=>person.id),...directIds]).size,
+ {id:'people',label:'People',count:linkedPeopleCount,
   tools:canEditCrm?<button type="button" aria-label={unlinking?'Done managing links':'Manage links'}
     onClick={()=>setUnlinking(v=>!v)}>{unlinking?'Done':'Manage'}</button>:undefined,
   internalToolbar:true,content:<>
-<RecordCard title="People" extra={<span>{new Set([...related.dealPeople.map(p=>p.id),...directIds]).size} linked</span>}>
+<RecordCard title="People">
         <DealPeopleRelationships dealId={deal.id} people={contacts} onOpenPerson={openPerson} editing={unlinking}
-          linkedCount={new Set([...related.dealPeople.map(person=>person.id),...directIds]).size}/>
+          manager={dealLinks} linkedCount={linkedPeopleCount}/>
         {related.dealPeople.some(person=>!directIds.has(person.id))&&<>
          <h3 className="ss-record-people-subheading">Other linked People</h3>
          <div className="connections-record-entity-list">

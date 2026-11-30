@@ -2,6 +2,7 @@ import {beforeEach,afterEach,describe,expect,it,vi} from 'vitest';
 import type {Project,ProjectStage} from '../types/crm';
 import {localCrmRepository} from '../data/crmRepository';
 import {useCrmStore} from './crmStore';
+import {useAuthStore} from './authStore';
 
 function deal(stage:ProjectStage):Project{
  return {id:'deal-test',name:'Historical multifamily',stage,amount:9999,
@@ -10,6 +11,7 @@ function deal(stage:ProjectStage):Project{
 }
 describe('historical external quote backfill',()=>{
  beforeEach(()=>{
+  useAuthStore.setState({mode:'local',organizationId:null,user:null,teamRole:null});
   vi.spyOn(localCrmRepository,'save').mockImplementation(()=>{});
   useCrmStore.setState({companies:[],contacts:[],projects:[deal('Completed')],
     activities:[],hydrated:true});

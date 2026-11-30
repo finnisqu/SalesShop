@@ -11,11 +11,14 @@ async function seed(page:Page){
   localStorage.setItem('salesshop-react-crm-v1',JSON.stringify({schemaVersion:3,
    companies:[{id:'company',name:'Count Test Company',kind:'customer',...dates}],
    contacts:[person('direct_person','Direct Person'),person('mixed_person','Mixed Person'),person('empty_person','Empty Person')],
-   projects:[project('pecan','Pecan Jacks'),project('both','Both Links'),project('quote','Quote Only'),project('unrelated','Unrelated Deal')],activities:[]}));
+   projects:[project('pecan','Pecan Jacks'),project('both','Both Links'),project('quote','Quote Only'),project('unrelated','Unrelated Deal'),project('clean','Clean Deal')],activities:[]}));
   localStorage.setItem('salesshop:deal-people:v1',JSON.stringify([
    {personId:'direct_person',dealId:'pecan',createdAt:timestamp},
    {personId:'mixed_person',dealId:'pecan',createdAt:timestamp},
    {personId:'mixed_person',dealId:'both',role:'Estimator',createdAt:timestamp},
+   // Simulate a stale local membership for a contact no longer visible.
+   {personId:'unavailable_person',dealId:'both',createdAt:timestamp},
+   {personId:'unavailable_person',dealId:'unrelated',createdAt:timestamp},
   ]));
   const quote=(id:string,projectId:string,archivedAt?:string)=>({id,projectId,archivedAt,contactId:'mixed_person',companyId:'company',title:id,
    quoteNumber:'DRAFT-'+id,documentType:'quote',revision:0,status:'Draft',originalQuoteDate:'2026-11-30',quoteDate:'2026-11-30',
@@ -68,4 +71,25 @@ test('no links displays zero, not all the company Deals',async({page})=>{
  await page.goto('/connections/people/empty_person');
  const panel=await expectCount(page,0);
  await expect(panel.getByText('No Deals linked yet.')).toBeVisible();
+});
+
+test('Deal counts only unique visible People and keeps actions protected by direct links',async({page})=>{
+ await seed(page);
+ await page.goto('/connections/deals/both');
+ await expect(page.getByRole('heading',{name:'Both Links',exact:true})).toBeVisible();
+ const center=page.getByRole('region',{name:'Linked records',exact:true});
+ await expect(center.getByRole('tab',{name:/^People/}).locator('small')).toHaveText('1');
+ const panel=center.getByRole('tabpanel',{name:'People'});
+ await expect(panel.getByRole('group',{name:'People controls'}).locator('small')).toHaveText('1 linked');
+ await expect(panel.locator('.ss-deal-relations-row')).toHaveCount(1);
+ await expect(panel.getByRole('button',{name:/Mixed Person.*Estimator/})).toBeVisible();
+ await expect(page.locator('.connections-record-header .ss-record-actions-menu')).toHaveCount(0);
+ // An unavailable Person does not increase the displayed count, but its raw
+ // membership still protects a Deal from being offered as safe to delete.
+ await page.goto('/connections/deals/unrelated');
+ await expect(page.getByRole('tab',{name:/^People/}).locator('small')).toHaveText('0');
+ await expect(page.locator('.connections-record-header .ss-record-actions-menu')).toHaveCount(0);
+ await page.goto('/connections/deals/clean');
+ await expect(page.getByRole('tab',{name:/^People/}).locator('small')).toHaveText('0');
+ await expect(page.locator('.connections-record-header .ss-record-actions-menu')).toBeVisible();
 });

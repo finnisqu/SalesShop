@@ -6,6 +6,13 @@ const clean=(id:string)=>{
   try {return decodeURIComponent(id);} catch {return '';}
 };
 const segment=(value:string)=>encodeURIComponent(value);
+// Decode once, refuse invalid escape sequences and empty IDs. Encoded slashes
+// are legitimate ID characters and must still round-trip.
+const recordId=(segment:string)=>{
+  if(!segment||segment.includes('/'))return null;
+  const id=clean(segment);
+  return id.trim()&&!/[\x00-\x1f\x7f]/.test(id)?id:null;
+};
 
 export function parseSalesShopRoute(pathname:string):Partial<NavigationLocation>|null{
   const path=pathname.replace(/\/+$/,'')||'/';
@@ -14,30 +21,30 @@ export function parseSalesShopRoute(pathname:string):Partial<NavigationLocation>
   if(path==='/quotes')return{view:'quotes',focusedQuoteId:null};
   if(path==='/tasks')return{view:'tasks'};
   if(path.startsWith('/quotes/')){
-    const id=path.slice('/quotes/'.length);
-    return id&&!id.includes('/')?{view:'quotes',focusedQuoteId:clean(id)}:null;
+    const id=recordId(path.slice('/quotes/'.length));
+    return id?{view:'quotes',focusedQuoteId:id}:null;
   }
   if(path==='/board')return{view:'dashboard'};
   if(path.startsWith('/board/projects/')){
-    const id=path.slice('/board/projects/'.length);
-    return id&&!id.includes('/')?{view:'dashboard',focusedProjectId:clean(id)}:null;
+    const id=recordId(path.slice('/board/projects/'.length));
+    return id?{view:'dashboard',focusedProjectId:id}:null;
   }
   if(path.startsWith('/board/accounts/')){
-    const id=path.slice('/board/accounts/'.length);
-    return id&&!id.includes('/')?{view:'dashboard',focusedCompanyId:clean(id)}:null;
+    const id=recordId(path.slice('/board/accounts/'.length));
+    return id?{view:'dashboard',focusedCompanyId:id}:null;
   }
   if(path==='/connections')return{view:'dashboard'};
   if(path.startsWith('/connections/companies/')){
-    const id=path.slice('/connections/companies/'.length);
-    return id&&!id.includes('/')?{view:'dashboard',focusedCompanyId:clean(id)}:null;
+    const id=recordId(path.slice('/connections/companies/'.length));
+    return id?{view:'dashboard',focusedCompanyId:id}:null;
   }
   if(path.startsWith('/connections/deals/')){
-    const id=path.slice('/connections/deals/'.length);
-    return id&&!id.includes('/')&&clean(id)?{view:'dashboard',focusedProjectId:clean(id)}:null;
+    const id=recordId(path.slice('/connections/deals/'.length));
+    return id?{view:'dashboard',focusedProjectId:id}:null;
   }
   if(path.startsWith('/connections/people/')){
-    const id=path.slice('/connections/people/'.length);
-    return id&&!id.includes('/')&&clean(id)?{view:'dashboard',focusedContactId:clean(id)}:null;
+    const id=recordId(path.slice('/connections/people/'.length));
+    return id?{view:'dashboard',focusedContactId:id}:null;
   }
   if(path==='/notebook')return{view:'notebook'};
   if(path==='/tools')return{view:'tools'};

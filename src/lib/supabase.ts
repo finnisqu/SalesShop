@@ -5,9 +5,11 @@ import { isDeveloperPlaygroundRoute } from './developerPlayground';
 // The defaults below point this SalesShop prototype at its dedicated Supabase
 // project. Supabase publishable keys are designed to be used in browser clients;
 // authorization is enforced by Postgres RLS, never by keeping this key secret.
-// Browser-only visual QC may use a local-only workspace without contacting
-// the live Supabase project. Never permit this override in a production build.
-const localVisualQc = import.meta.env.DEV && import.meta.env.VITE_SALES_SHOP_LOCAL_QC === '1';
+// Unit tests and explicit browser QC must never fall through to the live
+// project defaults. Cloud contract tests supply their own mocked client.
+// Neither override may enable local mode in a production build.
+const localVisualQc = import.meta.env.DEV &&
+  (import.meta.env.MODE === 'test' || import.meta.env.VITE_SALES_SHOP_LOCAL_QC === '1');
 
 const DEFAULT_SUPABASE_URL = 'https://pvchgibllozuwickhfqz.supabase.co';
 const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_lq79tQrf8RDCkGVv0powYQ_y9sfzRy7';
