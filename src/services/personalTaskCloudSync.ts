@@ -3,12 +3,23 @@ import {usePersonalTaskStore,type PersonalTask} from '../store/personalTaskStore
 
 interface TaskDocument {schemaVersion:1;tasks:PersonalTask[];}
 const DOCUMENT_KEY='tasks';
+// Only an absent database row means there is no prior task document. An
+// unreadable or newer-format existing row must never be replaced by an empty
+// interpretation, including when it contains tasks from other workspaces.
 function readDocument(value:unknown):PersonalTask[]{
-  if(!value||typeof value!=='object')return[];
+  const unreadable=()=>new Error('Cloud task document is unreadable. No existing cloud tasks were overwritten.');
+  if(!value||typeof value!=='object')throw unreadable();
   const record=value as Partial<TaskDocument>;
-  if(record.schemaVersion!==1||!Array.isArray(record.tasks))return[];
-  return record.tasks.filter(t=>t&&typeof t.id==='string'&&typeof t.title==='string'
-    &&typeof t.updatedAt==='string');
+  if(record.schemaVersion!==1||!Array.isArray(record.tasks))throw unreadable();
+  if(!record.tasks.every(t=>t&&typeof t.id==='string'&&typeof t.title==='string'
+    &&typeof t.updatedAt==='string'))throw unreadable();
+  return record.tasks;
+}
+const TASK_CLOUD_RETRY_EVENT='salesshop:retry-personal-task-cloud-sync';
+/** Explicit user retry. Dispatch only a scope identifier, never task data. */
+export function requestPersonalTaskCloudRetry(scope:string){
+  if(typeof window!=='undefined')window.dispatchEvent(
+    new CustomEvent(TASK_CLOUD_RETRY_EVENT,{detail:{scope}}));
 }
 /** Prefer explicit tombstones on equal clocks; never resurrect a deleted
  * task merely because another device sent an equally-timestamped edit. */
@@ -60,27 +71,32 @@ export function mergePrivateTasks(local:readonly PersonalTask[],remote:readonly 
  * "tasks" is never associated with the organization or any public CRM table.
  * Local writes remain authoritative until acknowledged by the server. */
 export function startPersonalTaskCloudSync(scope:string,userId:string):()=>void{
-  if(!supabase)return()=>{};
+  if(!supabase||typeof window==='undefined'||typeof document==='undefined')return()=>{};
   const client=supabase;
   let cancelled=false,initializing=true,suppress=false,timer:ReturnType<typeof setTimeout>|null=null;
   let saving:Promise<void>|null=null,dirty=false;
-  let lastRecoveryRetry=0;
+  let lastRecoveryRetry:number|undefined;
   const store=usePersonalTaskStore;
-  const status=store.getState().setSyncStatus;
+  const active=()=>!cancelled&&store.getState().scope===scope;
+  if(!active())return()=>{};
+  // Reject old-scope successes, errors, and requeues, not just old writes.
+  const status:ReturnType<typeof store.getState>['setSyncStatus']=(state,error)=>{
+    if(active())store.getState().setSyncStatus(state,error);
+  };
   status('loading');
   const fetchRemote=async():Promise<PersonalTask[]>=>{
     const {data,error}=await client.from('private_documents')
       .select('document').eq('owner_id',userId).eq('document_key',DOCUMENT_KEY).maybeSingle();
     if(error)throw error;
-    return readDocument(data?.document);
+    return data===null?[]:readDocument(data?.document);
   };
   const upload=async()=>{
-    if(cancelled||store.getState().scope!==scope)return;
+    if(!active())return;
     if(saving){dirty=true;return;}
     saving=(async()=>{
       try{
         const remote=await fetchRemote();
-        if(cancelled||store.getState().scope!==scope)return;
+        if(!active())return;
         const latest=store.getState().tasks;
         const merged=mergePrivateTasks(latest,remote.filter(task=>task.workspaceScope===scope));
         // Never replace current local work with an outdated cloud response.
@@ -89,51 +105,55 @@ export function startPersonalTaskCloudSync(scope:string,userId:string):()=>void{
         // document. Tasks remain invisible to other users through RLS.
         const document:TaskDocument={schemaVersion:1,
           tasks:[...remote.filter(task=>task.workspaceScope!==scope),...merged]};
-        if(cancelled||store.getState().scope!==scope)return;
+        if(!active())return;
         const {error}=await client.from('private_documents').upsert({
           owner_id:userId,document_key:DOCUMENT_KEY,document,
         },{onConflict:'owner_id,document_key'});
         if(error)throw error;
         // A newer edit may be queued while this older save is in flight.
         // Do not show "Saved" until that latest version is acknowledged.
-        if(!cancelled&&store.getState().scope===scope&&
+        if(active()&&
           !dirty&&!timer&&store.getState().tasks===merged)status('saved');
       }catch(error){
         suppress=false;
-        if(!cancelled)status('error',error instanceof Error?error.message:'Task cloud sync failed');
+        if(active()&&!dirty&&!timer)status('error',error instanceof Error?error.message:'Task cloud sync failed');
       }
     })();
     try{await saving;}finally{
       saving=null;
-      if(dirty&&!cancelled){dirty=false;queue();}
+      if(dirty&&active()){dirty=false;queue();}
     }
   };
   const queue=()=>{
-    if(cancelled||initializing)return;
+    if(!active()||initializing)return;
     if(timer)clearTimeout(timer);
     status('pending');
     timer=setTimeout(()=>{timer=null;void upload();},650);
   };
   // Offline errors otherwise stay red indefinitely unless the user edits
   // another Task. Retry on reconnect or foreground, but never in a new scope.
-  const retryFailed=()=>{
-    if(cancelled||initializing||store.getState().scope!==scope||
-      store.getState().syncStatus!=='error')return;
-    if(Date.now()-lastRecoveryRetry<15000)return;
+  const retryFailed=(force=false)=>{
+    if(!active()||initializing||store.getState().syncStatus!=='error')return;
+    if(!force&&lastRecoveryRetry!==undefined&&Date.now()-lastRecoveryRetry<15000)return;
     lastRecoveryRetry=Date.now();
     queue();
   };
   const retryWhenVisible=()=>{if(document.visibilityState==='visible')retryFailed();};
-  window.addEventListener('online',retryFailed);
+  const retryWhenOnline=()=>retryFailed();
+  const retryOnDemand=(event:Event)=>{
+    if((event as CustomEvent<{scope:string}>).detail?.scope===scope)retryFailed(true);
+  };
+  window.addEventListener('online',retryWhenOnline);
+  window.addEventListener(TASK_CLOUD_RETRY_EVENT,retryOnDemand);
   document.addEventListener('visibilitychange',retryWhenVisible);
   const subscription=store.subscribe((next,previous)=>{
-    if(next.scope!==scope||suppress||next.tasks===previous.tasks)return;
+    if(!active()||next.scope!==scope||suppress||next.tasks===previous.tasks)return;
     queue();
   });
   void (async()=>{
     try{
       const remote=await fetchRemote();
-      if(cancelled||store.getState().scope!==scope)return;
+      if(!active())return;
       const local=store.getState().tasks;
       const remoteInScope=remote.filter(task=>task.workspaceScope===scope);
       const merged=mergePrivateTasks(local,remoteInScope);
@@ -144,12 +164,13 @@ export function startPersonalTaskCloudSync(scope:string,userId:string):()=>void{
       else status('saved');
     }catch(error){
       suppress=false;initializing=false;
-      if(!cancelled)status('error',error instanceof Error?error.message:'Could not load cloud tasks');
+      status('error',error instanceof Error?error.message:'Could not load cloud tasks');
     }
   })();
   return()=>{
     cancelled=true;subscription();
-    window.removeEventListener('online',retryFailed);
+    window.removeEventListener('online',retryWhenOnline);
+    window.removeEventListener(TASK_CLOUD_RETRY_EVENT,retryOnDemand);
     document.removeEventListener('visibilitychange',retryWhenVisible);
     if(timer)clearTimeout(timer);
   };

@@ -47,7 +47,6 @@ export function GlobalSearch() {
   const openPerson = useNavigationStore((state) => state.openPerson);
   const openQuote = useNavigationStore((state) => state.openQuote);
   const openNotebookPage = useNavigationStore((state) => state.openNotebookPage);
-  const setView = useNavigationStore((state) => state.setView);
 
   useEffect(() => { hydrateQuotes(); }, [hydrateQuotes]);
 
@@ -64,7 +63,10 @@ export function GlobalSearch() {
     };
   }, [open]);
 
+  // Do not scan CRM records or strip Notebook HTML until there is an active query.
+  const shouldIndex = open && query.trim().length > 0;
   const allResults = useMemo<SearchResult[]>(() => {
+    if (!shouldIndex) return [];
     const companyNames = new Map(companies.map((company) => [company.id, company.name]));
     const quoteFromProject = (projectId: string, title: string, companyId?: string, companyName?: string) => {
       const quoteId = createQuote({ title, projectId, companyId, companyName });
@@ -113,27 +115,30 @@ export function GlobalSearch() {
         searchText: [quote.title, quote.quoteNumber, quote.companyName, quote.contactName, quote.contactEmail, quote.status].filter(Boolean).join(' '),
         open: () => openQuote(quote.id),
       })),
-      ...entries.map((entry): SearchResult => ({
-        id: `notebook:${entry.id}`,
-        kind: 'Notebook',
-        title: entry.title || 'Untitled page',
-        detail: plainText(entry.contentHtml).slice(0, 90) || 'Notebook page',
-        searchText: [entry.title, plainText(entry.contentHtml)].join(' '),
-        open: () => openNotebookPage(entry.id),
-      })),
+      ...entries.map((entry): SearchResult => {
+        const content = plainText(entry.contentHtml);
+        return {
+          id: `notebook:${entry.id}`,
+          kind: 'Notebook',
+          title: entry.title || 'Untitled page',
+          detail: content.slice(0, 90) || 'Notebook page',
+          searchText: [entry.title, content].join(' '),
+          open: () => openNotebookPage(entry.id),
+        };
+      }),
     ];
-  }, [projects, companies, contacts, quotes, entries, createQuote, openProject, openCompany, openPerson, openQuote, openNotebookPage, setView]);
+  }, [projects, companies, contacts, quotes, entries, createQuote, openProject, openCompany, openPerson, openQuote, openNotebookPage, shouldIndex]);
 
   const results = useMemo(() => {
     const clean = query.trim().toLowerCase();
-    if (!clean) return [];
+    if (!shouldIndex || !clean) return [];
     return allResults
       .map((result) => ({ result, score: scoreResult(result, clean) }))
       .filter(({ score }) => score < 99)
       .sort((a, b) => a.score - b.score || a.result.title.localeCompare(b.result.title))
       .slice(0, 20)
       .map(({ result }) => result);
-  }, [allResults, query]);
+  }, [allResults, query, shouldIndex]);
 
   const choose = (result: SearchResult) => {
     result.open();

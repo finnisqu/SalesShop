@@ -4,6 +4,7 @@ import {usePersonalTaskStore,taskScope,normalizedTaskAssociations,taskAssociatio
 import {TaskAssociationsField} from './TaskAssociationsField';
 import {ActivityRelatedQuickCreate} from './ActivityRelatedQuickCreate';
 import {saveTaskEditorChanges} from '../services/taskEditorSave351e';
+import {requestPersonalTaskCloudRetry} from '../services/personalTaskCloudSync';
 import {unavailableTaskAssociations,unavailableAssociationSaveError,
  type AssociationVerifiedTypes} from '../services/taskAssociationIntegrity351f';
 import {SalesCalendarLauncher} from './SalesCalendarLauncher';
@@ -696,13 +697,15 @@ export function TasksWorkspace({embedded=false,externalQuery=''}:{embedded?:bool
       })}
     </section>}
     <footer className="tasks-footer">
-      {mode==='cloud'
-        ?syncStatus==='saved'?'✓ Tasks saved privately to cloud'
-          :syncStatus==='pending'?'Cloud save pending · also saved on this device'
-          :syncStatus==='loading'?'Loading your private cloud task history…'
-          :syncStatus==='error'?'Cloud task sync failed · local records preserved: '+(syncError??'Retry by reopening Tasks')
+      <span role="status">{mode==='cloud'
+        ?storedScope!==scope||syncStatus==='loading'?'Loading your private cloud task history…'
+          :syncStatus==='saved'?'✓ Tasks saved privately to cloud'
+          :syncStatus==='pending'?'Cloud save pending · changes retained in this workspace'
+          :syncStatus==='error'?'Cloud task sync failed · changes retained in this workspace: '+(syncError??'Try syncing again')
           :'Personal tasks saved on this device'
-        :'Personal tasks saved on this device'}
+        :'Personal tasks saved on this device'}</span>
+      {mode==='cloud'&&!rolePreview&&scope&&storedScope===scope&&syncStatus==='error'&&
+        <button type="button" className="tasks-sync-retry" onClick={()=>requestPersonalTaskCloudRetry(scope)}>Retry sync</button>}
       {' · '}Reminder dates are tracked in SalesShop. Background emails and push alerts are not enabled.
     </footer>
     </div>
