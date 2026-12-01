@@ -11,7 +11,7 @@ describe('Batch #118 — Records navigation and Home deadline integrity',()=>{
   expect(app).toContain(">Records</button>");
   expect(app).not.toContain(">Connections</button>");
   expect(app).not.toContain(">Tasks</button>");
-  expect(app).toContain("['home','dashboard','catalog','notebook']");
+  expect(app).toContain("['home','dashboard','catalog','notebook','tools']");
   expect(mobile).toContain("{ view: 'dashboard', label: 'Records', short: 'Records' }");
   const nav=file('components/RecordsSectionNav.tsx');
   expect(nav).toContain("id:'tasks',label:'Tasks'");

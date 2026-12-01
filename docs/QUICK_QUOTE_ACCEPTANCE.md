@@ -7,12 +7,12 @@ Scope: Quick Quote only (not Builder Rate Schedules or Plan Pricing). The guided
 From the repository root:
 
 ```sh
-bun install
+bun install --frozen-lockfile
 npm run build
 npm run test
 ```
 
-The `build` script now runs TypeScript checking, `npm run test:quick-quote` (targeted Vitest regressions), and then Vite, in that order. Any failed stage stops deployment. This uses the existing Cloudflare Pages build, not a new GitHub CI workflow. **Dependency reproducibility is not yet established:** as of November 2, 2026, this repository has no committed `bun.lock` or `package-lock.json`. Generate `bun.lock` with a real `bun install`, commit it, and then configure deployments to use `bun install --frozen-lockfile`. Until then, Cloudflare resolves dependency versions on every build. New targeted tests:
+The `build` script runs TypeScript checking, targeted hardening, Quick Quote, record and Gmail regressions, and then Vite. Any failed stage stops the build. Cloudflare Workers Git integration independently publishes production; manual GitHub CI uses the committed Bun lock. **Dependency reproducibility:** the December 1, 2026 audit generated `bun.lock` with Bun 1.4.4 and validated a clean frozen install and full build. Use the same frozen install for local and manual CI checks. Cloudflare's existing automatic dependency-install settings remain unchanged; verify the deployment log and configure strict frozen production installation separately if desired. New targeted tests:
 
 ```sh
 npm run test:quick-quote

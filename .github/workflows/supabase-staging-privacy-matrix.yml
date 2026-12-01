@@ -26,8 +26,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # The repository has no npm lockfile; npm ci would fail before the privacy matrix.
-      - run: npm install --no-audit --no-fund
+
+      # Use the same dependency lock as the production build.
+      - run: npx --yes bun@1.4.4 install --frozen-lockfile
       - name: Validate selected real-Auth permission matrix
         env:
           STAGING_RELEASE_ACK: disposable-auth-fixtures

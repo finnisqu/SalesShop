@@ -48,7 +48,7 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install
+        run: npx --yes bun@1.4.4 install --frozen-lockfile
 
       - name: Compile source and run Quick Quote + sink pricing regressions
         run: npm run build

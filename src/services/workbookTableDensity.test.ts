@@ -36,11 +36,13 @@ describe('Shared workbook table density and regression guard',()=>{
  });
  it('honors mixed selection, accessible sort state, and shared action behavior',()=>{
   const table=read('components/ConnectionsTable.tsx');
-  expect(table).toContain('selectPageRef.current.indeterminate=someOnPage&&!allOnPage');
-  expect(table).toContain('ref={selectPageRef}');
+  const chrome=read('components/WorktableChrome.tsx');
+  expect(table).toContain("<WorktableSelectPageCheckbox label={'Select all '+tableKey+' on this page'}");
+  expect(table).toContain('allSelected={allOnPage} someSelected={someOnPage} disabled={!display.length}');
+  expect(chrome).toContain('ref.current.indeterminate=mixed');
+  expect(chrome).toContain("aria-checked={mixed?'mixed':allSelected}");
   expect(table).toContain("aria-sort={sort.key===col.key?");
-  expect(table).toContain('aria-label="Select all on page"');
-  expect(table).toContain('connections-grid-pagination');
+  expect(table).toContain('<WorktablePagination label={tableKey} total={sorted.length}');
   expect(table).toContain('onBulkEdit');
   expect(table).toContain('onBulkTaskProperty');
   expect(table).toContain('createPortal(toolbar,toolbarTarget)');

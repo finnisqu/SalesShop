@@ -1,8 +1,22 @@
-# SalesShop Prototype
+# SalesShop
+
+## Current React development
+
+The active app is on `main` in `src/`. Cloudflare Workers Git integration deploys it at `https://app.salesshop.work`; GitHub workflows are manual release checks, not deployers. See [AGENTS.md](AGENTS.md) for the release and safety workflow.
+
+Use Bun 1.4.4 and the committed `bun.lock` to install the same dependency graph locally and in manual CI. Node is used for the existing npm scripts.
+
+```sh
+bun install --frozen-lockfile
+npm run dev
+npm run build
+```
+
+When changing dependencies, intentionally regenerate `bun.lock` with Bun, review the dependency diff, then repeat a clean frozen install and the build/tests. Do not use unlocked `npm install` or add a second package lock. Cloudflare’s dependency installation settings are managed separately.
 
 ## Current React app and deferred Supabase staging
 
-> **Decision (October 15, 2026): HOLD.** Do **not** create a billable Supabase development branch or apply the staged privacy migrations to the live SalesShop database yet. The older browser-only prototype described below is historical; active React development is on `architecture/react-foundation` (`src/`).
+> **Decision (October 15, 2026): HOLD.** Do **not** create a billable Supabase development branch or apply the staged privacy migrations to the live SalesShop database yet. The older browser-only prototype described below is historical; active React development is on `main` (`src/`).
 
 **Revisit staging when** we are ready to activate salesperson-private Quotes/CRM row-level security, deploy the signed-only Shop Outcomes Edge Function, turn on its feature flags, or make another production-sensitive authentication/data-access change. GitHub's disposable PostgreSQL tests are useful but do **not** replace signed-in Supabase tests.
 
@@ -21,7 +35,9 @@
 
 ---
 
-A browser-only prototype exploring a sales tool built around two primary user-facing surfaces:
+## Historical browser-only prototype
+
+The previous browser-only prototype explored a sales tool built around two primary user-facing surfaces:
 
 1. **Notebook** — a frictionless working memory where partial records are valid.
 2. **Quotes** — a fast, unrestricted quote builder where a single rough line or a detailed itemization are equally valid.

@@ -55,7 +55,7 @@ import {companyRelationshipLabel,companyRelationshipPatch,
  type EditableCompanyRelationship} from '../services/companyRelationship';
 import {ExternalQuoteBackfillDialog} from './ExternalQuoteBackfillDialog';
 import {personLastContactIndex} from '../services/personLastContact';
-import {matchesActivityFilters,DEFAULT_ACTIVITY_LOG_FILTERS,
+import {createActivityFilterPredicate,DEFAULT_ACTIVITY_LOG_FILTERS,
  type ActivityLogFilters} from '../services/activityLogFilters';
 
 type ConnectionsTab = 'tasks' | 'companies' | 'people' | 'deals' | 'activity' | 'organization' | 'suppliers' | 'quotes' | 'pages';
@@ -310,7 +310,7 @@ export function Connections() {
   const contacts = useCrmStore((state) => state.contacts);
   const projects = useCrmStore((state) => state.projects);
   const activities = useCrmStore((state) => state.activities);
-  const lastContactByPerson=useMemo(()=>personLastContactIndex(activities),[activities]);
+  const lastContactByPerson=useMemo(()=>personLastContactIndex(tab==='people'?activities:[]),[tab,activities]);
   const quotes = useQuoteStore((state) => state.quotes);
   // authMode is already selected above for the personal layout scope.
   const authUser=useAuthStore(state=>state.user?.id);
@@ -322,8 +322,8 @@ export function Connections() {
   const todayKey=localCalendarDay(new Date());
   const expectedTaskScope=taskScope(authMode,authOrgId,authUser);
   const followUpByPerson=useMemo(()=>personFollowUpIndex(
-    expectedTaskScope&&personalTaskScope===expectedTaskScope?personalTasks:[],todayKey),
-    [expectedTaskScope,personalTaskScope,personalTasks,todayKey]);
+    tab==='people'&&expectedTaskScope&&personalTaskScope===expectedTaskScope?personalTasks:[],todayKey),
+    [tab,expectedTaskScope,personalTaskScope,personalTasks,todayKey]);
   const previewPerspective=useRolePerspectiveStore(state=>state.activePerspective);
   const canBulkEdit=!previewPerspective&&(authMode==='local'||
     Boolean(authOrgId&&authUser&&canEditTeamArea(authRole,authDepartment,'crm')));
@@ -382,25 +382,25 @@ export function Connections() {
   const needle = query.trim().toLowerCase();
   // The Connections metadata directory mirrors My Documents ownership, not
   // team-wide private quotes or the old global sales dashboard.
-  const visibleQuotes=useMemo(()=>authMode==='cloud'
-    ?quotes.filter(q=>q.ownerUserId===authUser):quotes,[quotes,authMode,authUser]);
-  const companyRows = useMemo(() => companies
+  const visibleQuotes=useMemo(()=>tab==='activity'?(authMode==='cloud'
+    ?quotes.filter(q=>q.ownerUserId===authUser):quotes):[],[tab,quotes,authMode,authUser]);
+  const companyRows = useMemo(() => tab==='companies'?companies
     .filter(company=>!isOurOrgCompany(company))
     .filter((company) => companyMatchesRelationship(company,companyFilter))
     .filter((company) => findText(company.name, ...visibleCompanyAliases(company)).includes(needle))
-    .sort((a, b) => a.name.localeCompare(b.name)), [companies, companyFilter, needle]);
-  const peopleRows = useMemo(() => contacts
+    .sort((a, b) => a.name.localeCompare(b.name)):[], [tab,companies, companyFilter, needle]);
+  const peopleRows = useMemo(() => tab==='people'?contacts
     .filter(person=>!isOurOrgContact(person,companies))
     .filter((person) => findText(person.name, person.email, person.phone, person.title,
       companiesById.get(person.companyId ?? '')?.name).includes(needle))
     .filter(person=>matchesPersonAttentionFilter(person.id,peopleAttention,
       lastContactByPerson,followUpByPerson,todayKey))
-    .sort((a, b) => a.name.localeCompare(b.name)), [contacts, companiesById,
+    .sort((a, b) => a.name.localeCompare(b.name)):[], [tab,contacts, companiesById,
       companies,needle,peopleAttention,lastContactByPerson,followUpByPerson,todayKey]);
-  const projectRows = useMemo(() => projects
+  const projectRows = useMemo(() => tab==='deals'?projects
     .filter(project=>matchesDealPipeline(project,pipelineFilter))
     .filter((project) => findText(project.name, project.companyName, project.stage, project.nextAction, dealPipelineLabel(project.pipeline)).includes(needle))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [projects, needle,pipelineFilter]);
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)):[], [tab,projects, needle,pipelineFilter]);
   // The merged native/external Quote registry calculates commercial totals.
   // No other directory consumes it; counts have their own lightweight index.
   const quoteRegistry=useMemo(()=>tab==='quotes'?buildSalesQuoteRegistry(quotes,activities,projects):[],
@@ -411,14 +411,18 @@ export function Connections() {
     findText(q.name,q.companyName,q.number,q.documentType,q.source,q.platform,
       q.status,q.dealName,companiesById.get(q.companyId??'')?.name).includes(needle)),
     [personalQuoteRecords,companiesById,needle]);
-  const activityRows = useMemo(() => dedupeExternalQuoteActivities(activities)
+  const activityRows = useMemo(() => {
+    if(tab!=='activity')return [];
+    const matches=createActivityFilterPredicate(activityFilters,companies,contacts,
+      projects,visibleQuotes,person=>isOurOrgContact(person,companies));
+    return dedupeExternalQuoteActivities(activities)
     .filter(a=>!(a.type==='contact-created'&&internalCompanyIds.has(a.companyId??'')))
-    .filter(activity=>matchesActivityFilters(activity,activityFilters,companies,contacts,
-      projects,visibleQuotes,person=>isOurOrgContact(person,companies)))
+    .filter(matches)
     .filter((activity) => findText(activity.summary, activity.type,
       companiesById.get(activity.companyId ?? '')?.name,
       projectsById.get(activity.projectId ?? '')?.name).includes(needle))
-    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)), [activities, companiesById, projectsById,internalCompanyIds,
+    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+    },[tab,activities, companiesById, projectsById,internalCompanyIds,
       activityFilters,companies,contacts,projects,visibleQuotes,needle]);
 
   const activityTableRows=useMemo<ConnectionTableRow[]>(()=>activityRows.map(activity=>({

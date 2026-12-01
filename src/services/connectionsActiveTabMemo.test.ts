@@ -11,6 +11,23 @@ describe('Connections on-demand directory table calculations',()=>{
       expect(source).toContain("()=>tab==='"+tab+"'?"+rows+".map");
     }
   });
+  it('filters only the currently displayed directory before mapping rows',()=>{
+    for(const [tab,rows,sourceRows] of [
+      ['companies','companyRows','companies'],['people','peopleRows','contacts'],
+      ['deals','projectRows','projects'],
+    ]){
+      expect(source).toContain("const "+rows+" = useMemo(() => tab==='"+tab+"'?"+sourceRows);
+    }
+    expect(source).toContain("if(tab!=='activity')return [];");
+    expect(source).toContain('const matches=createActivityFilterPredicate(activityFilters,companies,contacts,');
+    expect(source).toContain('.filter(matches)');
+    expect(source).toContain("personLastContactIndex(tab==='people'?activities:[])");
+    expect(source).toContain("tab==='people'&&expectedTaskScope&&personalTaskScope===expectedTaskScope?personalTasks:[]");
+    // Keep the same per-user visible quote set for any activity lookup.
+    expect(source).toContain("tab==='activity'?(authMode==='cloud'");
+    expect(source).toContain('quotes.filter(q=>q.ownerUserId===authUser):quotes):[]');
+    expect(source).toContain('[tab,activities, companiesById, projectsById,internalCompanyIds,');
+  });
   it('computes quote totals only when the Quotes metadata tab is open',()=>{
     // Native and external quote totals now come from the merged registry.
     // Guard the registry itself as well as the table mapping.

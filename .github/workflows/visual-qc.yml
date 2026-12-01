@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install
+        run: npx --yes bun@1.4.4 install --frozen-lockfile
       - name: Install Chromium and browser dependencies
         run: npx playwright install --with-deps chromium
       - name: Browser layout, appearance and scroll checks

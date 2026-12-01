@@ -30,9 +30,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      # This repository currently has no npm lockfile; npm ci would fail.
+
+      # The pinned Bun installer also matches the Cloudflare dependency resolver.
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npx --yes bun@1.4.4 install --frozen-lockfile
       - name: Unit and regression tests
         run: npm test
       - name: Typecheck and build

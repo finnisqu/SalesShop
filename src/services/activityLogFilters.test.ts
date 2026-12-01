@@ -1,7 +1,7 @@
-import {describe,expect,it} from 'vitest';
+import {describe,expect,it,vi} from 'vitest';
 import type {Activity,Company,Contact,Project} from '../types/crm';
 import type {Quote} from '../types/quote';
-import {activityAudience,matchesActivityFilters,DEFAULT_ACTIVITY_LOG_FILTERS,
+import {activityAudience,matchesActivityFilters,createActivityFilterPredicate,DEFAULT_ACTIVITY_LOG_FILTERS,
  type ActivityLogFilters} from './activityLogFilters';
 import {RELATIONSHIP_MARKERS,OUR_COMPANY_MARKER} from './companyRelationship';
 
@@ -49,6 +49,43 @@ describe('Activity history filters',()=>{
   expect(found.has('internal')).toBe(true);
   expect(found.has('partner')).toBe(false);
   expect(found.has('customer')).toBe(false);
+ });
+ it('builds lookup maps once for a batch and caches internal-contact classification only within it',()=>{
+  const co=[...companies],pe=[...contacts],de=[...projects],qu=[...allQuotes];
+  const scans=[vi.spyOn(co,'map'),vi.spyOn(pe,'map'),vi.spyOn(de,'map'),vi.spyOn(qu,'map')];
+  const isInternal=vi.fn((person:Contact)=>person.id==='p1');
+  const opts={...DEFAULT_ACTIVITY_LOG_FILTERS,audience:'internal' as const};
+  const sample=Array.from({length:1000},(_,i)=>({...(i%2===0?call:email),id:'a'+i}));
+  const predicate=createActivityFilterPredicate(opts,co,pe,de,qu,isInternal);
+  expect(sample.filter(predicate)).toHaveLength(500);
+  for(const scan of scans)expect(scan).toHaveBeenCalledTimes(1);
+  expect(isInternal).toHaveBeenCalledTimes(2);
+  // A changed snapshot must rebuild the indexes and internal classification.
+  const refreshed=createActivityFilterPredicate(opts,co,pe,de,qu,()=>false);
+  expect(sample.filter(refreshed)).toHaveLength(0);
+  for(const scan of scans)expect(scan).toHaveBeenCalledTimes(2);
+ });
+ it('does not build audience indexes for the all-audiences filter',()=>{
+  const co=[...companies],pe=[...contacts],de=[...projects],qu=[...allQuotes];
+  const scans=[vi.spyOn(co,'map'),vi.spyOn(pe,'map'),vi.spyOn(de,'map'),vi.spyOn(qu,'map')];
+  const isInternal=vi.fn(internal);
+  const predicate=createActivityFilterPredicate({...DEFAULT_ACTIVITY_LOG_FILTERS,method:'email'},co,pe,de,qu,isInternal);
+  expect([call,email,system].filter(predicate)).toEqual([email]);
+  for(const scan of scans)expect(scan).not.toHaveBeenCalled();
+  expect(isInternal).not.toHaveBeenCalled();
+ });
+ it('preserves quote visibility, multi-record and missing-link behavior',()=>{
+  const quoted={...system,projectId:undefined,quoteId:'visible'} as Activity;
+  const mixed={...call,metadata:{...call.metadata,relatedRecords:[
+   {type:'contact' as const,id:'p1'},{type:'company' as const,id:'customer'},
+  ]}};
+  const visible=[{id:'visible',companyId:'customer'}] as Quote[];
+  const hidden={...quoted,quoteId:'not-visible'};
+  const pick=(audience:ActivityLogFilters['audience'])=>createActivityFilterPredicate(
+   {...DEFAULT_ACTIVITY_LOG_FILTERS,audience},companies,contacts,projects,visible,internal);
+  expect([quoted,mixed,hidden].filter(pick('customer'))).toEqual([quoted,mixed]);
+  expect([quoted,mixed,hidden].filter(pick('prospect'))).toEqual([mixed]);
+  expect([quoted,mixed,hidden].filter(pick('unlinked'))).toEqual([hidden]);
  });
  it('supports toggling system events and rolling windows',()=>{
   expect(filtered(system,{kind:'system',period:'7'})).toBe(true);
