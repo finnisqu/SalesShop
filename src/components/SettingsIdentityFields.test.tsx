@@ -43,7 +43,7 @@ describe('Settings UI Foundation pilot', () => {
 
   it('keeps the existing role management, branding and appearance workflows mounted', () => {
     const page = readFileSync(new URL('./CompanySettings.tsx', import.meta.url), 'utf8');
-    expect(page).toContain('<PageHeader');
+    expect(page).toContain('<WorkspaceHeader title="Settings"');
     expect(page).toContain('<Panel');
     expect(page).toContain('<SettingsIdentityFields settings={settings} update={update} />');
     expect(page).toContain('disabled={!canEditCompany}');

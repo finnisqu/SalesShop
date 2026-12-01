@@ -34,15 +34,17 @@ describe('Quick Quote Details single-column and secure cloud-save contract',()=>
     expect(crm).toContain('visible[focused]?.onChoose()');
     expect(details).not.toContain("instanceof HTMLTextAreaElement");
   });
-  it('keeps one named Detailed Editor fallback while preserving the Settings switch',()=>{
+  it('keeps retired Detailed Editor out of Settings and the live Quick Quote route',()=>{
     expect(quoteUi).not.toContain('>Classic</button>');
     expect(quoteUi).not.toContain('>Classic ↗</button>');
     expect(review).not.toContain('Continue in Classic Quotes');
     expect(settings).toContain("tab === 'beta'");
-    expect(settings).toContain('setQuotesBetaEnabled');
-    expect(settings).toContain('Open Detailed Editor');
-    expect(settings).toContain('Open Quick Quote');
-    expect(quoteUi).toContain("label:'Detailed Editor'");
+    expect(settings).not.toContain('setQuotesBetaEnabled');
+    expect(settings).not.toContain('Open Detailed Editor');
+    expect(settings).toContain('Project Timeline (Beta)');
+    expect(quoteUi).not.toContain("label:'Detailed Editor'");
+    expect(source('src/App.tsx')).toContain('<QuotesMobileBeta />');
+    expect(source('src/App.tsx')).not.toContain('<Quotes />');
     expect(quoteUi).not.toContain('qmb-library-heading-actions');
   });
   it('inserts fresh owned quotes before upserting existing ones without widening RLS',()=>{

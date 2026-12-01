@@ -33,14 +33,14 @@ describe('Desktop preview and record-editor consistency',()=>{
    expect(page).toContain('PreviewPanelActions');
    expect(page).toContain('aria-modal="true"');
   }
-  expect(crm).toContain('className="record-preview-actions"');
+  expect(crm).toContain('className="record-preview-actions ss-mobile-sheet-actions"');
   expect(crm).toContain('requestTaskModal(');
   expect(crm).toContain('openActivityComposer(');
   expect(quote).toContain('className="qmb-quick-area-footer"');
   expect(quote).toContain('onFull(initialTab');
   expect(quote).toContain('onTab(key)');
-  expect(tasks).toContain('className="tasks-preview-card"');
-  expect(tasks).toContain('PreviewPanelActions>');
+  expect(tasks).toContain('className="tasks-preview-card ss-mobile-sheet"');
+  expect(tasks).toContain('<PreviewPanelActions className="ss-mobile-sheet-actions tasks-preview-action-groups"');
   expect(tasks).toContain('previewRef=useDismissibleLayer<HTMLElement>(Boolean(viewing)');
  });
  it('keeps deal, task, activity and full record page save workflows intact',()=>{

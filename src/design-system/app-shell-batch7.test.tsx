@@ -26,9 +26,9 @@ describe('UI Foundation Batch 7 — Board / Quotes / Notebook',()=>{
     const quick=renderToStaticMarkup(<BoardQuickCreate kind="Deal" onCreate={()=>null}/>);
     expect(quick).toContain('+ Deal');
     expect(quick).toContain('aria-haspopup="dialog"');
-    expect(board).toContain('<PageHeader className="board-header-panel board-foundation-header ss-workspace-header"');
+    expect(board).toContain('<WorkspaceHeader className="board-header-panel board-foundation-header"');
     expect(board).toContain('<BoardQuickCreate kind="Deal"');
-    expect(board).toContain('aria-pressed={compactCards}');
+    expect(board).toContain('active:compactCards,onClick:toggleCompact');
     expect(board).not.toContain('onSubmit={quickAdd}');
     const layout=load('../board-layout-v3.css');
     expect(layout).toContain('.board-create-sheet');
@@ -36,9 +36,9 @@ describe('UI Foundation Batch 7 — Board / Quotes / Notebook',()=>{
   });
 
   it('reuses the same Board header on Accounts without losing CRM and stage interactions',()=>{
-    expect(accounts).toContain('className="board-header-panel accounts-header-panel board-foundation-header ss-workspace-header"');
+    expect(accounts).toContain('className="board-header-panel accounts-header-panel board-foundation-header"');
     expect(accounts).toContain('onClick={onShowProjects}');
-    expect(accounts).toContain('<BoardQuickCreate kind="Account"');
+    expect(accounts).toContain('<BoardQuickCreate kind="Company"');
     expect(accounts).toContain('onClick:onToggleCompact');
     expect(accounts).not.toContain('setCleanupOpen(true)');
     expect(accounts).toContain('<MobileBoardStagePicker');

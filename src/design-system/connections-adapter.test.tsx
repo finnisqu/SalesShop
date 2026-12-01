@@ -7,13 +7,14 @@ const page = readFileSync(new URL('../components/Connections.tsx', import.meta.u
 const css = readFileSync(new URL('./connections-adapter.css', import.meta.url), 'utf8');
 const recordsCss = readFileSync(new URL('../connections-record-pages.css', import.meta.url), 'utf8');
 const entry = readFileSync(new URL('../main.tsx', import.meta.url), 'utf8');
-const headerCss = readFileSync(new URL('../connections-header-v2.css', import.meta.url), 'utf8');
+const headerCss = readFileSync(new URL('../workspace-header-standard.css', import.meta.url), 'utf8');
+const nav = readFileSync(new URL('../components/RecordsSectionNav.tsx', import.meta.url), 'utf8');
+const sharedHeader = readFileSync(new URL('../components/WorkspaceHeader.tsx', import.meta.url), 'utf8');
 const gutterCss = readFileSync(new URL('../workbook-scrollbar-gutters.css', import.meta.url), 'utf8');
 const scrollShellCss = readFileSync(new URL('../workspace-scroll-shell-parity.css', import.meta.url), 'utf8');
-const connectionsHeaderCss = readFileSync(new URL('../connections-header-v2.css', import.meta.url), 'utf8');
 
 describe('Connections foundation — privacy-first navigation', () => {
-  it('uses shared section navigation for Companies, People and Deals only', () => {
+  it('uses shared section navigation for directory links', () => {
     const items = [
       { id:'companies',label:'Companies',description:'Accounts & partners' },
       { id:'people',label:'People',description:'Contacts' },
@@ -46,14 +47,15 @@ describe('Connections foundation — privacy-first navigation', () => {
 
   it('keeps CRM creation, search, filters, quote links and an optional history utility', () => {
     for (const code of [
-      "'companies'", "'people'", "'deals'", '<SectionTabs', '<PageHeader', '<Field', '<StatusText',
-      'resolveCompany(name, newCompanyKind)', 'createContact({', 'previewRecord(\'person\'', 'openPerson(id)',
+      "'companies'", "'people'", "'deals'", '<RecordsSectionNav', '<WorkspaceHeader', '<StatusText',
+      "resolveCompany(name,newCompanyRelationship==='partner'?'non-customer':'customer')", 'createContact({', 'previewRecord(\'person\'', 'openPerson(id)',
       'previewRecord(\'company\'', 'previewRecord(\'deal\'',
       'counts.quotesByCompany.get(c.id)', 'counts.quotesByDeal.get(project.id)',
-      'setCompanyFilter', 'setQuery', 'connections-section-more', "chooseTab('activity')",
+      'setCompanyFilter', 'setQuery', 'onSelect={chooseTab}',
     ]) expect(page, `Missing Connections capability: ${code}`).toContain(code);
     expect(page).not.toContain("id: 'overview'");
-    expect(page).not.toContain("id: 'activity'");
+    expect(nav).toContain("id:'activity',label:'Activity'");
+    expect(nav).toContain('RECORDS_MORE_TABS.map');
     expect(page).not.toContain('<Dashboard />');
     expect(page).not.toContain('connections-workspace-summary');
   });
@@ -79,28 +81,27 @@ describe('Connections foundation — privacy-first navigation', () => {
 
   it('renders Board-style full width Connections header and contextual creation',()=>{
     expect(page).toContain('connections-workspace connections-directory-layout');
-    expect(page).toContain('connections-header-navigation');
-    expect(page).toContain('connections-header-tools');
-    expect(page.indexOf('connections-header-navigation')).toBeLessThan(page.indexOf('connections-directory-toolbar'));
-    expect(page.indexOf('connections-header-tools')).toBeLessThan(page.indexOf('connections-directory-toolbar'));
-    for(const label of ['+ Company','+ Person','+ Deal']){
-      expect(page.match(new RegExp('>'+label.replace('+','\\+')+'<','g'))).toHaveLength(1);
-    }
-    expect(connectionsHeaderCss).toContain('grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)');
-    expect(connectionsHeaderCss).toContain('max-width:none');
-    expect(connectionsHeaderCss).toContain('grid-row:2');
-    expect(connectionsHeaderCss).toContain('.connections-header-tools .connections-add.ss-button');
+    expect(page).toContain('<WorkspaceHeader title="Records"');
+    expect(page).toContain('tabs={<RecordsSectionNav');
+    expect(page).toContain('primary={<>');
+    expect(page).toContain('onClick={()=>setCompanyCreating(value=>!value)}>+ Company');
+    expect(page).toContain('onClick={()=>setPersonCreating(value=>!value)}>+ Person');
+    expect(page).toContain('<BoardQuickCreate kind="Deal"');
+    expect(page).toContain('salesshop:board-header-create');
+    expect(sharedHeader).toContain('ss-workspace-header__tabs');
+    expect(sharedHeader).toContain('ss-workspace-header__primary');
+    expect(headerCss).toContain('grid-template-columns:minmax(0,1fr) minmax(0,440px) minmax(0,1fr)');
     expect(entry).toContain("import './connections-header-v2.css'");
     expect(entry.indexOf("import './connections-header-v2.css'")).toBeGreaterThan(entry.indexOf("import './design-system/workspace-visual-system-v2.css'"));
   });
   it('moves Connections search into the header and reserves desktop scrollbar lanes',()=>{
-    expect(page).toContain('connections-header-search');
+    expect(page).toContain('search={<input id="connections-directory-search" type="search"');
     expect(page.match(/id="connections-directory-search"/g)).toHaveLength(1);
     expect(page).not.toContain('className="connections-search"');
-    expect(page).toContain("tab === 'companies' && <div className=\"connections-directory-toolbar\"");
-    expect(page.indexOf('connections-header-search')).toBeLessThan(page.indexOf('className="connections-add"'));
-    expect(headerCss).toContain('.connections-header-search input[type="search"]');
-    expect(headerCss).toContain('grid-column:1/-1;grid-row:3');
+    expect(page).toContain('value={query} onChange={event=>setQuery(event.target.value)}');
+    expect(page.indexOf('id="connections-directory-search"')).toBeLessThan(page.indexOf('primary={<>'));
+    expect(sharedHeader).toContain('ss-workspace-header__search');
+    expect(headerCss).toContain('.ss-workspace-header__search');
     expect(gutterCss).toContain('.connections-table-scroll');
     expect(scrollShellCss).toContain('.tasks-workspace');
     expect(scrollShellCss).toContain('.tasks-directory-content');
@@ -116,6 +117,6 @@ describe('Connections foundation — privacy-first navigation', () => {
     expect(css).toContain('font-size:16px');
     expect(css).toContain('height:auto');
     expect(css).toContain('.connections-footer');
-    expect(page).toContain("setView('settings')");
+    expect(readFileSync(new URL('../components/MobileAppChrome.tsx', import.meta.url), 'utf8')).toContain("setView('settings');");
   });
 });

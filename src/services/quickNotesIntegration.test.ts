@@ -8,9 +8,12 @@ const calendar=read('src/components/SalesCalendarLauncher.tsx');
 const noteHost=read('src/components/HomeNoteModalHost.tsx');
 const app=read('src/App.tsx');
 describe('Notebook-backed HOME notes contract',()=>{
- it('uses saved daily Notebook captures without adding old Post-its to HOME',()=>{
-  expect(home).toContain('<SalesCalendarLauncher embedded />');
-  expect(calendar).toContain("createFromSidecar('note')");
+ it('shows Notebook calendar dates but does not restore the retired Recents note capture',()=>{
+  expect(home).toContain('<SalesCalendarLauncher embedded recentPortalTarget={recentHost}');
+  expect(calendar).not.toContain("createFromSidecar('note')");
+  expect(calendar).toContain('notebookCalendarDates(notebookEntries,selected)');
+  expect(calendar).toContain("openHomeNote({mode:'preview',entryId:record.id})");
+  expect(read('src/components/QuickCreate.tsx')).toContain('onClick={makeNotebookPage}');
   expect(noteHost).toContain('append(targetDate,value)');
   expect(noteHost).toContain("entry?.id??'today'");
   expect(app).toContain('<HomeNoteModalHost/>');

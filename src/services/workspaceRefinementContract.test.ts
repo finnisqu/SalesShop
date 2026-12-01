@@ -8,7 +8,6 @@ describe('SalesShop streamlined workspace contract',()=>{
  const catalog=src('src/components/CatalogWorkspace.tsx');
  const connections=src('src/components/Connections.tsx');
  const beta=src('src/components/QuotesMobileBeta.tsx');
- const detailed=src('src/components/Quotes.tsx');
  const settings=src('src/components/CompanySettings.tsx');
  const menu=src('src/components/SalesDocumentActionsMenu.tsx');
  const css=src('src/workspace-refinement-v1.css');
@@ -24,30 +23,34 @@ describe('SalesShop streamlined workspace contract',()=>{
   expect(catalog).toContain('sectionScrollRef.current.scrollTop = 0');
   expect(catalog).toContain('MaterialsWorkspace embedded');
   expect(catalog).toContain('RatesWorkspace embedded');
-  expect(catalog).toContain('SuppliersWorkspace');
+  expect(catalog).toContain('openSuppliers');
+  expect(connections).toContain('<SuppliersWorkspace externalQuery={query}');
  });
  it('keeps Companies, People and Deals creation inside modal sheets',()=>{
   expect(connections).toContain('createPortal(');
   expect(connections).toContain('connections-create-dialog');
-  for(const p of ['addCompany','addPerson','addDeal'])
+  for(const p of ['addCompany','addPerson'])
    expect(connections).toContain('onSubmit={'+p+'}');
   expect(connections).toContain('aria-modal="true"');
+  expect(connections).toContain('<BoardQuickCreate kind="Deal"');
+  expect(src('src/components/BoardQuickCreate.tsx')).toContain('role="dialog" aria-modal="true"');
   expect(css).toContain('.connections-create-backdrop');
   expect(css).toContain('env(safe-area-inset-bottom)');
  });
- it('offers two named editors without duplicating saved quote records',()=>{
-  expect(settings).toContain("title: 'Quote Editors'");
+ it('keeps only the current Quote editor exposed without duplicating saved records',()=>{
+  expect(settings).not.toContain("title: 'Quote Editors'");
+  expect(settings).toContain("title: 'Beta Features'");
   expect(settings).toContain('settings-mobile-section-select');
   expect(settings).toContain('aria-label="Settings section"');
   expect(settings).toContain('visibleTabs.map');
   expect(css).toContain('.settings-mobile-section-select');
-  expect(settings).toContain('Open Detailed Editor');
-  expect(settings).toContain('Open Quick Quote');
-  expect(beta).toContain("label:'Detailed Editor'");
+  expect(settings).not.toContain('Open Detailed Editor');
+  expect(settings).not.toContain('Open Quick Quote');
+  expect(beta).not.toContain("label:'Detailed Editor'");
   expect(beta).not.toContain('qmb-library-heading-actions');
-  expect(beta).toContain('openDetailedQuoteEditor(quote?.id)');
-  expect(menu).toContain('Open in Detailed Editor');
-  expect(detailed).toContain('>Detailed Editor</button>');
-  expect(detailed).toContain('>Quick Quote</button>');
+  expect(beta).not.toContain('openDetailedQuoteEditor');
+  expect(menu).not.toContain('Open in Detailed Editor');
+  expect(src('src/App.tsx')).toContain('<QuotesMobileBeta />');
+  expect(src('src/App.tsx')).not.toContain('<Quotes />');
  });
 });

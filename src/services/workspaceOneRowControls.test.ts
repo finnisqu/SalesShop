@@ -6,12 +6,12 @@ const quotes=read('components/QuotesMobileBeta.tsx');
 const table=read('components/ConnectionsTable.tsx');
 const css=read('workspace-table-control-strip.css');
 describe('Connections-style Tasks and Quotes directory rows',()=>{
- it('keeps standalone Tasks caption while placing embedded status tabs inside Records table toolbar',()=>{
+ it('avoids a duplicate Tasks caption while placing embedded status tabs inside Records table toolbar',()=>{
   const start=tasks.indexOf('className="tasks-directory-controls"');
   const end=tasks.indexOf("!scope&&<p",start);
   const intro=tasks.slice(start,end);
   expect(start).toBeGreaterThan(0);
-  expect(intro).toContain('tasks-directory-caption');
+  expect(intro).not.toContain('tasks-directory-caption');
   expect(intro).toContain('tasks-toolbar-slot');
   expect(intro).toContain('ref={setTaskToolbarHost}');
   expect(tasks).toContain('toolbarTarget={embedded?undefined:taskToolbarHost}');
@@ -20,7 +20,7 @@ describe('Connections-style Tasks and Quotes directory rows',()=>{
   expect(tasks).toContain('tasks-records-tabs');
   expect(tasks).toContain('className="tasks-queue-filter"');
   expect(tasks).toContain('WorkspaceHelp page="tasks"');
-  expect(css).toContain('.tasks-directory-controls .tasks-directory-caption');
+  expect(intro).toContain('tasks-mobile-controls');
   expect(css).toContain('.tasks-toolbar-slot>.connections-grid-toolbar');
   expect(css).toContain('min-height:62px');
  });
@@ -33,7 +33,8 @@ describe('Connections-style Tasks and Quotes directory rows',()=>{
   expect(intro).toContain('qmb-library-toolbar-slot');
   expect(intro).toContain('ref={setDocumentToolbarHost}');
   expect(quotes).toContain('toolbarTarget={documentToolbarHost}');
-  expect(quotes).toContain('toolbarFilters={<>{documentTypeControl}{sharedLibraryControls}</>}');
+  expect(quotes).toContain('toolbarFilters={<div className="qmb-quote-filter-layout">');
+  expect(quotes).toContain('{documentTypeControl}{sharedLibraryControls}');
   expect(css).toContain('.qmb-library-toolbar-slot>.connections-grid-toolbar');
   expect(quotes).toContain('onDocumentArchive=');
   expect(quotes).toContain('onDocumentRestore=');

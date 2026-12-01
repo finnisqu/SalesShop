@@ -9,6 +9,7 @@ const source=(path:string)=>readFileSync(join(process.cwd(),path),'utf8');
 describe('Board display and quick creation',()=>{
  const board=source('src/components/Board.tsx');
  const accounts=source('src/components/AccountsBoard.tsx');
+ const records=source('src/components/Connections.tsx');
  const quick=source('src/components/BoardQuickCreate.tsx');
  const css=source('src/board-layout-v3.css');
  const sync=source('src/services/normalizedCrmSync.ts');
@@ -17,18 +18,22 @@ describe('Board display and quick creation',()=>{
  const main=source('src/main.tsx');
  it('keeps both name-only create actions on the Board instead of navigating',()=>{
   expect(board).toContain('<BoardQuickCreate kind="Deal"');
-  expect(accounts).toContain('<BoardQuickCreate kind="Account"');
-  expect(board).toContain("onCreate={name=>createProject(name,'Discovery',{");
-  expect(accounts).toContain("onCreate={name=>resolveCompany(name,'customer')}");
-  expect(quick).toContain('onCreate(clean)');
-  expect(quick).not.toContain('openCompany(');
-  expect(quick).not.toContain('openProject(');
-  expect(quick).not.toContain('navigate(');
+  expect(accounts).toContain('<BoardQuickCreate kind="Company"');
+  expect(board).toContain('onCreate={createDealWithDetails}');
+  expect(board).toContain("createProject(name,details?.stage??'Discovery',{");
+  expect(accounts).toContain("const id=resolveCompany(name,'customer');");
+  expect(accounts).toContain("companyRelationshipPatch({aliases:[]},'prospect')");
+  const submit=quick.slice(quick.indexOf('const submit=async'),quick.indexOf('  return <>'));
+  expect(submit).toContain('await onCreate(clean,');
+  expect(submit).toContain('reset();');
+  expect(submit).not.toMatch(/openCompany\(|openProject\(|navigate\(/);
+  expect(quick).toContain('if(!pendingCreated)return;');
+  expect(records).toContain("salesshop:board-header-create");
   expect(board).not.toContain('setEditingId(projectId)');
   const dealHtml=renderToStaticMarkup(<BoardQuickCreate kind="Deal" onCreate={()=>null}/>);
-  const accountHtml=renderToStaticMarkup(<BoardQuickCreate kind="Account" onCreate={()=>null}/>);
+  const accountHtml=renderToStaticMarkup(<BoardQuickCreate kind="Company" onCreate={()=>null}/>);
   expect(dealHtml).toContain('+ Deal');
-  expect(accountHtml).toContain('+ Account');
+  expect(accountHtml).toContain('+ Company');
  });
  it('shares a persisted compact-card preference across Accounts and Deals',()=>{
   expect(board).toContain('BOARD_COMPACT_KEY');
@@ -37,7 +42,9 @@ describe('Board display and quick creation',()=>{
   expect(board).toContain("isStageCollapsed('projects',stage)");
   expect(board).toContain("isStageCollapsed('accounts',stage)");
   expect(accounts).toContain('onClick:onToggleCompact');
-  expect(board).toContain('aria-pressed={compactCards}');
+  expect(board).toContain('active:compactCards,onClick:toggleCompact');
+  expect(records).toContain('salesshop:toggle-embedded-board-compact');
+  expect(board).toContain("window.addEventListener('salesshop:toggle-embedded-board-compact',listener)");
   expect(accounts).toContain('active:compactCards');
   expect(css).toContain('.board-view.is-compact');
  });
@@ -66,12 +73,13 @@ describe('Board display and quick creation',()=>{
  it('filters Board stages by saved deal pipeline and preserves unassigned records',()=>{
   expect(board).toContain('BOARD_PIPELINE_KEY');
   expect(board).toContain('matchesDealPipeline(project,pipelineView)');
-  expect(board).toContain('className="board-pipeline-more-trigger"');
-  expect(board).toContain('aria-expanded={pipelineMenuOpen}');
-  expect(board).toContain('aria-pressed={pipelineView');
+  expect(board).toContain('<WorkspaceMoreMenu label="Board More"');
+  expect(board).toContain("active:pipelineView==='unassigned'");
+  expect(records).toContain("onClick:()=>choosePipelineFilter('unassigned')");
+  expect(records).toContain('pipelineFilter={pipelineFilter}');
   expect(board).toContain('setPipelineView(\'unassigned\')');
   expect(board).toContain('setPipelineView(\'all\')');
-  expect(board).toContain('useDismissiblePopover(pipelineMenuRef,pipelineMenuOpen');
+  expect(source('src/components/WorkspaceHeader.tsx')).toContain('useDismissibleDetails(ref)');
   const sharedMenus=source('src/components/useDismissibleDetails.ts');
   expect(sharedMenus).toContain("document.addEventListener('pointerdown',outside,true)");
   expect(sharedMenus).toContain("document.addEventListener('keydown',escape,true)");

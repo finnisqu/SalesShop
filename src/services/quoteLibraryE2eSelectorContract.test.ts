@@ -14,8 +14,9 @@ describe('Quick Quote current library testing contract',()=>{
   expect(library).toContain("getByRole('combobox',{name:'Filter quote document type'})");
   expect(library).toContain("getByRole('button',{name:/^\\+ Document$/})");
  });
- it('keeps the home and templates navigation tied to current library title',()=>{
-  expect(home).toContain("getByRole('heading',{name:'Records',exact:true})");
+ it('checks the actual visible library on HOME return, including the mobile layout',()=>{
+  expect(home).toContain("editor.locator('.qmb-quote-editor')).toHaveCount(0)");
+  expect(home).toContain("editor.getByText('Home journey quote',{exact:true}).filter({visible:true})).toBeVisible()");
   expect(create).toContain("getByRole('heading',{name:'Records',exact:true})");
   expect(home).not.toContain("heading',{name:'Sales Documents'");
  });

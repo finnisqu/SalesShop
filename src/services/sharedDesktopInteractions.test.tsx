@@ -31,12 +31,16 @@ describe('Shared desktop action menu and dialog foundation',()=>{
  it('matches controlled Board and Connections menus without changing their workflow',()=>{
   const board=read('components/Board.tsx');
   const connections=read('components/Connections.tsx');
-  expect(board).toContain("useDismissiblePopover(pipelineMenuRef,pipelineMenuOpen");
-  expect(connections).toContain('useDismissiblePopover(moreRef,moreOpen');
+  const menu=read('components/WorkspaceHeader.tsx');
+  const recordsNav=read('components/RecordsSectionNav.tsx');
+  expect(board).toContain('<WorkspaceMoreMenu label="Board More"');
+  expect(connections).toContain('<WorkspaceMoreMenu label="Board options"');
+  expect(connections).toContain('<RecordsSectionNav');
+  expect(recordsNav).toContain('<WorkspaceMoreMenu label="Records sections"');
+  expect(menu).toContain('useDismissibleDetails(ref)');
+  expect(menu).toContain('item.onClick()');
   expect(board).toContain('setPipelineView(');
-  expect(connections).toContain('chooseTab(');
-  expect(board).toContain('board-pipeline-more-trigger');
-  expect(connections).toContain('connections-more-menu');
+  expect(connections).toContain('onSelect={chooseTab}');
  });
  it('shares the existing modal focus trap between CRM and Task bulk editors',()=>{
   const hook=read('lib/useDismissibleLayer.ts');

@@ -3,21 +3,18 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 const workflow=(name:string)=>readFileSync(join(process.cwd(),'.github/workflows',name),'utf8');
 const triggers=(name:string)=>workflow(name).split(/\non:\s*\n/)[1]?.split(/\n(?:permissions|concurrency|jobs):/)[0]??'';
-describe('GitHub Actions automatic release checks and Cloudflare hosting',()=>{
- it('runs automatic CI on main pushes and PRs with manual fallback',()=>{
+const eventNames=(source:string)=>Array.from(source.matchAll(/^  ([a-z_]+):/gm),match=>match[1]);
+describe('GitHub Actions manual release checks and Cloudflare hosting',()=>{
+ it('keeps release checks available on demand without spending Actions quota on every push',()=>{
    for(const name of ['react-foundation.yml','navigation-smoke.yml','pricing-schedule-qc.yml',
      'visual-qc.yml','private-quote-rls-qc.yml','private-deal-roles-qc.yml']){
      const on=triggers(name);
-     expect(on,name).toContain('workflow_dispatch:');
-     expect(on,name).toMatch(/^  push:/m);
-     expect(on,name).toMatch(/^  pull_request:/m);
-     expect(on,name).toContain('branches: [main]');
+     expect(eventNames(on),name).toEqual(['workflow_dispatch']);
    }
  });
  it('keeps credentialed staging manual and isolated',()=>{
    const name='supabase-staging-privacy-matrix.yml',on=triggers(name);
-   expect(on).toContain('workflow_dispatch:');
-   expect(on).not.toMatch(/^  (push|pull_request):/m);
+   expect(eventNames(on)).toEqual(['workflow_dispatch']);
    expect(workflow(name)).toContain('environment: sales-shop-privacy-staging');
  });
  it('tests and builds without publishing through obsolete GitHub Pages',()=>{

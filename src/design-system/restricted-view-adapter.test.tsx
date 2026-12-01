@@ -63,13 +63,15 @@ describe('UI Foundation Batch 8 — role-aware shared shell',()=>{
   });
 
   it('preserves hamburger navigation in Owner preview and real Viewer paths',()=>{
-    expect(chrome).toContain("if (view === 'quotes' && !betaQuotesEnabled && !quoteReadOnly && !preview");
-    expect(chrome).toContain("teamRole === 'owner' || teamRole === 'admin'");
+    expect(chrome).toContain("view === 'quotes' && !quoteReadOnly && !preview");
+    expect(chrome).not.toContain('betaQuotesEnabled');
+    expect(chrome).toContain('resolveOwnerPerspective(previewId, teamRole, mode)');
+    expect(chrome).toContain("const viewer = mode === 'cloud' && effectiveRole === 'viewer'");
     expect(chrome).toContain('useQuoteLibraryStore');
     expect(chrome).toContain('aria-label="Open SalesShop navigation"');
     expect(chrome).toContain('mobile-app-drawer-backdrop');
-    expect(chrome).toContain('mobile-catalog-section-list');
-    expect(chrome).toContain('onClick={() => { setCatalogSection(item.id); setCatalogExpanded(false); setOpen(false); }}');
+    expect(chrome).toContain('APP_DESTINATIONS.map(item=>');
+    expect(chrome).toContain('onClick={()=>chooseView(item.view)}');
     const mobile=load('../mobile-app-shell.css');
     expect(mobile).toContain('.sales-app.view-quotes:is(.sales-app-viewer, .owner-perspective-active) > .mobile-app-commandbar');
   });

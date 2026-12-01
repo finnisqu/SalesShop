@@ -15,10 +15,10 @@ describe('Connections-style workspace header visual parity',()=>{
   expect(main).toContain("import './workspace-header-parity.css'");
   expect(main.indexOf("import './workspace-header-parity.css'"))
    .toBeGreaterThan(main.indexOf("import './workspace-header-standard.css'"));
-  expect(connections).toContain('connections-header-navigation');
-  expect(connections).toContain('connections-header-tools');
-  expect(connections).toContain('connections-header-search');
-  expect(connections).toContain('connections-section-more');
+  expect(connections).toContain('<WorkspaceHeader title="Records"');
+  expect(connections).toContain('tabs={<RecordsSectionNav');
+  expect(connections).toContain('search={<input id="connections-directory-search"');
+  expect(read('components/RecordsSectionNav.tsx')).toContain('<WorkspaceMoreMenu label="Records sections"');
   expect(parity).toContain('@media (min-width:761px)');
   expect(parity).toContain('grid-template-columns:minmax(0,1fr) minmax(0,440px) minmax(0,1fr)!important');
  });
@@ -39,15 +39,15 @@ describe('Connections-style workspace header visual parity',()=>{
   expect(parity).toContain('.board-view-toggle{');
   expect(parity).toContain('width:max-content!important');
   expect(board).toContain('Search Board deals');
-  expect(accounts).toContain('Search Board accounts');
+  expect(accounts).toContain('Search Board companies');
  });
  it('keeps the complete Quotes library inside the Records navigation without hiding document filters',()=>{
   const nav=read('components/RecordsSectionNav.tsx');
   expect(quotes).toContain('<RecordsSectionNav selected="quotes"');
   expect(nav).toContain("id:'quotes',label:'Quotes'");
-  for(const name of ['Community Plan Pricing','Custom Spreadsheet','Follow-ups']){
-   expect(quotes).toContain("label:'"+name+"'");
-  }
+  expect(quotes).toContain('<option value="community-pricing">Community Plan Pricing</option>');
+  expect(quotes).toContain('<option value="spreadsheet">Custom Spreadsheets</option>');
+  expect(quotes).toContain("label:'Customer follow-ups'");
   expect(quotes).toContain('Filter quote document type');
   expect(quotes).not.toContain('qmb-library-heading-actions');
   expect(parity).toContain('flex-wrap:nowrap!important');

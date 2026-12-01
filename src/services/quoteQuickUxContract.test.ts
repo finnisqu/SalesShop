@@ -130,7 +130,9 @@ describe('Quick Quote guided workflow and compact table contract',()=>{
  });
  it('keeps keyboard shortcuts focused on editable cells without modifying pricing logic',()=>{
   expect(gridKeyboard).toContain('nextQuickGridCell');
-  expect(gridKeyboard).toContain("if(editing)target.blur()");
+  expect(gridKeyboard).toContain(`if(from.matches('input,textarea,[contenteditable="true"]'))from.blur()`);
+  expect(gridKeyboard).toContain('quickGridKeyDirection(event,editing');
+  expect(gridKeyboard).toContain("nextControl.focus({preventScroll:true})");
   expect(gridKeyboard).toContain("requestAnimationFrame");
   expect(gridKeyboard).toContain("navigator.clipboard.writeText(text)");
   expect(areas).toContain('onKeyDownCapture={event=>handleQuickGridKey(event,event.currentTarget)}');

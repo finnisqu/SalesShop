@@ -52,7 +52,7 @@ describe('Shared desktop editor form states',()=>{
   }
   expect(company).toContain('nonnegativeFieldError(draft.expectedSharePct');
   expect(company).toContain('Number.isInteger(Number(draft.annualUnits))');
-  expect(company).toContain('recordEmailError(contactEmail)');
+  expect(person).toContain('validate={value=>recordEmailError(value)');
   expect(person).toContain('recordEmailError(draft.email)');
   expect(deal).toContain("setSaving(true);setSaveError('')");
   expect(deal).toContain("message:'Applying deal changes…'");
@@ -67,7 +67,10 @@ describe('Shared desktop editor form states',()=>{
   expect(tasks).toContain('RecordEditField label="Task title"');
   expect(tasks).toContain('setTaskNotice({kind:\'applied\',message:RECORD_CHANGE_APPLIED_MESSAGE})');
   expect(tasks).toContain('clearSavedDraft(scopeKey);clearSavedDraft(activeKey)');
-  expect(tasks).toContain('if(!created)throw new Error');
+  expect(tasks).toContain('saveTaskEditorChanges(scope,taskId,changes,');
+  const save=src('services/taskEditorSave351e.ts');
+  expect(save).toContain('if(!created)throw new Error');
+  expect(save).toContain('Your draft is preserved.');
   expect(tasks).toContain('catch(reason){setFormError');
   expect(activity).toContain('RecordFormFeedback notice={error?');
   expect(activity).toContain('clearSavedDraft(draftKey)');

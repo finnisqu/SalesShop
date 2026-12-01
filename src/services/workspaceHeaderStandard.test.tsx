@@ -26,9 +26,9 @@ describe('Six-workspace standardized header',()=>{
  });
  it('applies the same chrome to six pages without replacing record editors',()=>{
   const pages=[
-   ['components/Board.tsx','ss-workspace-header'],
-   ['components/AccountsBoard.tsx','ss-workspace-header'],
-   ['components/Connections.tsx','ss-workspace-header'],
+   ['components/Board.tsx','<WorkspaceHeader'],
+   ['components/AccountsBoard.tsx','<WorkspaceHeader'],
+   ['components/Connections.tsx','<WorkspaceHeader'],
    ['components/QuotesMobileBeta.tsx','WorkspaceHeader title="Records"'],
    ['components/TasksWorkspace.tsx','WorkspaceHeader title="Tasks"'],
    ['components/CatalogWorkspace.tsx','WorkspaceHeader title="Catalog"'],
@@ -44,7 +44,7 @@ describe('Six-workspace standardized header',()=>{
   const accounts=src('components/AccountsBoard.tsx');
   const catalog=src('components/CatalogWorkspace.tsx');
   const tasks=src('components/TasksWorkspace.tsx');
-  expect(board).toContain('boardSearch.trim().toLowerCase()');
+  expect(board).toContain('effectiveSearch.trim().toLowerCase()');
   expect(accounts).toContain('searchQuery.trim().toLowerCase()');
   expect(catalog).toContain("window.dispatchEvent(new Event('sales-shop:catalog-create'))");
   expect(catalog).toContain("disabled={!canAdd}");

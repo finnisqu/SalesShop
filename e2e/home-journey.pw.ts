@@ -24,7 +24,7 @@ test('HOME Quick Create opens a named Quote and its recent Quote can be reopened
  });
  await home(page);
  const menu=await quickCreate(page);
- await menu.getByRole('button',{name:/New Quote/}).click();
+ await menu.getByRole('button',{name:/New SalesShop Quote/}).click();
  const picker=page.getByRole('dialog',{name:'New Sales Document'});
  await expect(picker).toBeVisible();
  await picker.getByRole('button',{name:/^Quick Quote/}).click();
@@ -52,10 +52,13 @@ test('HOME Quick Create opens a named Quote and its recent Quote can be reopened
   for(let attempt=0;attempt<3&&await editor.locator('.qmb-quote-editor').isVisible();attempt++)
     await editor.locator('.qmb-quote-footer .qmb-guided-back').click();
  }
- await expect(editor.getByRole('heading',{name:'Records',exact:true})).toBeVisible();
+ // On phone the name is in the global app bar, not a visible h1. Verify
+ // the library actually returned and contains the persisted quote instead.
+ await expect(editor.locator('.qmb-quote-editor')).toHaveCount(0);
+ await expect(editor.getByText('Home journey quote',{exact:true}).filter({visible:true})).toBeVisible();
 });
 
-test('HOME Quick Create saves a due Task, daily Notebook note, Deal and Account',
+test('HOME Quick Create saves a due Task, Notebook page, Deal and Company',
  async({page},info)=>{
  test.skip(!targeted(info.project.name),'Dedicated HOME journey QC');
  await home(page);
@@ -74,17 +77,20 @@ test('HOME Quick Create saves a due Task, daily Notebook note, Deal and Account'
  await expect(page.locator('.sales-calendar-agenda')
   .getByRole('button',{name:/Home journey callback/})).toBeVisible();
 
- const sidecar=page.locator('.sales-calendar-sidecar');
- await sidecar.getByRole('tab',{name:'Notes'}).click();
- await sidecar.getByRole('button',{name:'Quick create'}).click();
- await page.getByRole('menu',{name:'Quick create'})
-  .getByRole('menuitem',{name:'New Note'}).click();
- const note=page.getByRole('dialog',{name:'Capture daily note'});
- await expect(note).toBeVisible();
- await note.getByRole('textbox',{name:'Add a thought'})
-  .fill('Daily Notebook note survives navigation');
- await note.getByRole('button',{name:'Save note'}).click();
- await expect(sidecar).toContainText('Daily Notebook note survives navigation');
+ // The former Recents Notes tab was deliberately retired. Exercise the real
+ // Quick Create → Notebook page workflow and prove the text survives reload.
+ menu=await quickCreate(page);
+ await menu.getByRole('button',{name:/New Notebook Page/}).click();
+ await expect(page.locator('.sales-app.view-notebook')).toBeVisible();
+ await page.getByRole('textbox',{name:'Page title'}).fill('Home journey notebook');
+ const writing=page.locator('.paper-prose[contenteditable="true"]');
+ await expect(writing).toBeVisible();
+ await writing.fill('Notebook text survives navigation');
+ await expect(writing).toContainText('Notebook text survives navigation');
+ await page.reload();
+ await expect(page.getByRole('textbox',{name:'Page title'})).toHaveValue('Home journey notebook');
+ await expect(writing).toContainText('Notebook text survives navigation');
+ await home(page);
 
  menu=await quickCreate(page);
  await menu.getByRole('button',{name:/New Deal/}).click();
