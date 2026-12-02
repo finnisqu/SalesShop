@@ -89,7 +89,7 @@ import { GlobalPostItLauncher, GlobalPostItLayer } from './components/GlobalPost
 import { QuotesMobileBeta } from './components/QuotesMobileBeta';
 import { CatalogWorkspace } from './components/CatalogWorkspace';
 import { Sidebar } from './components/Sidebar';
-import { TextEditor } from './components/TextEditor';
+import { NotebookTextEditorBoundary as TextEditor } from './components/NotebookTextEditorBoundary';
 import { Toolbar } from './components/Toolbar';
 import { useCompanySettingsStore } from './store/companySettingsStore';
 import { useCrmStore } from './store/crmStore';

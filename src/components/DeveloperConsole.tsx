@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from '../store/authStore';
 import { playgroundUrl } from '../lib/developerPlayground';
-import { HeadquartersNotebook } from '../platform/HeadquartersNotebook';
+import { DeferredEditorBoundary } from './DeferredEditorBoundary';
 import { HeadquartersCrm } from '../platform/HeadquartersCrm';
 import { HeadquartersSettings } from '../platform/HeadquartersSettings';
 import { blankStudioSettings,cleanStudioSettings,type StudioTab } from '../platform/headquartersSettingsTypes';
@@ -12,6 +12,10 @@ import '../developer-console.css';
 import '../developer-playground.css';
 import '../platform/headquarters.css';
 import '../platform/headquarters-settings.css';
+
+// The platform Notebook also uses Tiptap; keep it off the authentication and
+// other developer-tab startup paths.
+const HeadquartersNotebook=lazy(()=>import('../platform/HeadquartersNotebook').then(module=>({default:module.HeadquartersNotebook})));
 
 type TenantStatus = 'not_configured' | 'trial' | 'active' | 'past_due' | 'suspended';
 type Plan = 'not_configured' | 'starter' | 'growth' | 'enterprise';
@@ -201,7 +205,11 @@ export function DeveloperConsole() {
           <button type="button" onClick={() => setTab('companies')}>View all companies →</button></div>
         <TenantList tenants={(overview?.organizations ?? []).slice(0, 5)} loading={loading}/>
       </div>}
-      {tab === 'notebook' && !notebookStore.error && <HeadquartersNotebook store={notebookStore}/>}
+      {tab === 'notebook' && !notebookStore.error && <DeferredEditorBoundary
+        loading={<p role="status">Loading Headquarters Notebook…</p>}
+        failure={<p role="alert">Unable to open Headquarters Notebook. Save other work before reloading SalesShop.</p>}>
+        <HeadquartersNotebook store={notebookStore}/>
+      </DeferredEditorBoundary>}
       {tab === 'crm' && !crmStore.error && <HeadquartersCrm store={crmStore} tenants={overview?.organizations ?? []}/>}
       {tab === 'settings' && !settingsStore.error && <HeadquartersSettings
         store={settingsStore} notebook={notebookStore} crm={crmStore}

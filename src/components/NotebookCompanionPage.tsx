@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import type {Editor} from '@tiptap/react';
 import {Toolbar} from './Toolbar';
-import {TextEditor} from './TextEditor';
+import {NotebookTextEditorBoundary as TextEditor} from './NotebookTextEditorBoundary';
 import {DrawingCanvas} from './DrawingCanvas';
 import {NotebookObjectLayer} from './NotebookObjectLayer';
 import {NotebookLinkedAgenda} from './NotebookLinkedAgenda';
