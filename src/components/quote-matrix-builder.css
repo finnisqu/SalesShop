@@ -244,3 +244,29 @@
  .sales-app .qmb .qmx-subtabs>.qmx-add-area{padding:5px 7px;min-height:40px;}
 }
 .qmx-piece-group-label{max-width:35%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:var(--qmb-muted)}
+
+/* One browser-local view shared by both Quick Quote worksheets. */
+.sales-app .qmb .qq-column-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;padding:0 2px}
+.sales-app .qmb .qq-column-controls label{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--qmb-muted);white-space:nowrap}
+.sales-app .qmb .qq-column-controls :is(select,button){min-height:29px;padding:4px 8px;border:1px solid var(--qmb-border);border-radius:6px;background:var(--qmb-card);color:var(--qmb-ink);font-size:11px;white-space:nowrap}
+.sales-app .qmb .qq-column-controls button[aria-pressed="true"]{background:var(--qmb-tint);border-color:var(--qmb-accent);font-weight:750}
+.sales-app .qmb .qq-column-controls .qq-column-mobile-technical{display:none}
+.sales-app .qmb .qq-estimate-summary{min-width:0;border:1px solid var(--qmb-border);border-radius:9px;background:var(--qmb-card);color:var(--qmb-ink)}
+.sales-app .qmb .qq-estimate-summary>summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:9px 12px;font-size:12px}
+.sales-app .qmb .qq-estimate-summary>summary::after{content:"⌄";color:var(--qmb-muted)}
+.sales-app .qmb .qq-estimate-summary>summary span{margin-left:auto;color:var(--qmb-muted);font-size:11px}
+.sales-app .qmb .qq-estimate-body{display:grid;gap:11px;padding:10px 12px;border-top:1px solid var(--qmb-border);min-width:0}
+.sales-app .qmb .qq-estimate-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px}
+.sales-app .qmb .qq-estimate-metrics>div{display:grid;gap:4px;padding:8px;border:1px solid var(--qmb-border);border-radius:6px;min-width:0}
+.sales-app .qmb .qq-estimate-metrics small,.sales-app .qmb .qq-estimate-body p,.sales-app .qmb .qq-estimate-findings small{color:var(--qmb-muted);font-size:11px;line-height:1.4;margin:0}
+.sales-app .qmb .qq-estimate-metrics strong{font-size:15px;font-variant-numeric:tabular-nums}
+.sales-app .qmb .qq-estimate-findings{display:grid;gap:6px}
+.sales-app .qmb .qq-estimate-findings>button{display:flex;justify-content:space-between;align-items:center;gap:7px;text-align:left;border:1px solid var(--qmb-border);border-radius:6px;background:var(--qmb-card);color:var(--qmb-ink);padding:7px 9px}
+.sales-app .qmb .qq-estimate-findings>button>span:first-child{display:grid;gap:3px;min-width:0}
+.sales-app .qmb .qq-estimate-findings>button strong{font-size:12px}
+@media(max-width:700px){
+ .sales-app .qmb .qq-column-controls{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding:2px 1px 5px}
+ .sales-app .qmb .qq-column-controls .qq-column-mobile-technical{display:block}
+ .sales-app .qmb .qq-column-controls :is(select,button){min-height:34px}
+ .sales-app .qmb .qq-estimate-summary>summary span{margin-left:0}
+}

@@ -257,3 +257,16 @@
  .sales-app .qmb .qqs-show-costs .qqs-grid{grid-template-columns:34px minmax(145px,1.2fr) minmax(230px,2.35fr) minmax(110px,.92fr) repeat(4,minmax(120px,1.05fr)) minmax(136px,1fr) minmax(108px,1fr);min-width:1235px}
 }
 @media(max-width:700px){.sales-app .qmb .qqs-grid>.qqs-cost-cell{display:none!important}}
+
+/* Optional columns keep the existing compact base grid intact. */
+.sales-app .qmb .qqs-mobile-extra-facts{display:none}
+.sales-app .qmb .qqs-extra-cell button{display:block;width:100%;min-width:0;border:0;background:transparent;color:inherit;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:4px 0}
+.sales-app .qmb .qqs-extra-cell button:hover{text-decoration:underline}
+.sales-app .qmb .qqs-extra-cell button.is-attention{color:var(--ss-warning,#b17c31)}
+@media(min-width:701px){
+ .sales-app .qmb .qqs-show-extra .qqs-grid{grid-template-columns:34px minmax(145px,1.2fr) minmax(230px,2.35fr) minmax(110px,.92fr) repeat(4,minmax(120px,1.05fr)) repeat(var(--qqs-extra-count),minmax(126px,1fr));min-width:calc(960px + 126px * var(--qqs-extra-count))}
+}
+@media(max-width:700px){
+ .sales-app .qmb .qqs-summary .qqs-grid>.qqs-extra-cell{display:none!important}
+ .sales-app .qmb .qqs-summary .qqs-mobile-extra-facts{display:grid;grid-column:2/-1;grid-row:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:3px 7px 7px 0}
+}

@@ -1,4 +1,6 @@
-import {useQuoteColumnPreference} from '../lib/useQuoteColumnPreference';
+import {quoteColumnGroups,type QuoteColumns} from '../services/quoteColumnViews';
+import {areaColumnFacts,areaColumnHeaders} from '../services/quoteEstimateOverview';
+import type {CSSProperties} from 'react';
 import {QuoteAreaFabricationDefaults} from './QuoteAreaFabricationDefaults';
 import {QuoteSinkFaucetFields} from './QuoteSinkFaucetFields';
 import {QuoteChargeMenu} from './QuoteChargeMenu';
@@ -27,7 +29,6 @@ import {QuoteBulkActionPopover} from './QuoteBulkActionPopover';
 import {QuoteBulkAreaMaterials} from './QuoteBulkAreaMaterials';
 import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
 import {takeoffLayout,takeoffLayoutBlocks} from '../services/quoteTakeoffHierarchy';
-import {projectAreaCost} from '../services/quoteAreaCost';
 import {QuoteReviewAreaCosts} from './QuoteReviewAreaCosts';
 import {summarizeQuoteInternalPricing} from '../services/quoteInternalPricing';
 import './quote-quick-areas.css';
@@ -477,8 +478,8 @@ export function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdva
    </div>
   </div>,document.querySelector('.sales-app')??document.body);
 }
-export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTakeoffs,onAdvanced}:{
- quote:Quote;onAddArea:()=>void;onLayouts:()=>void;onCopyArea:()=>void;
+export function QuoteQuickAreaSummary({quote,columns,onAddArea,onLayouts,onCopyArea,onTakeoffs,onAdvanced}:{
+ quote:Quote;columns:QuoteColumns;onAddArea:()=>void;onLayouts:()=>void;onCopyArea:()=>void;
  onTakeoffs:(areaId:string)=>void;onAdvanced:(areaId:string)=>void;
 }){
  const store=useQuoteStore.getState(),editable=quoteIsCommerciallyEditable(quote);
@@ -487,7 +488,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
  const [focus,setFocus]=useState('');
  const table=useRef<HTMLDivElement>(null);
  const [selected,setSelected]=useState<string[]>([]);
- const [costColumns,setCostColumns]=useQuoteColumnPreference('areas-cost');
+ const extraHeaders=quoteColumnGroups.flatMap(group=>columns[group]?areaColumnHeaders[group]:[]);
  const [bulkMaterialOpen,setBulkMaterialOpen]=useState(false);
  const [materialStatus,setMaterialStatus]=useState<{message:string;after?:Quote;undoEntry?:Quote}|null>(null);
  const [bulkRateOpen,setBulkRateOpen]=useState(false);
@@ -552,7 +553,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
    mode==='hidden'?{customerVisible:false}:{customerVisible:true});
   if(count===selected.length)setSelected([]);
  };
- return <section className={'qqs-summary'+(!editable?' is-readonly':'')+(costColumns?' qqs-show-costs':'')} aria-label="Quick Quote compact Area summary">
+ return <section className={'qqs-summary'+(!editable?' is-readonly':'')+(extraHeaders.length?' qqs-show-extra':'')} style={{'--qqs-extra-count':extraHeaders.length} as CSSProperties} aria-label="Quick Quote compact Area summary">
    <QuoteMobileCellToolbar grid={table}/>
    <header className="qqs-summary-head">
     <div><h3>Areas</h3>
@@ -560,7 +561,6 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
      <span className="qqs-desktop-hint">{areas.length} {areas.length===1?'room':'rooms'} · click or type to edit · Tab/Enter to move</span>
      <span className="qqs-mobile-hint">{areas.length} {areas.length===1?'Area':'Areas'} · tap a cell to edit</span></div>
     <div className="qqs-inline-actions">
-     <button type="button" className="qqs-desktop-action" aria-pressed={costColumns} onClick={()=>setCostColumns(v=>!v)}>Cost columns</button>
      <button type="button" className="qqs-desktop-action" disabled={!editable} onClick={onCopyArea}>Copy Area</button>
      <button type="button" className="qqs-desktop-action" disabled={!editable} onClick={onLayouts}>Saved layouts</button>
      <button type="button" className="qqs-accent" disabled={!editable} onClick={onAddArea}>+ Area</button>
@@ -643,12 +643,12 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
       {['Area','Stone selection','Square feet','Material price',
        'Sinks price','Specialty price','Total price'].map((name,index)=>
        <div className={'qqs-cell'+(index===0?' qqs-pin-area':'')} key={name}>{name}</div>)}
-      {costColumns&&['Known cost','Margin'].map(name=><div className="qqs-cell qqs-cost-cell" key={name}>{name}</div>)}
+      {extraHeaders.map(name=><div className="qqs-cell qqs-extra-cell" key={name}>{name}</div>)}
     </div>
     {areas.map(area=>{
      const data=quickAreaSummary(quote,area);
      const expanded=expandedAreas.includes(area.id);
-     const block=layoutStarts.get(area.id),cost=costColumns?projectAreaCost(quote,area):undefined;
+     const block=layoutStarts.get(area.id),facts=extraHeaders.length?areaColumnFacts(quote,area,columns):[];
      return <Fragment key={area.id}>{block?.layout&&<div className="qqs-layout-heading"><strong>{block.layout.name} × {block.layout.quantity} units</strong><span>{amount(block.areas.reduce((sum,a)=>sum+quickAreaSummary(quote,a).total,0))}</span></div>}<div className={'qqs-grid qqs-row'+(expanded?' is-expanded':'')} key={area.id}
       id={'qqs-area-row-'+area.id} data-quick-grid-row={area.id} role="row">
       <div className="qqs-cell qqs-pin-check"><input type="checkbox" aria-label={'Select '+area.title}
@@ -710,8 +710,13 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
         <path d="m9 18 6-6-6-6"/>
        </svg>
       </button>
-      {cost&&<><div className="qqs-cell qqs-cost-cell"><button onClick={()=>open(area.id,'cost')} type="button">{amount(cost.totalKnownCost)}{!cost.complete?' · partial':''}</button></div>
-      <div className="qqs-cell qqs-cost-cell"><button onClick={()=>open(area.id,'cost')} type="button">{cost.marginPercent===undefined?'Incomplete':cost.marginPercent.toFixed(1)+'%'}</button></div></>}
+      {facts.map(f=><div className="qqs-cell qqs-extra-cell" key={f.label}><button
+       title={f.label+': '+f.value} type="button" className={f.warning?'is-attention':''}
+       onClick={()=>open(area.id,f.destination)}>{f.value}</button></div>)}
+      {!!facts.length&&<div className="qqs-mobile-extra-facts" aria-label={'Additional columns for '+area.title}>
+       {facts.map(f=><button key={f.label} className={f.warning?'is-attention':''} type="button"
+        onClick={()=>open(area.id,f.destination)}><small>{f.label}</small><strong>{f.value}</strong></button>)}
+      </div>}
      </div></Fragment>;
     })}
     <div className={'qqs-grid qqs-row qqs-general'+(generalExpanded?' is-expanded':'')}
@@ -739,7 +744,8 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
        <path d="m9 18 6-6-6-6"/>
       </svg>
      </button>
-     {costColumns&&<><div className="qqs-cell qqs-cost-cell"><button type="button" onClick={()=>open(null,'cost')}>{amount(summarizeQuoteInternalPricing(general.lines).knownInternalCost)}</button></div><div className="qqs-cell qqs-cost-cell">—</div></>}
+     {extraHeaders.map(label=><div className="qqs-cell qqs-extra-cell" key={label}>{label==='Known cost'?
+      <button type="button" onClick={()=>open(null,'cost')}>{amount(summarizeQuoteInternalPricing(general.lines).knownInternalCost)}</button>:'—'}</div>)}
     </div>
    </div>
    <footer className="qqs-summary-total"><span>Quote total</span><strong>{amount(quoteTotal(quote))}</strong></footer>

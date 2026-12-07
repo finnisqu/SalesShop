@@ -1,4 +1,6 @@
-import {useQuoteColumnPreference} from '../lib/useQuoteColumnPreference';
+import {useQuoteColumnViews} from '../lib/useQuoteColumnViews';
+import {QuoteColumnControls} from './QuoteColumnControls';
+import {QuoteEstimateSummary} from './QuoteEstimateSummary';
 import {confirmMeasuredTakeoff} from '../services/quoteTakeoffEntry';
 import {newAreaTakeoffPiece} from '../services/quoteTakeoffsLite';
 import {useEffect,useRef,useState,type ReactNode,type KeyboardEvent} from 'react';
@@ -251,7 +253,8 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
  const store=useQuoteStore.getState(),editable=quoteIsCommerciallyEditable(quote);
  const [subtab,setSubtab]=useState<'areas'|'takeoffs'>('areas');
  const [focusArea,setFocusArea]=useState<string|null>(null);
- const [advanced,setAdvanced]=useQuoteColumnPreference('takeoffs-technical');
+ const views=useQuoteColumnViews();
+ const advanced=views.columns.technical;
  const [legacyTechnical,setLegacyTechnical]=useState(false);
  const [takeoffAreaDetail,setTakeoffAreaDetail]=useState<Detail|null>(null);
  const [moreOpen,setMoreOpen]=useState(false);
@@ -355,8 +358,8 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
      <button type="button" disabled={!editable} onClick={()=>{setMoreOpen(false);setReordering(true);}}>☷ Reorder rows</button>
      <button type="button" aria-pressed={advanced} onClick={()=>{
        setLegacyTechnical(false);
-       if(subtab==='areas'){setSubtab('takeoffs');setAdvanced(true);}
-       else setAdvanced(value=>!value);
+       if(subtab==='areas')setSubtab('takeoffs');
+       if(subtab==='areas'&&!advanced||subtab==='takeoffs')views.toggle('technical');
        setMoreOpen(false);
      }}>{advanced?'✓ Standard Takeoffs':'Technical columns'}</button>
      <button type="button" disabled={!areas.length} onClick={()=>{
@@ -368,18 +371,20 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
      <button type="button" onClick={()=>{setSubtab('takeoffs');setLegacyTechnical(v=>!v);setMoreOpen(false);}}>{legacyTechnical?'Return to compact Takeoffs':'Legacy technical worksheet'}</button>
     </div>}
    </div>
-   {subtab==='takeoffs'&&!reordering&&<button type="button" className="qmx-advanced-switch"
-    onClick={()=>{setLegacyTechnical(false);setAdvanced(v=>!v);}} aria-pressed={advanced&&!legacyTechnical}>
+   {!reordering&&<button type="button" className="qmx-advanced-switch"
+    onClick={()=>{setLegacyTechnical(false);views.toggle('technical');}} aria-pressed={advanced&&!legacyTechnical}>
     {advanced?'✓ Technical columns':'Technical columns ›'}</button>}
    <strong>Quote {cash.format(quoteTotal(quote))}</strong>
   </nav>
+  {!reordering&&!legacyTechnical&&<QuoteColumnControls columns={views.columns} onToggle={views.toggle} onPreset={views.preset}/>}
   {reordering&&<QuoteReorderWorkspace key={quote.id+'-'+subtab} quote={quote} kind={subtab}
     onDone={()=>setReordering(false)} onCancel={()=>setReordering(false)}/>}
-  {!reordering&&subtab==='areas'&&<QuoteQuickAreaSummary quote={quote} onAddArea={onAddArea}
+  {!reordering&&subtab==='areas'&&<QuoteQuickAreaSummary quote={quote} columns={views.columns} onAddArea={onAddArea}
     onLayouts={onLayouts} onCopyArea={onCopyArea} onAdvanced={onAdvanced} onTakeoffs={id=>{
      setFocusArea(id);setSubtab('takeoffs');setLegacyTechnical(false);
     }}/>}
-  {!reordering&&subtab==='takeoffs'&&!legacyTechnical&&<QuoteCompactTakeoffs quote={quote} focusArea={focusArea} onAreaDetails={(areaId,kind)=>setTakeoffAreaDetail({areaId,kind:kind??'area'})} technical={advanced} onGeneralTakeoff={onGeneralTakeoff}/>}
+  {!reordering&&subtab==='takeoffs'&&!legacyTechnical&&<QuoteCompactTakeoffs quote={quote} columns={views.columns} focusArea={focusArea} onAreaDetails={(areaId,kind)=>setTakeoffAreaDetail({areaId,kind:kind??'area'})} onGeneralTakeoff={onGeneralTakeoff}/>}
+  {!reordering&&!legacyTechnical&&(views.columns.cost||views.columns.review)&&<QuoteEstimateSummary key={quote.id} quote={quote} show={true} onArea={(areaId,kind)=>setTakeoffAreaDetail({areaId,kind})}/>}
   {!reordering&&subtab==='takeoffs'&&legacyTechnical&&
   <section className="qmx-panel" aria-label="Takeoffs selections and pricing spreadsheet">
    <header className="qmx-panel-head"><div><h3>2 · Takeoffs, Selections &amp; Pricing</h3>

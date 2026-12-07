@@ -208,3 +208,12 @@
 @media(max-width:700px){
  .sales-app .qmb .qqt-workspace .qqt-grid>.qqt-optional-cell,.sales-app .qmb .qqt-column-choices{display:none!important}
 }
+
+.sales-app .qmb .qqt-mobile-area-facts{display:none}
+@media(max-width:700px){
+ .sales-app .qmb .qqt-mobile-area-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:6px 8px;border-bottom:1px solid var(--qmb-border)}
+ .sales-app .qmb :is(.qqs-mobile-extra-facts,.qqt-mobile-area-facts)>button{display:grid;gap:3px;min-width:0;text-align:left;border:1px solid var(--qmb-border);background:var(--qmb-card);color:var(--qmb-ink);border-radius:5px;padding:5px 7px;min-height:37px}
+ .sales-app .qmb :is(.qqs-mobile-extra-facts,.qqt-mobile-area-facts)>button small{color:var(--qmb-muted);font-size:9px}
+ .sales-app .qmb :is(.qqs-mobile-extra-facts,.qqt-mobile-area-facts)>button strong{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .sales-app .qmb :is(.qqs-mobile-extra-facts,.qqt-mobile-area-facts)>button.is-attention strong{color:var(--ss-warning,#b17c31)}
+}

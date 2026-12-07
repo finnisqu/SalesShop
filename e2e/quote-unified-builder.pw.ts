@@ -68,3 +68,75 @@ test('compact quote exposes fabrication and charge details without changing exis
  await kitchen.getByRole('button',{name:'+ Piece',exact:true}).click();
  expect((await state()).sections.find((s:any)=>s.id===area).scope.takeoffPieces.at(-1)).toMatchObject({splashHeightIn:6,edgeProfile:'Ogee'});
 });
+
+test('shared estimating views remember choices and preview or save missing costs without changing selling',async({page,baseURL},info)=>{
+ test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
+ const origin=new URL(baseURL!).origin;
+ await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await page.goto('/home');
+ await expect(page.locator('.sales-app.view-home')).toBeVisible();
+ const id=await page.evaluate(async()=>{
+  const p='/src/store/quoteStore.ts',n='/src/store/navigationStore.ts';
+  const {useQuoteStore}=await import(p),{useNavigationStore}=await import(n);
+  const store=useQuoteStore.getState(),id=store.createQuote({title:'View presets QC'});
+  const area=store.addSection(id);
+  store.updateSection(id,area,{title:'Kitchen'});
+  store.updateTakeoffPieces(id,area,[{id:'top',name:'Top',lengthIn:72,widthIn:24,count:1}]);
+  const quote=useQuoteStore.getState().quotes.find((q:any)=>q.id===id);
+  const line=quote.lines.find((l:any)=>l.sectionId===area);
+  store.updateLine(id,line.id,{rate:44,internalCost:100});
+  store.updateSection(id,area,{scope:{...quote.sections.find((s:any)=>s.id===area).scope,
+   takeoffMaterial:'QC Quartz',slabAreaOverrideSf:20,takeoffMaterialReference:{
+    materialId:'test',stockProgram:false,pricingSource:'manual-line-rate',
+    snapshot:{capturedAt:'2026-12-07',materialId:'test',materialName:'QC Quartz',materialType:'Quartz',
+     stockProgram:false,supplier:'QC Distributor',sourceEffectiveDate:'2024-06-01',costPerSf:8,areaSf:20}
+   }}});
+  useNavigationStore.getState().openQuote(id);
+  return id;
+ });
+ const state=()=>page.evaluate(async id=>{
+  const p='/src/store/quoteStore.ts',t='/src/types/quote.ts';
+  const {useQuoteStore}=await import(p),{quoteTotal}=await import(t);
+  const s=useQuoteStore.getState(),q=s.quotes.find((q:any)=>q.id===id);
+  return {total:quoteTotal(q),lines:q.lines,sections:q.sections};
+ },id);
+ const beta=page.getByRole('main',{name:'Quotes mobile beta'});
+ const nav=beta.getByRole('navigation',{name:'Build Quote views'});
+ if(!await nav.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
+ const before=await state();
+ const preset=beta.getByLabel('Quote view preset');
+ await preset.selectOption('Estimating');
+ await expect(beta.getByRole('button',{name:'Cost columns',exact:true})).toHaveAttribute('aria-pressed','true');
+ const areaView=beta.getByRole('region',{name:'Quick Quote compact Area summary'});
+ await expect(areaView.getByText('QC Distributor',{exact:true}).filter({visible:true})).toBeVisible();
+ await expect(areaView.getByText('2024-06-01',{exact:true}).filter({visible:true})).toBeVisible();
+ await nav.getByRole('button',{name:/^Takeoffs/}).click();
+ await expect(preset).toHaveValue('Estimating');
+ await expect(beta.getByRole('button',{name:'Selling columns',exact:true})).toHaveAttribute('aria-pressed','true');
+ expect(await state()).toEqual(before);
+ await preset.selectOption('Review');
+ const summary=beta.locator('details.qq-estimate-summary');
+ await summary.locator('summary').click();
+ await expect(summary.getByText('Older supplier price',{exact:false})).toBeVisible();
+ await summary.getByRole('button',{name:'Preview baseline'}).click();
+ await expect(summary.getByText('36.7%',{exact:true})).toBeVisible();
+ expect(await state()).toEqual(before);
+ await summary.getByRole('button',{name:'Save missing costs'}).click();
+ const saved=await state();
+ expect(saved.total).toBe(before.total);
+ expect(saved.lines).toEqual(before.lines);
+ expect(saved.sections[0].scope).toMatchObject({shopCostRateSf:14.5,installCostRateSf:5});
+ await summary.getByRole('button',{name:'Undo production costs'}).click();
+ expect(await state()).toEqual(before);
+ await nav.getByRole('button',{name:/^Areas/}).click();
+ await expect(preset).toHaveValue('Review');
+ await preset.selectOption('Quick');
+ await expect(beta.getByRole('button',{name:'Cost columns',exact:true})).toHaveAttribute('aria-pressed','false');
+ expect(await state()).toEqual(before);
+ await preset.selectOption('Fabrication');
+ await page.reload();
+ const continueBuild=page.getByRole('button',{name:/Continue to Build Quote/});
+ await expect(preset.or(continueBuild).first()).toBeVisible();
+ if(!await preset.isVisible())await continueBuild.click();
+ await expect(preset).toHaveValue('Fabrication');
+});

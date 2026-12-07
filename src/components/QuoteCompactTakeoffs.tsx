@@ -1,4 +1,6 @@
-import {useQuoteColumnPreference} from '../lib/useQuoteColumnPreference';
+import type {QuoteColumns} from '../services/quoteColumnViews';
+import {areaColumnFacts} from '../services/quoteEstimateOverview';
+import {materialBuyingEvidence} from '../services/materialBuyingEvidence';
 import type {DetailKind} from './QuoteQuickAreaSummary';
 import {QuoteChargeMenu} from './QuoteChargeMenu';
 import {QuoteSinkFaucetFields} from './QuoteSinkFaucetFields';
@@ -508,8 +510,8 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
    </div>
   </div>,document.querySelector('.sales-app')??document.body);
 }
-export function QuoteCompactTakeoffs({quote,onAreaDetails,focusArea,technical=false,onGeneralTakeoff}:{
- quote:Quote;onAreaDetails:(areaId:string,kind?:DetailKind)=>void;focusArea?:string|null;technical?:boolean;onGeneralTakeoff?:()=>void;
+export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGeneralTakeoff}:{
+ quote:Quote;columns:QuoteColumns;onAreaDetails:(areaId:string,kind?:DetailKind)=>void;focusArea?:string|null;onGeneralTakeoff?:()=>void;
 }){
  const store=useQuoteStore.getState(),editable=quoteIsCommerciallyEditable(quote);
  const list=useRef<HTMLDivElement>(null);
@@ -524,7 +526,7 @@ export function QuoteCompactTakeoffs({quote,onAreaDetails,focusArea,technical=fa
  const [target,setTarget]=useState('');
  const [moveOpen,setMoveOpen]=useState(false);
  const [defaultsArea,setDefaultsArea]=useState<string|null>(null);
- const [sellingColumns,setSellingColumns]=useQuoteColumnPreference('takeoffs-selling'),[costColumns,setCostColumns]=useQuoteColumnPreference('takeoffs-cost');
+ const {technical,selling:sellingColumns,cost:costColumns,material:materialColumns,review:reviewColumns}=columns;
  const generalMeasured=quote.sections.filter(isGeneralTakeoffSection);
  const layoutBlocks=[...takeoffLayoutBlocks(quote.sections),...generalMeasured.map(area=>({layout:undefined,areas:[area],inconsistent:false}))];
  const areas=layoutBlocks.flatMap(block=>block.areas);
@@ -674,9 +676,11 @@ export function QuoteCompactTakeoffs({quote,onAreaDetails,focusArea,technical=fa
  const pieceById=new Map(quote.sections.flatMap(a=>(a.scope?.takeoffPieces??[]).map(p=>[a.id+':'+p.id,p] as const)));
  const sinkById=new Map(quote.sections.flatMap(a=>(a.scope?.takeoffSinks??[]).map(s=>[a.id+':'+s.id,s] as const)));
  const optionalHeaders=[
+  ...(materialColumns?['Material / model','Supplier','Price effective']:[]),
   ...(technical?['Edge profile','Splash edges','Miter (IN)','Seams / holes']:[]),
   ...(sellingColumns?['Unit','Sell / unit']:[]),
   ...(costColumns?['Private unit cost','Private total cost']:[]),
+  ...(reviewColumns?['Measurement / price source']:[]),
  ];
  const expandedColumns=(ref:QuoteScopeRowRef,edit:()=>void)=>{
   const area=areaById.get(ref.sectionId??''),piece=pieceById.get(ref.sectionId+':'+ref.id),
@@ -698,6 +702,21 @@ export function QuoteCompactTakeoffs({quote,onAreaDetails,focusArea,technical=fa
    else if(line)store.updateLine(quote.id,line.id,{rate:value});
   };
   const cells:ReactNode[]=[];
+  if(materialColumns){
+   const material=piece?area?.scope?.takeoffMaterialReference:undefined;
+   const sinkSnapshot=sink?.sinkReference?.snapshot;
+   const lineSnapshot=line?.materialReference?.snapshot??line?.sinkReference?.snapshot??line?.otherReference?.snapshot;
+   const supplier=material?.snapshot?.supplier??sinkSnapshot?.supplier??lineSnapshot?.supplier??line?.supplierName;
+   const date=piece?materialBuyingEvidence(material).effectiveDate:sinkSnapshot?.effectiveDate??
+    line?.materialReference?.snapshot?.sourceEffectiveDate??line?.sinkReference?.snapshot?.effectiveDate??line?.rateReference?.snapshot?.effectiveDate;
+   const materialLabel=piece?area?.scope?.takeoffMaterial:sink?sink.name:line?.materialReference?.snapshot?.materialName??
+    line?.otherReference?.snapshot?.itemName??line?.sinkReference?.snapshot?.sinkModelName;
+   const openMaterial=()=>piece&&area?onAreaDetails(area.id,'material'):edit();
+   cells.push(materialLabel?<button type="button" className="qqt-column-detail" onClick={openMaterial}>{materialLabel}</button>:'—',
+    supplier?<button type="button" className="qqt-column-detail" onClick={openMaterial}>{supplier}</button>:'—',
+    date?<button type="button" className="qqt-column-detail" onClick={openMaterial}>{date}</button>:
+     materialLabel?'Undated':'—');
+  }
   if(technical)cells.push(
    top?detailButton('Edit edge profile for '+top.name,top.edgeProfile??'Flat'):'—',
    top?detailButton('Edit splash edges for '+top.name,splashEdges||'Add edges'):splashRow?ref.edge:'—',
@@ -711,6 +730,9 @@ export function QuoteCompactTakeoffs({quote,onAreaDetails,focusArea,technical=fa
   if(costColumns)cells.push(
    sink||line?detailButton('Edit unit cost '+ref.id,unitCost===undefined?'Unknown':money.format(unitCost)):top&&area?<button type="button" className="qqt-column-detail" onClick={()=>onAreaDetails(area.id,'cost')}>Area cost</button>:'—',
    sink||line?detailButton('Edit total cost '+ref.id,totalCost===undefined?'Unknown':money.format(totalCost)):'—');
+  if(reviewColumns)cells.push(piece?(piece.cadSeams?'CAD seam snapshot':'Measured'):
+   sink?(sink.sinkReference?.snapshot?'Catalog snapshot':'Manual sink'):
+    line?.quantitySource?.syncMode==='live'?'Linked quantity':line?.rateReference?.snapshot?'Rate snapshot':'Manual charge');
   return cells.map((cell,i)=><div className="qqt-cell qqt-optional-cell" key={i}>{cell}</div>);
  };
  const row=(ref:QuoteScopeRowRef,area:string,description:ReactNode,qty:ReactNode,length:ReactNode,
@@ -757,10 +779,7 @@ export function QuoteCompactTakeoffs({quote,onAreaDetails,focusArea,technical=fa
    <div className="qqt-heading-instructions"><h3>Takeoffs</h3>
     <span className="qqt-desktop-hint">Click, type or paste to edit · Tab/Enter to move · pencil for more</span>
     <span className="qqt-mobile-hint">Tap a cell to edit · ⋯ for options</span></div>
-   <div className="qqt-column-choices" role="group" aria-label="Additional takeoff columns">
-    <button type="button" aria-pressed={sellingColumns} onClick={()=>setSellingColumns(v=>!v)}>Selling columns</button>
-    <button type="button" aria-pressed={costColumns} onClick={()=>setCostColumns(v=>!v)}>Cost columns</button>
-   </div>
+
   </header>
    <div className="qqt-hierarchy-tools" role="group" aria-label="Layout and CAD import tools">
     <button type="button" disabled={!cadEditable} onClick={()=>{if(cadScope&&cadEditable)setCadImport({quoteId:quote.id,scope:cadScope});}}>Import CAD Lite</button>
@@ -843,6 +862,12 @@ export function QuoteCompactTakeoffs({quote,onAreaDetails,focusArea,technical=fa
        <button disabled={!editable} type="button" title="Duplicate this Area"
         onClick={()=>store.duplicateArea(quote.id,section.id)}>⧉ Area</button>
       </div><strong className="qqt-area-price">{money.format(summary.total)}</strong></div>
+     {!isGeneralTakeoffSection(section)&&Object.values(columns).some(Boolean)&&<div className="qqt-mobile-area-facts"
+      aria-label={'Additional columns for '+section.title}>
+      {areaColumnFacts(quote,section,columns).map(f=><button type="button" key={f.label}
+       className={f.warning?'is-attention':''} onClick={()=>onAreaDetails(section.id,f.destination)}>
+       <small>{f.label}</small><strong>{f.value}</strong></button>)}
+     </div>}
      {defaultsArea===section.id&&<QuoteAreaFabricationDefaults key={section.id} quote={quote} section={section}
       selectedIds={selected.filter(r=>r.kind==='piece'&&r.sectionId===section.id).map(r=>r.id)}/>}
      {mobileColumnHeader(section.title)}

@@ -1,4 +1,5 @@
-import type {Quote,QuoteSection} from '../types/quote';
+import {roundCurrency,type Quote,type QuoteSection} from '../types/quote';
+import {materialBuyingEvidence} from './materialBuyingEvidence';
 import {measuredAreaCostSf,projectAreaCost} from './quoteAreaCost';
 import {effectiveQuoteSlabEstimates,slabPoolMaterialKey} from './quoteSharedSlabs';
 
@@ -12,6 +13,7 @@ export interface ReviewMaterialTotal {
  missingSlabAreas:number;
  nonSlabAreas:number;
  halfSlab:boolean;
+ knownBuyingCost:number;missingBuyingAreas:number;priceDates:string[];undatedAreas:number;
  issue:'unassigned'|'invalid-pool'|'missing-count'|null;
 }
 const positive=(n:number|undefined):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>0;
@@ -48,9 +50,16 @@ export function quoteReviewMaterialTotals(quote:Quote):ReviewMaterialTotal[]{
   if(!positive(sf))continue;
   const {key,label,detail,nonSlab,halfSlab}=identity(section);
   const row:ReviewMaterialTotal=groups.get(key)??{key,label,detail,measuredSf:0,areas:0,
-   knownSlabs:0,missingSlabAreas:0,nonSlabAreas:0,halfSlab,issue:null};
+   knownSlabs:0,missingSlabAreas:0,nonSlabAreas:0,halfSlab,issue:null,
+   knownBuyingCost:0,missingBuyingAreas:0,priceDates:[],undatedAreas:0};
   groups.set(key,row);
   row.measuredSf+=sf;row.areas++;
+  const evidence=materialBuyingEvidence(section.scope?.takeoffMaterialReference);
+  if(evidence.effectiveDate){if(!row.priceDates.includes(evidence.effectiveDate))row.priceDates.push(evidence.effectiveDate);}
+  else row.undatedAreas++;
+  const projection=projectAreaCost(quote,section);
+  if(invalidAreaIds.has(section.id)||projection.materialCost===undefined)row.missingBuyingAreas++;
+  else row.knownBuyingCost=roundCurrency(row.knownBuyingCost+projection.materialCost);
   if(nonSlab){row.nonSlabAreas++;continue;}
   if(key==='unassigned'){row.missingSlabAreas++;row.issue='unassigned';continue;}
   if(invalidAreaIds.has(section.id)){row.missingSlabAreas++;row.issue='invalid-pool';continue;}
@@ -59,10 +68,11 @@ export function quoteReviewMaterialTotals(quote:Quote):ReviewMaterialTotal[]{
    if(!countedPools.has(pool.pool.id)){row.knownSlabs+=pool.slabCount;countedPools.add(pool.pool.id);}
    continue;
   }
-  const count=projectAreaCost(quote,section).purchaseSlabs;
+  const count=projection.purchaseSlabs;
   if(positive(count))row.knownSlabs+=count;
   else{row.missingSlabAreas++;row.issue??='missing-count';}
  }
+ for(const row of groups.values())row.priceDates.sort();
  return [...groups.values()].sort((a,b)=>Number(a.key==='unassigned')-Number(b.key==='unassigned')
   ||a.label.localeCompare(b.label,undefined,{numeric:true})||a.detail.localeCompare(b.detail));
 }

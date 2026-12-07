@@ -34,7 +34,7 @@ describe('pricing review material totals',()=>{
   })!];
   const before=JSON.stringify(input);
   expect(quoteReviewMaterialTotals(input)).toMatchObject([
-   {label:'White Quartz',measuredSf:52,knownSlabs:1,missingSlabAreas:0,areas:2},
+   {label:'White Quartz',measuredSf:52,knownSlabs:1,missingSlabAreas:0,areas:2,knownBuyingCost:600,missingBuyingAreas:0,undatedAreas:2},
   ]);
   expect(JSON.stringify(input)).toBe(before);
  });
@@ -43,6 +43,12 @@ describe('pricing review material totals',()=>{
   expect(quoteReviewMaterialTotals(input)).toMatchObject([
    {measuredSf:52,knownSlabs:1,missingSlabAreas:0},
   ]);
+ });
+ it('shows differing recorded price dates and does not infer missing cost as zero',()=>{
+  const input=quote(makeSized(area('kitchen',40,{sourceEffectiveDate:'2026-01-01'})),
+   area('vanity',12,{sourceEffectiveDate:'2024-03-10'}));
+  expect(quoteReviewMaterialTotals(input)).toMatchObject([{knownBuyingCost:600,missingBuyingAreas:1,
+   priceDates:['2024-03-10','2026-01-01'],undatedAreas:0}]);
  });
  it('keeps purchase options and variants separate, and reflects physical overrides rather than whole sell units',()=>{
   const standard=makeSized(area('kitchen',40,{purchaseOptionId:'std',purchaseOptionLabel:'Standard'}));
