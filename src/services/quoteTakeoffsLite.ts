@@ -1,4 +1,5 @@
 import type { Quote, QuoteSection, QuoteTakeoffPiece, QuoteAreaScope, QuoteTakeoffSink, QuoteLine, QuoteLineMaterialReference, QuoteProjectMaterial, QuoteSplashEdge } from '../types/quote';
+import { isMeasuredTakeoffField } from './quoteAreaScope';
 
 /** Compatible with common shop dimensions: 25.5, 25 1/2, 25-1/2, 1/4, 25½. */
 const unicodeFractions: Record<string,string> = {
@@ -94,9 +95,15 @@ export function takeoffPieceMiterInches(piece:QuoteTakeoffPiece):number {
  return ((piece.miterFront?piece.lengthIn!:0)+
    (piece.miterLeft?piece.widthIn!:0)+(piece.miterRight?piece.widthIn!:0))*piece.count;
 }
-export function totalBillableMiterInches(pieces:QuoteTakeoffPiece[]):number {
- return Math.round(pieces.reduce((sum,piece)=>sum+
-   (piece.excludedFromQuote?0:takeoffPieceMiterInches(piece)),0)*100)/100;
+function billableMiterInches(pieces: QuoteTakeoffPiece[]): number {
+  return pieces.reduce((sum, piece) =>
+    sum + (piece.excludedFromQuote ? 0 : takeoffPieceMiterInches(piece)), 0);
+}
+export function totalBillableMiterInches(pieces: QuoteTakeoffPiece[]): number {
+  return Math.round(billableMiterInches(pieces) * 100) / 100;
+}
+export function totalBillableMiterLf(pieces: QuoteTakeoffPiece[]): number {
+  return roundSf(billableMiterInches(pieces) / 12);
 }
 export function totalSplashSf(pieces:QuoteTakeoffPiece[]):number {
   return roundSf(pieces.reduce((acc,piece)=>acc+takeoffPieceSplashSf(piece),0));
@@ -331,21 +338,24 @@ export function patchQuoteTakeoff(
   if(!section)return quote;
   const topSf=totalTakeoffSf(pieces);
   const splashSf=totalSplashSf(pieces);
-  const total=roundedBillableTakeoffSf(pieces,section.scope?.billableSfRounding);
-  const splash=totalBillableSplashLf(pieces);
-  const miter=totalBillableMiterInches(pieces);
+  const measurements = {
+    countertopSf: roundedBillableTakeoffSf(pieces, section.scope?.billableSfRounding),
+    splashLf: totalBillableSplashLf(pieces),
+    miterInches: totalBillableMiterInches(pieces),
+    miterLf: totalBillableMiterLf(pieces),
+  };
   return {
     ...quote,
     sections:quote.sections.map(s=>s.id===sectionId
       ? {...s,scope:{...(s.scope??{}),takeoffPieces:pieces,
-        countertopSf:total,takeoffTopSf:topSf,takeoffSplashSf:splashSf,splashLf:splash,miterInches:miter}}
+        ...measurements,takeoffTopSf:topSf,takeoffSplashSf:splashSf}}
       : s),
     lines:quote.lines.map(line=>{
       const source=line.quantitySource;
       if(line.sectionId!==sectionId||line.pricingMode!=='quantity-rate'
         ||source?.kind!=='area-scope'||source.sectionId!==sectionId
-        ||(source.field!=='countertopSf'&&source.field!=='splashLf'&&source.field!=='miterInches')||source.syncMode!=='live')return line;
-      const quantity=source.field==='splashLf'?splash:source.field==='miterInches'?miter:total;
+        ||!isMeasuredTakeoffField(source.field)||source.syncMode!=='live')return line;
+      const quantity=measurements[source.field];
       return {...line,quantity,quantitySource:{...source,capturedValue:quantity,appliedAt}};
     }),
   };
@@ -368,7 +378,7 @@ export function detachQuoteTakeoff(quote:Quote, sectionId:string):Quote {
     lines:quote.lines.map(line=>{
       const source=line.quantitySource;
       if(line.sectionId!==sectionId || source?.kind!=='area-scope'
-        ||(source.field!=='countertopSf'&&source.field!=='splashLf'&&source.field!=='miterInches')||source.sectionId!==sectionId||source.syncMode!=='live')return line;
+        ||!isMeasuredTakeoffField(source.field)||source.sectionId!==sectionId||source.syncMode!=='live')return line;
       const {syncMode: _live, ...snapshot}=source;
       void _live;
       return {...line,quantitySource:snapshot};

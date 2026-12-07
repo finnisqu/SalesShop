@@ -22,7 +22,16 @@ export const QUOTE_AREA_SCOPE_META: Record<QuoteAreaScopeField, { label: string;
   vanitySinkCount: { label: 'Vanity sinks', shortLabel: 'Vanity sinks', unit: 'Each' },
   cutoutCount: { label: 'Cutouts', shortLabel: 'Cutouts', unit: 'Each' },
   miterInches: { label: 'Miter edge inches', shortLabel: 'Miter', unit: 'IN' },
+  miterLf: { label: 'Miter edge linear feet', shortLabel: 'Miter', unit: 'LF' },
 };
+
+export function isMiterScopeField(field: QuoteAreaScopeField | undefined): field is 'miterInches' | 'miterLf' {
+  return field === 'miterInches' || field === 'miterLf';
+}
+
+export function isMeasuredTakeoffField(field: QuoteAreaScopeField): field is 'countertopSf' | 'splashLf' | 'miterInches' | 'miterLf' {
+  return field === 'countertopSf' || field === 'splashLf' || isMiterScopeField(field);
+}
 
 export function scopeValue(scope: QuoteAreaScope | undefined, field: QuoteAreaScopeField) {
   const value = scope?.[field];
@@ -76,7 +85,7 @@ export function applyAreaScopeQuantity(
     field,
     capturedValue: value,
     appliedAt,
-    ...((field === 'countertopSf'||field === 'splashLf'||field === 'miterInches') && Array.isArray(section.scope?.takeoffPieces) ? { syncMode: 'live' as const } : {}),
+    ...(isMeasuredTakeoffField(field) && Array.isArray(section.scope?.takeoffPieces) ? { syncMode: 'live' as const } : {}),
   };
   return { quantity: value, quantitySource };
 }

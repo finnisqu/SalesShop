@@ -4,7 +4,7 @@ import { applyAreaScopeQuantity,resolveLineAreaScopeState } from './quoteAreaSco
 import {
   parseInches,isValidTakeoffPiece,takeoffPieceSf,totalTakeoffSf,
   patchQuoteTakeoff,detachQuoteTakeoff,sectionTakeoffSf,newTakeoffPiece,
-  takeoffPieceMiterInches,totalBillableMiterInches,roundedBillableTakeoffSf,
+  takeoffPieceMiterInches,totalBillableMiterInches,totalBillableMiterLf,roundedBillableTakeoffSf,
   takeoffCustomerDetails,takeoffCustomerSpecs,
 } from './quoteTakeoffsLite';
 
@@ -93,6 +93,29 @@ describe('Takeoffs Lite: precise fractional-inch piece measurements',()=>{
     const excluded=patchQuoteTakeoff(updated,'kitchen',[{...p,excludedFromQuote:true}],at);
     expect(excluded.lines.find(line=>line.id==='miters')?.quantity).toBe(0);
     expect(excluded.sections[0].scope?.takeoffPieces?.[0].miterFront).toBe(true);
+  });
+  it('converts total unrounded miter inches to LF and keeps linked and captured quantities distinct',()=>{
+    const p={...piece('waterfall',12.059,24),miterFront:true};
+    const measured=patchQuoteTakeoff(quote(),'kitchen',[p],at);
+    const section=measured.sections[0];
+    expect(section.scope?.miterInches).toBe(12.06);
+    expect(section.scope?.miterLf).toBe(1);
+    expect(totalBillableMiterLf([p,p])).toBe(2.01);
+    const existing=measured.lines[0];
+    measured.lines.push(
+      {...existing,id:'miter-in',unitLabel:'IN',rate:5,...applyAreaScopeQuantity(section,'miterInches',at)},
+      {...existing,id:'miter-lf',unitLabel:'LF',rate:60,...applyAreaScopeQuantity(section,'miterLf',at)},
+    );
+    const resized=patchQuoteTakeoff(measured,'kitchen',[{...p,lengthIn:18,count:2}],at);
+    const [inches,feet]=resized.lines.slice(-2);
+    expect([inches.quantity,inches.rate,inches.unitLabel]).toEqual([36,5,'IN']);
+    expect([feet.quantity,feet.rate,feet.unitLabel]).toEqual([3,60,'LF']);
+    const excluded=patchQuoteTakeoff(resized,'kitchen',[{...p,excludedFromQuote:true}],at);
+    expect(excluded.lines.at(-1)?.quantity).toBe(0);
+    const detached=detachQuoteTakeoff(resized,'kitchen');
+    const recaptured=patchQuoteTakeoff(detached,'kitchen',[p],at);
+    expect(recaptured.lines.at(-1)).toMatchObject({quantity:3,quantitySource:{capturedValue:3}});
+    expect(recaptured.lines.at(-1)?.quantitySource?.syncMode).toBeUndefined();
   });
   it('patches area SF and only same-area LIVE-linked quantity; preserves all other pricing',()=>{
     const original=quote();

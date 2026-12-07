@@ -81,6 +81,7 @@ export const QUOTE_AREA_SCOPE_FIELDS = [
   'vanitySinkCount',
   'cutoutCount',
   'miterInches',
+  'miterLf',
 ] as const;
 export type QuoteAreaScopeField = (typeof QUOTE_AREA_SCOPE_FIELDS)[number];
 
@@ -202,6 +203,8 @@ export interface QuoteAreaScope {
   cutoutCount?: number;
   /** Sum of opted-in miter edges, following source-piece geometry. */
   miterInches?: number;
+  /** Billable miter edge length in linear feet. */
+  miterLf?: number;
 }
 
 /** Explicit quote-wide internal slab buying group; never automatically changes customer prices. */

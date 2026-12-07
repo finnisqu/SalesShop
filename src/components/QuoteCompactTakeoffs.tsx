@@ -5,6 +5,7 @@ import {areaColumnFacts,areaColumnGroup} from '../services/quoteEstimateOverview
 import {materialBuyingEvidence} from '../services/materialBuyingEvidence';
 import {writeManualSf,writeStoneTotal,type DetailKind} from './QuoteQuickAreaSummary';
 import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
+import {isMiterScopeField,QUOTE_AREA_SCOPE_META} from '../services/quoteAreaScope';
 import {QuoteChargeMenu} from './QuoteChargeMenu';
 import {QuoteSinkFaucetFields} from './QuoteSinkFaucetFields';
 import {QuoteAreaFabricationDefaults} from './QuoteAreaFabricationDefaults';
@@ -264,7 +265,7 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
   .reduce((sum,item)=>sum+quoteLineAmount(item),0):0;
  const priceLabel=rowRef.kind==='splash'?(excluded?'Excluded':'Included with stone'):
   money.format(piece?allocatedPiecePrice:sink?sinkSellingPrice:line&&line.includeInTotal?quoteLineAmount(line):0);
- const canDeleteLinked=editable&&line?.quantitySource?.syncMode==='live'&&['miterInches','splashLf'].includes(line.quantitySource.field)&&!line.takeoffSinkId;
+ const canDeleteLinked=editable&&line?.quantitySource?.syncMode==='live'&&(isMiterScopeField(line.quantitySource.field)||line.quantitySource.field==='splashLf')&&!line.takeoffSinkId;
  const canMove=canChangeRow&&(eligibleAreas.length>0||rowRef.kind==='line'&&!!currentAreaId);
  const toggleContract=()=>{
   if(!canChangeRow)return;
@@ -472,7 +473,7 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
         <label>Private total cost (override)<SmallInput alwaysInput label="Private charge cost" disabled={!editable}
          value={line.internalCost} commit={v=>patchLine({internalCost:v})}/></label>
        </div>
-       {line.quantitySource?.syncMode==='live'&&<small>Quantity follows measured {line.quantitySource.field==='miterInches'?'miter inches':line.quantitySource.field==='splashLf'?'splash length':'takeoff SF'}.</small>}
+       {line.quantitySource?.syncMode==='live'&&<small>Quantity follows measured {QUOTE_AREA_SCOPE_META[line.quantitySource.field]?.label ?? 'takeoff quantity'}.</small>}
        <label className="qqt-check-label"><input type="checkbox" checked={line.customerVisible&&!line.internalOnlyCost} disabled={!editable||line.internalOnlyCost}
         onChange={e=>patchLine({customerVisible:e.target.checked})}/> Show on customer document</label>
        <label className="qqt-check-label"><input type="checkbox" checked={line.includeInTotal} disabled={!editable}
@@ -647,7 +648,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
   const section=quote.sections.find(s=>s.id===ref.sectionId);
   if(ref.kind==='line'){
    const line=quote.lines.find(l=>l.id===ref.id);
-   if(!line||line.takeoffSinkId||line.quantitySource?.syncMode==='live'&&!['miterInches','splashLf'].includes(line.quantitySource.field))return;
+   if(!line||line.takeoffSinkId||line.quantitySource?.syncMode==='live'&&!(isMiterScopeField(line.quantitySource.field)||line.quantitySource.field==='splashLf'))return;
    if(window.confirm('Delete this charge? You can Undo.'))store.deleteLine(quote.id,line.id);
    return;
   }

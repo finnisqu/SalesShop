@@ -37,3 +37,10 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - Store regression verifies persisted managed fixture quantities, one undo entry, undo/redo, project price rounding and rejected out-of-range managed charge edits.
 - Browser regression added for imported repeat layout, priced and specification-only fixtures, actual layout editor resize and reload, desktop and phone. Execution blocked before navigation: local Chromium launcher points to a missing browser binary. Browser/production acceptance remains outstanding.
 - Release status: review candidate only; no production publication intended in this batch.
+
+### Phase 1B progress
+
+- Draft Area charge menus offer **Mitered edge · LF** alongside the existing inch-based option. Both follow the same selected, included miter edges. The menu prevents a second live miter charge for the Area in either unit.
+- Linear feet are calculated from total billable inches before rounding to two decimals. Existing inch-based quantities and rates keep their original basis. Detaching measured takeoffs captures the most recent quantity in the chosen unit.
+- Remaining 1B work covers per-job and per-unit basis, splash and cutout checks, and opt-in hardware and drilling counts.
+- Verification for the miter LF change included all 2,407 unit tests and the production build. Desktop and phone Playwright checks were blocked before navigation by a missing Chromium executable. Production deployment and authenticated acceptance are pending.
