@@ -29,7 +29,7 @@ import './sales-calendar.css';
 type Method='email'|'call'|'text'|'video-call'|'in-person';
 interface ActivityDraft {
  open:boolean;method:Method;notes:string;occurred:string;links:TaskAssociation[];
- createFollowUp?:boolean;followUpDate?:string;workflowTaskId?:string|null;
+ createFollowUp?:boolean;followUpDate?:string;followUpTitle?:string|null;workflowTaskId?:string|null;
  pendingActivityId?:string|null;
 }
 const methods:ReadonlyArray<{id:Method;label:string}>=[
@@ -83,6 +83,8 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
  const [links,setLinks]=useState<TaskAssociation[]>(()=>saved?.links??[]);
  const [createFollowUp,setCreateFollowUp]=useState(()=>saved?.createFollowUp??false);
  const [followUpDate,setFollowUpDate]=useState(()=>saved?.followUpDate??tomorrowKey());
+ const [followUpTitle,setFollowUpTitle]=useState<string|null>(()=>saved?.followUpTitle??null);
+ const defaultFollowUpTitle=('Follow up · '+(primaryName(links)||'related record')).slice(0,180);
  const [workflowTaskId,setWorkflowTaskId]=useState<string|null>(()=>saved?.workflowTaskId??null);
  const [pendingActivityId,setPendingActivityId]=useState<string|null>(()=>saved?.pendingActivityId??null);
  const [error,setError]=useState('');
@@ -96,8 +98,8 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
   if(!draftKey)return;
   // Save even while hidden so a browser tab discard or automatic reload cannot lose the form.
   if(open||notes.trim()||links.length)
-   writeSavedDraft(draftKey,{open,method,notes,occurred,links,createFollowUp,followUpDate,workflowTaskId,pendingActivityId});
- },[draftKey,open,method,notes,occurred,links,createFollowUp,followUpDate,workflowTaskId,pendingActivityId]);
+   writeSavedDraft(draftKey,{open,method,notes,occurred,links,createFollowUp,followUpDate,followUpTitle,workflowTaskId,pendingActivityId});
+ },[draftKey,open,method,notes,occurred,links,createFollowUp,followUpDate,followUpTitle,workflowTaskId,pendingActivityId]);
  useEffect(()=>{
   // Only the single app-level headless editor handles global action requests.
   if(!headless)return;
@@ -118,7 +120,7 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
     setMethod(taskActivityMethod(current));
     setLinks(normalizedTaskAssociations(current).filter(link=>link.type!=='notebook'));
     setNotes('');setOccurred(dateTimeLocal());
-    setCreateFollowUp(Boolean(request.planFollowUp));setFollowUpDate(tomorrowKey());
+    setCreateFollowUp(Boolean(request.planFollowUp));setFollowUpDate(tomorrowKey());setFollowUpTitle(null);
     setError('');
    }else{
     // Normal Home/Calendar logging must never complete a previously selected task.
@@ -126,7 +128,7 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
      if((notes.trim()||links.length||workflowTaskId||pendingActivityId)&&
       !window.confirm('Replace your unfinished Activity draft with this related-record interaction?'))return;
      setLinks(request.associations);setNotes('');setMethod('call');
-     setCreateFollowUp(false);setFollowUpDate(tomorrowKey());
+     setCreateFollowUp(false);setFollowUpDate(tomorrowKey());setFollowUpTitle(null);
      setOccurred(dateTimeLocal());
      setPendingActivityId(null);
     }else if(workflowTaskId){
@@ -175,7 +177,7 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
   if(loggedPendingActivity&&!window.confirm('This Activity has already been logged. Discard the remaining follow-up draft? The logged Activity will remain in CRM.'))return;
   clearSavedDraft(draftKey);
   setMethod('call');setNotes('');setLinks([]);setOccurred(dateTimeLocal());
-  setCreateFollowUp(false);setFollowUpDate(tomorrowKey());
+  setCreateFollowUp(false);setFollowUpDate(tomorrowKey());setFollowUpTitle(null);
   setWorkflowTaskId(null);setPendingActivityId(null);
   close();
  };
@@ -209,6 +211,8 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
   if(timestamp.getTime()>Date.now()+60000)return setError('Completed interactions cannot be dated in the future. Create a task or follow-up instead.');
   if(createFollowUp&&(!/^\d{4}-\d{2}-\d{2}$/.test(followUpDate)||followUpDate<localDateKey(new Date())))
    return setError('Choose today or a future date for the follow-up task.');
+  if(createFollowUp&&!(followUpTitle??defaultFollowUpTitle).trim())
+   return setError('Enter a title for the follow-up task.');
   if(createFollowUp&&storedTaskScope!==taskScope(mode,orgId,currentUser))
    return setError('Your personal tasks are still loading; please try saving again.');
   const privateScope=taskScope(mode,orgId,currentUser);
@@ -238,7 +242,7 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
   if(pendingActivityId!==activityId){
    setPendingActivityId(activityId);
    writeSavedDraft(draftKey,{open:true,method,notes,occurred,links,createFollowUp,
-    followUpDate,workflowTaskId,pendingActivityId:activityId});
+    followUpDate,followUpTitle,workflowTaskId,pendingActivityId:activityId});
   }
   savingRef.current=true;
   setSaving(true);
@@ -255,7 +259,7 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
    const already=usePersonalTaskStore.getState().tasks.some(t=>
     !t.deletedAt&&t.sourceObjectId==='activity-followup:'+loggedId);
    if(!already){
-   const created=addTask('Follow up · '+(person||'related record'),{
+   const created=addTask((followUpTitle??defaultFollowUpTitle).trim(),{
     type:'follow-up',dueDate:followUpDate,priority:'normal',status:'open',
     queue:'Follow-ups',associations:taskRelations,
     sourceObjectId:'activity-followup:'+loggedId,
@@ -268,7 +272,7 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
   if(workflowTaskId)completeTask(workflowTaskId);
   clearSavedDraft(draftKey);
   setMethod('call');setNotes('');setOccurred(dateTimeLocal());
-  setCreateFollowUp(false);setFollowUpDate(tomorrowKey());
+  setCreateFollowUp(false);setFollowUpDate(tomorrowKey());setFollowUpTitle(null);
   setWorkflowTaskId(null);setPendingActivityId(null);setLinks([]);close();
   }catch(error){
    setError(error instanceof Error?error.message:'Could not finish this activity. Please retry.');
@@ -324,10 +328,15 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
        onChange={e=>setCreateFollowUp(e.target.checked)}/>
        <span><strong>Create a follow-up task</strong>
         <small>Carry these same CRM links into a scheduled task.</small></span></label>
-      {createFollowUp&&<label className="sales-activity-follow-date">
+      {createFollowUp&&<>
+       <label className="sales-activity-follow-date">Follow-up task title
+        <input type="text" aria-label="Follow-up task title" value={followUpTitle??defaultFollowUpTitle}
+         onChange={e=>setFollowUpTitle(e.target.value)} maxLength={180} required disabled={saving}/>
+       </label>
+       <label className="sales-activity-follow-date">
        Follow up on<input type="date" min={localDateKey(new Date())}
         value={followUpDate} onChange={e=>setFollowUpDate(e.target.value)} required/>
-      </label>}
+      </label></>}
      </section>
      <p className="sales-activity-note">Unsaved details are recovered on this device if SalesShop reloads. Creating a Person, Company, or Deal saves that CRM record even if the Activity is canceled. Logging an Activity doesn't send a message.</p>
      <RecordFormFeedback notice={error?{kind:'error',message:error}:saving?{kind:'saving',message:'Logging activity…'}:null}

@@ -230,3 +230,21 @@
  display:block;margin-top:3px;
  color:var(--ss-theme-muted);font-size:10px;line-height:1.4;
 }
+
+/* Captured supplier evidence is a secondary line, separate from selling price. */
+.ss-material-buying-evidence{display:block;font-size:11px;line-height:1.25;color:var(--qmb-muted,var(--ss-theme-muted));}
+.ss-material-buying-evidence.needs-review{color:var(--qmb-accent,var(--ss-theme-accent));font-weight:700}
+.ss-material-buying-evidence.is-compact{font-size:10px;white-space:normal}
+.sales-app .qmb .qqs-value .ss-material-cell-label{display:grid;gap:2px;text-align:left;min-width:0;line-height:1.15}
+.sales-app .qmb .qqs-value .ss-material-cell-label>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* The mobile stone row previously budgeted a single text line. Ensure the
+   captured supplier evidence is not clipped by the condensed row rules. */
+@media(max-width:700px){
+ .sales-app .qmb .qqs-summary .qqs-grid.qqs-row:not(.qqs-general)>.qqs-cell:has(.ss-material-cell-label){
+  min-height:34px!important;max-height:none!important;
+ }
+ .sales-app .qmb .qqs-grid.qqs-row .qqs-cell:has(.ss-material-cell-label) .qqs-value{
+  min-height:30px!important;height:auto!important;
+ }
+}

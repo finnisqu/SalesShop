@@ -14,7 +14,7 @@ import { useQuotesMobileBetaStore } from '../store/quotesMobileBetaStore';
 import { useNavigationStore } from '../store/navigationStore';
 import { useRolePerspectiveStore } from '../store/rolePerspectiveStore';
 import { canIssueTeamQuote,canEditTeamArea } from '../services/teamDepartments';
-import {quoteIsCommerciallyEditable,canPermanentlyDeleteQuote} from '../services/quoteIntegrity';
+import {quoteIsCommerciallyEditable,canPermanentlyDeleteQuote,quoteCanCreateRevision} from '../services/quoteIntegrity';
 import {
   parseInches, newTakeoffPiece, takeoffCustomerSpecs,
   totalBillableTakeoffSf, totalSplashSf, totalTakeoffSf,
@@ -1023,7 +1023,7 @@ export function QuotesMobileBeta() {
     }
   };
   const reviseCurrentDocument=()=>{
-    if(!quote||!canIssue)return;
+    if(!quote||!canIssue||quote.archivedAt||!quoteCanCreateRevision(quote))return;
     createRevision(quote.id);
     navigateDocument('build');
   };
@@ -1495,6 +1495,11 @@ export function QuotesMobileBeta() {
         mobileActionsHost)}
       <div className="qmb-quote-scroll" ref={quoteScrollRef}>
         <div className="qmb-pad qmb-pagecontent">
+        {canIssue&&quoteCanCreateRevision(quote)&&!quote.archivedAt&&
+         <section className="ss-issued-quote-revision-action" aria-label="Create a new quote revision">
+          <div><strong>Issued revision {quote.revision}</strong><small>Start an editable revision while retaining the issued document.</small></div>
+          <button type="button" className="qmb-primary" onClick={reviseCurrentDocument}>Create revision from this quote</button>
+         </section>}
         {quoteTab==='build'&&quote.documentType==='pricing-schedule'&&
           <section className="qmb-pricing-schedule-beta" aria-label="Pricing Schedule workspace">
             <Suspense fallback={<div className="qmb-card">Opening Pricing Schedule…</div>}>

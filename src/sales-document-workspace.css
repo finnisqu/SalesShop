@@ -209,3 +209,10 @@
 .sales-app .qmb .qmb-history{flex-wrap:nowrap;align-items:center}
 .sales-app .qmb .qmb-history>.sales-document-rail-actions{flex:0 0 42px}
 .sales-app .qmb .qmb-history>.sales-document-rail-actions>summary{width:42px}
+
+.ss-issued-quote-revision-action{display:flex;align-items:center;justify-content:space-between;gap:10px;
+ flex-wrap:wrap;padding:12px;border:1px solid var(--qmb-border);border-radius:8px;
+ background:var(--qmb-card);margin-bottom:10px}
+.ss-issued-quote-revision-action>div{display:grid;gap:4px;font-size:12px}
+.ss-issued-quote-revision-action small{color:var(--qmb-muted);font-size:11px}
+.ss-issued-quote-revision-action>button{min-height:36px;white-space:normal}

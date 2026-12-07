@@ -339,9 +339,8 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
      aria-current={subtab==='takeoffs'?'page':undefined} disabled={reordering} onClick={()=>setSubtab('takeoffs')}>
       Takeoffs <small>{areas.reduce((n,a)=>n+(a.scope?.takeoffPieces?.length??0),0)}</small></button>
    </div>
-   {subtab==='takeoffs'&&!reordering&&<button type="button" className="qmx-advanced-switch"
-    onClick={()=>setAdvanced(v=>!v)} aria-pressed={advanced}>
-    {advanced?'✓ Technical columns':'Technical columns ›'}</button>}
+   {subtab==='takeoffs'&&!reordering&&<button type="button" className="qmx-add-area"
+    disabled={!editable} onClick={onAddArea}>+ Area</button>}
    <div className="qmx-mobile-overflow" ref={moreRef}>
     <button type="button" className="qmx-mobile-overflow-trigger" disabled={reordering}
      aria-label="More Build Quote tools" aria-expanded={moreOpen}
@@ -361,6 +360,9 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
      }}>Specialty charges &amp; adjustments</button>
     </div>}
    </div>
+   {subtab==='takeoffs'&&!reordering&&<button type="button" className="qmx-advanced-switch"
+    onClick={()=>setAdvanced(v=>!v)} aria-pressed={advanced}>
+    {advanced?'✓ Technical columns':'Technical columns ›'}</button>}
    <strong>Quote {cash.format(quoteTotal(quote))}</strong>
   </nav>
   {reordering&&<QuoteReorderWorkspace key={quote.id+'-'+subtab} quote={quote} kind={subtab}

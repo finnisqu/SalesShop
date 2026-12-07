@@ -147,7 +147,7 @@
 
 /* #372: contextual draft tab to resume long-running Quote work. */
 :root[data-sales-theme] .sales-app .app-tabs .ss-working-quote-tab{
- display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:225px;
+ display:inline-flex;align-items:center;align-self:center;gap:6px;min-width:0;max-width:225px;
  margin-left:10px;border:1px solid var(--ss-theme-border);
  border-radius:8px;background:var(--ss-theme-card);
  color:var(--ss-theme-ink);padding:6px 9px;

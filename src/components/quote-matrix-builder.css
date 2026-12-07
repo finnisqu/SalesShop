@@ -233,3 +233,13 @@
  .sales-app .qmb .qmx-subtabs>.qmx-advanced-switch{margin-left:auto;}
  .sales-app .qmb .qmx-subtabs>strong{font-size:11px;}
 }
+
+/* A new Area is available without leaving either Takeoffs view. */
+.sales-app .qmb .qmx-subtabs>.qmx-add-area{
+ border:1px solid var(--qmb-border);border-radius:7px;background:var(--qmb-tint);
+ color:var(--qmb-ink);font-size:11px;font-weight:750;padding:6px 10px;min-height:34px;
+ white-space:nowrap;flex:0 0 auto;
+}
+@media(max-width:700px){
+ .sales-app .qmb .qmx-subtabs>.qmx-add-area{padding:5px 7px;min-height:40px;}
+}

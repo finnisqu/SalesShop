@@ -20,6 +20,7 @@ import {TakeoffMaterialCatalog,TakeoffSinkCatalog} from './TakeoffCatalogPickers
 import {QuoteBetaDesktopPricing} from './QuoteBetaDesktopPricing';
 import {CalculatorDrawer} from './QuoteWorkTables';
 import {QuoteBulkActionPopover} from './QuoteBulkActionPopover';
+import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
 import './quote-quick-areas.css';
 
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
@@ -287,7 +288,8 @@ function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,on
         }}/>
        <div className="qqs-metric"><span>Current selection</span>
         <strong>{section.scope?.takeoffMaterial||'Not selected'}</strong></div>
-       <small>Source buying costs remain private and are handled in Calculator.</small>
+       <MaterialBuyingEvidence reference={section.scope?.takeoffMaterialReference}/>
+       <small>Internal buying reference · confirm stale or undated supplier pricing before acceptance.</small>
        <button type="button" className="qqs-secondary" disabled={!editable||!section.scope?.takeoffMaterial?.trim()}
         onClick={()=>onNext('price')}>Continue to selling price &amp; method ›</button>
      </>}
@@ -601,7 +603,10 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
        onDuplicate={()=>store.duplicateArea(quote.id,area.id)} editable={editable}
        onEdit={()=>open(area.id,'area')}/>
       {cell(area.id,'material','Stone selection for '+area.title,
-        area.scope?.takeoffMaterial||'Choose stone',!area.scope?.takeoffMaterial,
+        area.scope?.takeoffMaterial?<span className="ss-material-cell-label">
+          <span>{area.scope.takeoffMaterial}</span>
+          <MaterialBuyingEvidence reference={area.scope.takeoffMaterialReference} compact/>
+         </span>:'Choose stone',!area.scope?.takeoffMaterial,
         !area.scope?.takeoffMaterial&&data.billedSf>0)}
       {cell(area.id,'sf','Square feet for '+area.title,
         <><span className="qqs-sf-desktop">{sf.format(data.billedSf)+

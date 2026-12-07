@@ -7,6 +7,7 @@ import { FloatingRowMenu } from './QuoteBetaMeasureGrid';
 import { TakeoffMaterialCatalog, TakeoffSinkCatalog } from './TakeoffCatalogPickers';
 import {projectAreaCost} from '../services/quoteAreaCost';
 import {selectedMaterialCost} from '../services/selectedMaterialCost';
+import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
 import {useCompanySettingsStore} from '../store/companySettingsStore';
 
 /** Compact, live-store-connected Material and Sink editor for mobile Quotes Beta. */
@@ -41,6 +42,7 @@ export function QuoteBetaMaterials({quote,section,editable,part='all',separateSi
         <p className="qmb-material-source-warning" role="status">
           Saved Catalog variant or supplier program unavailable. The quoted buying cost and selling price are preserved. Choose an active Material to relink.
         </p>}
+      {section.scope?.takeoffMaterial&&<MaterialBuyingEvidence reference={section.scope.takeoffMaterialReference}/>}
       <details className="qmb-buying-details" aria-label="Private material buying cost">
         <summary>Buying reference · internal <span aria-hidden="true">⌄</span></summary>
         <div className="qmb-material-cost-caption">
