@@ -61,7 +61,7 @@ import {cadTakeoffEditScope,type CadLiteTakeoffGroup} from '../services/cadLiteT
 import {appendCadHierarchy,appendLayoutArea,changeLayoutQuantity} from '../services/quoteTakeoffHierarchy';
 import {applyQuoteScopeRowBatch,type QuoteScopeRowRef,type QuoteScopeBulkOperation} from '../services/quoteScopeRowBatch';
 import {isGeneralTakeoffSection} from '../services/quoteCustomerPresentation';
-import { detachQuoteTakeoff, patchQuoteTakeoff, patchQuoteTakeoffSinks, patchQuoteTakeoffMaterial, sectionTakeoffSf, ensureSmartTakeoffLine, upsertProjectMaterial, splitTakeoffPieces, syncManagedSinkLineEdit, unpriceDeletedTakeoffSink, setQuoteTakeoffSinkCharge } from '../services/quoteTakeoffsLite';
+import { detachQuoteTakeoff, patchQuoteTakeoff, patchQuoteTakeoffSinks, patchQuoteTakeoffMaterial, sectionTakeoffSf, ensureSmartTakeoffLine, upsertProjectMaterial, splitTakeoffPieces, syncManagedSinkLineEdit, unpriceDeletedTakeoffSink, setQuoteTakeoffSinkCharge, validTakeoffRowQuantity } from '../services/quoteTakeoffsLite';
 import type { QuoteTakeoffPiece, QuoteTakeoffSink, QuoteLineMaterialReference, QuoteLineRateReference } from '../types/quote';
 
 interface QuoteState {
@@ -697,8 +697,11 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
     // A managed fixture is a whole item count, not an arbitrary rate quantity.
     // Reject the same invalid counts as the Takeoffs editor before either
     // representation is changed.
-    if(sourceLine?.takeoffSinkId&&Object.prototype.hasOwnProperty.call(patch,'quantity')
-      &&(!Number.isInteger(patch.quantity)||(patch.quantity??0)<1||(patch.quantity??0)>1000))return;
+    if(sourceLine?.takeoffSinkId&&Object.prototype.hasOwnProperty.call(patch,'quantity')){
+      const section=current.sections.find(item=>item.id===sourceLine.sectionId);
+      const sink=section?.scope?.takeoffSinks?.find(item=>item.id===sourceLine.takeoffSinkId);
+      if(!section || !validTakeoffRowQuantity({count:patch.quantity??0,quantityBasis:sink?.quantityBasis},section))return;
+    }
     const history = historyPatch(get(), quoteId, current);
     const synchronized = syncManagedSinkLineEdit(current,lineId,patch);
     const timestamp = now();
@@ -706,7 +709,7 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
       ? {
           ...quote,
           sections: synchronized.sections,
-          lines: quote.lines.map((line) => line.id === lineId ? { ...line, ...patch } : line),
+          lines: synchronized.lines.map((line) => line.id === lineId ? { ...line, ...patch } : line),
           updatedAt: timestamp,
         }
       : quote);
@@ -1088,9 +1091,9 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
   },
   updateTakeoffSinks: (quoteId, sectionId, sinks) => {
     const current=get().quotes.find(quote=>quote.id===quoteId);
-    if(!current||!quoteIsCommerciallyEditable(current)
-       ||!current.sections.some(section=>section.id===sectionId)||sinks.length>100
-       ||sinks.some(sink=>!Number.isInteger(sink.count)||sink.count<1||sink.count>1000
+    const section=current?.sections.find(item=>item.id===sectionId);
+    if(!current||!section||!quoteIsCommerciallyEditable(current)||sinks.length>100
+       ||sinks.some(sink=>!validTakeoffRowQuantity(sink,section)
          ||(sink.unitPrice!==undefined&&(!Number.isFinite(sink.unitPrice)||sink.unitPrice<0))))return;
     const updated=patchQuoteTakeoffSinks(current,sectionId,sinks);
     const history=historyPatch(get(),quoteId,current);
@@ -1146,8 +1149,9 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
   },
   updateTakeoffPieces: (quoteId, sectionId, pieces) => {
     const current = get().quotes.find(quote => quote.id === quoteId);
-    if (!current || !quoteIsCommerciallyEditable(current)
-      || !current.sections.some(section => section.id === sectionId)) return;
+    const section=current?.sections.find(item=>item.id===sectionId);
+    if (!current || !section || !quoteIsCommerciallyEditable(current)
+      || pieces.some(piece=>piece.quantityBasis && !validTakeoffRowQuantity(piece,section))) return;
     // Measuring an Area never changes how the salesperson chose to present it.
     // New Areas (including General takeoffs) start itemized by default.
     const measured=patchQuoteTakeoff(current,sectionId,pieces);

@@ -3,7 +3,7 @@ import type {Quote,QuoteSection,QuoteTakeoffLayout,QuoteTakeoffGroup,QuoteTakeof
 import type {CadLiteTakeoffGroup} from './cadLiteTakeoffImport';
 import {quoteIsCommerciallyEditable} from './quoteIntegrity';
 import {isGeneralTakeoffSection} from './quoteCustomerPresentation';
-import {ensureSmartTakeoffLine,isValidTakeoffPiece,newTakeoffPiece,patchQuoteTakeoff,withTakeoffSinkCounts} from './quoteTakeoffsLite';
+import {ensureSmartTakeoffLine,isValidTakeoffPiece,newTakeoffPiece,patchQuoteTakeoff,syncFixtureChargeQuantities,withTakeoffSinkCounts} from './quoteTakeoffsLite';
 
 const uid=(kind:string)=>kind+'_'+crypto.randomUUID();
 const title=(name:string)=>name.trim().slice(0,150);
@@ -95,7 +95,7 @@ export function appendCadHierarchy(quote:Quote,groups:readonly CadLiteTakeoffGro
    const seams=cad&&readCadTakeoffSeams(cad.seams,row.lengthIn!,row.widthIn!);
    if(cad&&(!seams||cad.sourceLengthIn!==row.lengthIn||cad.sourceWidthIn!==row.widthIn))return;
    pieces.push({...newTakeoffPiece(pieces.length+1),id:newId('takeoff'),name:row.name,
-    lengthIn:row.lengthIn,widthIn:row.widthIn,count:row.count,...(group?{takeoffGroup:group}:{}),
+    lengthIn:row.lengthIn,widthIn:row.widthIn,count:row.count,...(layout?{quantityBasis:'per-unit' as const}:{}),...(group?{takeoffGroup:group}:{}),
     ...(cad&&seams?{cadSeams:{sourceLengthIn:cad.sourceLengthIn,sourceWidthIn:cad.sourceWidthIn,seams}}:{})});
   }
   const section:QuoteSection={id:newId('section'),title:layout?layoutAreaTitle(layout,area.areaName??'Unassigned'):
@@ -116,8 +116,10 @@ export function changeLayoutQuantity(quote:Quote,layoutId:string,quantity:number
  if(!block?.layout||block.inconsistent)return {error:'The layout is missing or its saved details conflict. Review the Areas first.'};
  const old=block.layout.quantity;
  if(old===quantity)return {quote};
- const resizedCount=(count:number):number|undefined=>{
-  if(!validLayoutQuantity(count)||count%old!==0)return undefined;
+ const resizedCount=({count,quantityBasis}:Pick<QuoteTakeoffPiece,'count'|'quantityBasis'>):number|undefined=>{
+  if(!validLayoutQuantity(count))return undefined;
+  if(quantityBasis==='per-job')return count;
+  if(count%old!==0)return undefined;
   const resized=count/old*quantity;
   return validLayoutQuantity(resized)?resized:undefined;
  };
@@ -125,12 +127,12 @@ export function changeLayoutQuantity(quote:Quote,layoutId:string,quantity:number
  for(const area of block.areas){
   if(!Array.isArray(area.scope?.takeoffPieces))return {error:'An Area uses manual measurements. Reconcile it before changing the layout quantity.'};
   for(const p of area.scope.takeoffPieces){
-   if(resizedCount(p.count)===undefined)
+   if(resizedCount(p)===undefined)
     return {error:'Every piece must have a whole per-unit quantity and a total count between 1 and 1,000. Review '+area.title+'.'};
   }
   const counts=new Map<string,number>(),sinks=area.scope.takeoffSinks;
   for(const sink of sinks??[]){
-   const count=resizedCount(sink.count);
+   const count=resizedCount(sink);
    if(count===undefined||counts.has(sink.id))
     return {error:'Every sink must have a whole per-unit quantity and a total count between 1 and 1,000. Review '+area.title+' · '+(sink.name||'Sink')+'.'};
    counts.set(sink.id,count);
@@ -152,7 +154,7 @@ export function changeLayoutQuantity(quote:Quote,layoutId:string,quantity:number
  }
  let next=quote;
  for(const area of block.areas){
-  next=patchQuoteTakeoff(next,area.id,area.scope!.takeoffPieces!.map(p=>({...p,count:resizedCount(p.count)!})));
+  next=patchQuoteTakeoff(next,area.id,area.scope!.takeoffPieces!.map(p=>({...p,count:resizedCount(p)!})));
  }
  // Changes are limited to quantities and layout metadata. In particular, do
  // not rerun catalog selection or create a missing legacy sink charge.
@@ -165,7 +167,7 @@ export function changeLayoutQuantity(quote:Quote,layoutId:string,quantity:number
   const count=line.sectionId&&line.takeoffSinkId?sinkCountsByArea.get(line.sectionId)?.get(line.takeoffSinkId):undefined;
   return count===undefined?line:{...line,quantity:count};
  })};
- return {quote:next};
+ return {quote:block.areas.reduce((updated,area)=>syncFixtureChargeQuantities(updated,area.id),next)};
 }
 export function appendLayoutArea(quote:Quote,layout:QuoteTakeoffLayout,areaName:string,newId:(kind:string)=>string=uid):Quote|undefined{
  if(!quoteIsCommerciallyEditable(quote)||quote.documentType==='pricing-schedule'||!validId(layout.id)||

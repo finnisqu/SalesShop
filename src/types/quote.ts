@@ -82,6 +82,9 @@ export const QUOTE_AREA_SCOPE_FIELDS = [
   'cutoutCount',
   'miterInches',
   'miterLf',
+  'sinkCutoutCount',
+  'faucetDrillingCount',
+  'sinkHardwareCount',
 ] as const;
 export type QuoteAreaScopeField = (typeof QUOTE_AREA_SCOPE_FIELDS)[number];
 
@@ -96,6 +99,8 @@ export interface QuoteTakeoffGroup { id:string; name:string }
 export interface QuoteTakeoffSeam { kind:'planned'|'cut'; axis:'length'|'width'; offsetIn:number }
 export interface QuoteCadSeams { sourceLengthIn:number; sourceWidthIn:number; seams:QuoteTakeoffSeam[] }
 
+export type TakeoffQuantityBasis = 'per-job' | 'per-unit';
+
 /** A rectangular countertop piece measured in inches. */
 export interface QuoteTakeoffPiece {
   id: string;
@@ -107,6 +112,7 @@ export interface QuoteTakeoffPiece {
   lengthIn?: number;
   widthIn?: number;
   count: number;
+  quantityBasis?: TakeoffQuantityBasis;
   backsplash?: boolean;
   leftSplash?: boolean;
   rightSplash?: boolean;
@@ -133,6 +139,10 @@ export interface QuoteTakeoffSink {
   category: SinkCategory;
   name: string;
   count: number;
+  quantityBasis?: TakeoffQuantityBasis;
+  sinkCutout?: boolean;
+  includeFaucetDrilling?: boolean;
+  hardwarePerSink?: number;
   /** Optional private supplier cost per sink (overrides catalog cost). */
   internalCostOverride?: number;
   /** Optional sell price per sink, not cost. */
@@ -201,6 +211,9 @@ export interface QuoteAreaScope {
   kitchenSinkCount?: number;
   vanitySinkCount?: number;
   cutoutCount?: number;
+  sinkCutoutCount?: number;
+  faucetDrillingCount?: number;
+  sinkHardwareCount?: number;
   /** Sum of opted-in miter edges, following source-piece geometry. */
   miterInches?: number;
   /** Billable miter edge length in linear feet. */

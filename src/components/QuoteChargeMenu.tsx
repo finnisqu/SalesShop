@@ -5,8 +5,8 @@ import {useQuoteStore} from '../store/quoteStore';
 import {useOtherCatalogStore} from '../store/otherCatalogStore';
 import {createQuoteOtherSnapshot,otherSnapshotLinePatch} from '../services/quoteOtherSnapshot';
 import {liveOtherSelection} from '../services/quoteCatalogLiveReselection';
-import {applyAreaScopeQuantity,isMiterScopeField,QUOTE_AREA_SCOPE_META} from '../services/quoteAreaScope';
-import {totalBillableMiterInches,totalBillableMiterLf,totalBillableSplashLf} from '../services/quoteTakeoffsLite';
+import {applyAreaScopeQuantity,isFixtureMeasurement,isMiterScopeField,QUOTE_AREA_SCOPE_META,type FixtureMeasurement} from '../services/quoteAreaScope';
+import {fixtureMeasurements,totalBillableMiterInches,totalBillableMiterLf,totalBillableSplashLf} from '../services/quoteTakeoffsLite';
 import {QuoteBetaRateCatalog,rateItemToQuotePatch} from './QuoteBetaRateCatalog';
 import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
 import {useDismissibleLayer} from '../lib/useDismissibleLayer';
@@ -16,6 +16,12 @@ const categories:[QuoteChargeCategory,string][]=[
  ['product','Custom product'],['specialty','Specialty fabrication'],['freight','Freight'],
  ['tariff','Tariff'],['breakage','Breakage'],
 ];
+const fixtureChargeTypes = {
+ sinkCutoutCount: 'Sink cutout',
+ faucetDrillingCount: 'Faucet drilling',
+ sinkHardwareCount: 'Sink hardware',
+} satisfies Record<FixtureMeasurement,string>;
+const fixtureFields = Object.keys(fixtureChargeTypes) as FixtureMeasurement[];
 const kinds:[QuoteLineKind,string][]=[
  ['allowance','Allowance'],['discount','Discount'],['tax','Tax'],['scope','Scope of work'],
  ['warranty','Warranty'],['note','Customer note'],
@@ -41,27 +47,32 @@ export function QuoteChargeMenu({quote,section,onAdded}:{quote:Quote;section?:Qu
    quantity:key==='product'?1:undefined,unitLabel:key==='product'?'EA':undefined,amount:undefined,rate:undefined,
   });added(id);
  };
- const linked=(field:'miterInches'|'miterLf'|'splashLf')=>{
+ const fixtureTotals = fixtureMeasurements(section?.scope?.takeoffSinks ?? []);
+ const linked=(field:'miterInches'|'miterLf'|'splashLf'|FixtureMeasurement)=>{
   const latest=live(),area=latest?.sections.find(s=>s.id===section?.id);
-  if(!latest||!area||!quoteIsCommerciallyEditable(latest)||!Array.isArray(area.scope?.takeoffPieces))return;
+  if(!latest||!area||!quoteIsCommerciallyEditable(latest))return;
+  const pieces=area.scope?.takeoffPieces;
+  const sinks=area.scope?.takeoffSinks;
+  const fixture=isFixtureMeasurement(field);
+  if(fixture ? !sinks : !pieces)return;
   const miter = isMiterScopeField(field);
   if(latest.lines.some(l=>l.sectionId===area.id&&l.quantitySource?.syncMode==='live'&&
     (miter ? isMiterScopeField(l.quantitySource.field) : l.quantitySource.field===field))){
    setError('A linked charge already exists for this measurement. Edit that row.');return;
   }
-  const pieces=area.scope.takeoffPieces;
-  const measure = {
+  const measurements = {
    miterInches: totalBillableMiterInches,
    miterLf: totalBillableMiterLf,
    splashLf: totalBillableSplashLf,
-  }[field];
-  const value = measure(pieces);
+  };
+  const value = fixture ? fixtureMeasurements(sinks ?? [])[field] : measurements[field](pieces ?? []);
+  if(fixture && value === 0)return;
   const source=applyAreaScopeQuantity({...area,scope:{...area.scope,[field]:value}},field);
   if(!source||source.quantity===undefined)return;
   added(useQuoteStore.getState().addCatalogLine(quote.id,'rate',{
-   ...source,sectionId:area.id,description:miter?'Mitered edge':'Backsplash labor',
+   ...source,sectionId:area.id,description:fixture?fixtureChargeTypes[field]:miter?'Mitered edge':'Backsplash labor',
    costCategory:miter?'miter':'specialty',pricingMode:'quantity-rate',
-   unitLabel:QUOTE_AREA_SCOPE_META[field].unit,rate:undefined,amount:undefined,
+   unitLabel:fixture?'EA':QUOTE_AREA_SCOPE_META[field].unit,rate:undefined,amount:undefined,
   }));
  };
  const search=find.trim().toLowerCase();
@@ -96,6 +107,11 @@ export function QuoteChargeMenu({quote,section,onAdded}:{quote:Quote;section?:Qu
       <button type="button" onClick={()=>linked('miterInches')}>Mitered edge · IN</button>
       <button type="button" onClick={()=>linked('splashLf')}>Backsplash labor · LF</button>
      </div></>}
+     {fixtureFields.some(field=>fixtureTotals[field]>0)&&<><h3>Linked fixture work</h3>
+      <div className="qq-charge-choices">
+       {fixtureFields.filter(field=>fixtureTotals[field]>0).map(field=>
+        <button key={field} type="button" onClick={()=>linked(field)}>{fixtureChargeTypes[field]} · {fixtureTotals[field]} EA</button>)}
+      </div></>}
      <h3>Charges &amp; adjustments</h3><div className="qq-charge-choices">
       {categories.map(([key,label])=><button type="button" key={key} onClick={()=>category(key,label)}>{label}</button>)}
       {kinds.slice(0,3).map(([kind,label])=><button type="button" key={kind} onClick={()=>added(add(kind))}>{label}</button>)}

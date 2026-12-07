@@ -8,6 +8,8 @@ import {reviewCostFields,type ReviewCostEdit,type ReviewCostField} from '../serv
 import {useQuoteStore} from '../store/quoteStore';
 
 const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const percent=new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:2});
+const squareFeet=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const display=(value:number|undefined)=>value===undefined?'Not set':money.format(value);
 type Editing={areaId:string|null;before:Quote;values:Record<string,string>};
 type Saved={after:Quote;entry:Quote};
@@ -70,6 +72,17 @@ function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
      onClick={()=>openThis?setEditing(null):open(id)}>{openThis?'Close editor':'Edit costs'}</button>}
    </header>
    <dl>{entries.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+   {projection && (projection.purchasedSf !== undefined || projection.effectiveMaterialCostPerSf !== undefined) &&
+    <details>
+     <summary>Material purchasing</summary>
+     {projection.purchasePoolLabel && <small>Share allocated from {projection.purchasePoolLabel}</small>}
+     <dl>
+      <div><dt>Purchased SF</dt><dd>{projection.purchasedSf===undefined?'Not set':squareFeet.format(projection.purchasedSf)}</dd></div>
+      <div><dt>Assumed yield</dt><dd>{percent.format(projection.assumedPurchaseYield)}</dd></div>
+      <div><dt>Measured ÷ purchased SF</dt><dd>{projection.resultingYield===undefined?'Not set':percent.format(projection.resultingYield)}</dd></div>
+      <div><dt>Material cost per measured SF</dt><dd>{display(projection.effectiveMaterialCostPerSf)}</dd></div>
+     </dl>
+    </details>}
    {openThis&&editing&&<form aria-label={'Costs for '+name} onSubmit={event=>{event.preventDefault();save();}}>
     {groups.map(group=>{
      const showing=fields.filter(f=>f.group===group);

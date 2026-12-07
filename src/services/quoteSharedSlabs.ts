@@ -113,13 +113,13 @@ export function effectiveQuoteSlabEstimates(quote:Quote):SlabPoolEstimate[]{
 }
 
 export function allocatedSharedSlabCost(quote:Quote,areaId:string):
- {cost:number;purchaseSlabs:number;physicalSlabs:number;poolLabel:string;unitSlabCost:number;slabAreaSf:number}|null{
+ {cost:number;purchaseSlabs:number;physicalSlabs:number;poolLabel:string;unitSlabCost:number;slabAreaSf:number;assumedYield:number}|null{
  const match=effectiveQuoteSlabEstimates(quote)
    .find(group=>group.valid&&Object.prototype.hasOwnProperty.call(group.allocation,areaId));
  if(!match)return null;
  return {cost:match.allocation[areaId],purchaseSlabs:match.fractionalSlabs[areaId],
    physicalSlabs:match.slabCount!,poolLabel:match.pool.label,
-   unitSlabCost:match.pool.slabCost,slabAreaSf:match.pool.slabAreaSf};
+   unitSlabCost:match.pool.slabCost,slabAreaSf:match.pool.slabAreaSf,assumedYield:match.pool.yield};
 }
 export function createQuoteSlabPool(quote:Quote,selectedIds:readonly string[],spec:{
  id:string;label:string;slabAreaSf:number;slabCost:number;yield:number;slabCountOverride?:number;

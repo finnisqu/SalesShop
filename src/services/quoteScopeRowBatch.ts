@@ -92,7 +92,9 @@ export function applyQuoteScopeRowBatch(quote:Quote,rows:QuoteScopeRowRef[],
           (source.scope?.takeoffSinks??[]).filter(item=>item.id!==row.id));
         const dest=next.sections.find(item=>item.id===targetSectionId);
         next=patchQuoteTakeoffSinks(next,targetSectionId,
-          [...(dest?.scope?.takeoffSinks??[]),sink],
+          [...(dest?.scope?.takeoffSinks??[]),
+            sink.quantityBasis==='per-unit' && source.scope?.takeoffLayout?.id!==dest?.scope?.takeoffLayout?.id
+              ? {...sink,quantityBasis:'per-job'} : sink],
           sink.includeInPricing?new Set([sink.id]):undefined);
         const replacement=next.lines.find(item=>item.sectionId===targetSectionId&&item.takeoffSinkId===sink.id);
         if(originalLine&&replacement)next={...next,lines:next.lines.map(item=>
@@ -128,7 +130,9 @@ export function applyQuoteScopeRowBatch(quote:Quote,rows:QuoteScopeRowRef[],
       next=patchQuoteTakeoff(next,sectionId,
         (source.scope?.takeoffPieces??[]).filter(item=>item.id!==piece.id));
       const dest=next.sections.find(item=>item.id===targetSectionId);
-      next=patchQuoteTakeoff(next,targetSectionId,[...(dest?.scope?.takeoffPieces??[]),piece]);
+      const moved = piece.quantityBasis==='per-unit' && source.scope?.takeoffLayout?.id!==dest?.scope?.takeoffLayout?.id
+        ? {...piece,quantityBasis:'per-job' as const} : piece;
+      next=patchQuoteTakeoff(next,targetSectionId,[...(dest?.scope?.takeoffPieces??[]),moved]);
       next=ensureSmartTakeoffLine(next,targetSectionId);
     }else{
       const changed=row.kind==='splash'

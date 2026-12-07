@@ -13,6 +13,12 @@ export interface AreaCostProjection {
   suggestedSlabs?:number;slabCount?:number;slabCost?:number;
   /** Physical buying quantity, optionally manually fractional. */
   purchaseSlabs?:number;shopCost?:number;installCost?:number;
+  /** Purchasing metrics use allocated shares for pooled slabs. */
+  purchasedSf?: number;
+  assumedPurchaseYield: number;
+  resultingYield?: number;
+  effectiveMaterialCostPerSf?: number;
+  purchasePoolLabel?: string;
   materialCost?:number;costSource:'slab'|'derived-sf'|'manual'|'unknown';
   sinkCost?:number;missingSinkCosts:number;otherCost:number;
   totalKnownCost:number;priceTotal:number;grossSpread:number;
@@ -69,6 +75,10 @@ export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjec
   // purchasing the same physical slab twice. Manual total overrides still win.
   const poolAllocation=allocatedSharedSlabCost(quote,section.id);
   const materialCost=manualOverride??poolAllocation?.cost??fromSlab??fromSf;
+  const purchaseArea = poolAllocation?.slabAreaSf ?? area;
+  const allocatedSlabs = poolAllocation?.purchaseSlabs ?? purchaseSlabs;
+  const purchasedSf = purchaseArea !== undefined && allocatedSlabs !== undefined
+    ? purchaseArea * allocatedSlabs : undefined;
   let sinkCost=0,missingSinkCosts=0;
   // Specifications-only sinks never create a charge or require a buying cost.
   const pricedSinks=(scope?.takeoffSinks??[]).filter(s=>s.count>0&&takeoffSinkIncludedInQuote(quote,section.id,s.id));
@@ -105,7 +115,12 @@ export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjec
   const margin=complete?knownCostSpreadPercent:undefined;
   return {
     measuredSf,slabAreaSf:poolAllocation?.slabAreaSf??area,yield:yieldFraction,usableSfPerSlab:usablePerSlab,
-    suggestedSlabs,slabCount:count,purchaseSlabs:poolAllocation?.purchaseSlabs??purchaseSlabs,
+    suggestedSlabs,slabCount:count,purchaseSlabs:allocatedSlabs,purchasedSf,
+    assumedPurchaseYield:poolAllocation?.assumedYield??yieldFraction,
+    resultingYield:purchasedSf && measuredSf > 0 ? measuredSf / purchasedSf : undefined,
+    effectiveMaterialCostPerSf:materialCost !== undefined && measuredSf > 0
+      ? materialCost / measuredSf : undefined,
+    purchasePoolLabel:poolAllocation?.poolLabel,
     slabCost:poolAllocation?.unitSlabCost??slabCost,shopCost,installCost,materialCost,
     costSource:manualOverride!==undefined?'manual':poolAllocation!==null?'slab':fromSlab!==undefined?'slab':
       fromSf!==undefined?'derived-sf':'unknown',

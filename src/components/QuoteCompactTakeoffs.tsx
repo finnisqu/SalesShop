@@ -5,7 +5,7 @@ import {areaColumnFacts,areaColumnGroup} from '../services/quoteEstimateOverview
 import {materialBuyingEvidence} from '../services/materialBuyingEvidence';
 import {writeManualSf,writeStoneTotal,type DetailKind} from './QuoteQuickAreaSummary';
 import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
-import {isMiterScopeField,QUOTE_AREA_SCOPE_META} from '../services/quoteAreaScope';
+import {isFixtureMeasurement,isMiterScopeField,QUOTE_AREA_SCOPE_META} from '../services/quoteAreaScope';
 import {QuoteChargeMenu} from './QuoteChargeMenu';
 import {QuoteSinkFaucetFields} from './QuoteSinkFaucetFields';
 import {QuoteAreaFabricationDefaults} from './QuoteAreaFabricationDefaults';
@@ -20,7 +20,7 @@ import {takeoffLayout,takeoffLayoutBlocks,takeoffGroup,takeoffPieceBlocks} from 
 import {TakeoffLayoutDialog,type LayoutDialogMode} from './TakeoffLayoutDialog';
 import {useEffect,useRef,useState,type ReactNode,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {createPortal} from 'react-dom';
-import type {Quote,QuoteSection,QuoteTakeoffPiece,QuoteTakeoffSink,QuoteLine,QuoteSplashEdge} from '../types/quote';
+import type {Quote,QuoteSection,QuoteTakeoffPiece,QuoteTakeoffSink,QuoteLine,QuoteSplashEdge,TakeoffQuantityBasis} from '../types/quote';
 import {quoteLineAmount,quoteLinesTotal} from '../types/quote';
 import {useQuoteStore} from '../store/quoteStore';
 import {useAuthStore} from '../store/authStore';
@@ -75,6 +75,45 @@ function PieceGroupField({piece,pieces,disabled,onSave}:{
   {adding&&<div className="qqt-group-field-new"><input aria-label="New group name" maxLength={150} value={newName} onChange={e=>setNewName(e.target.value)} disabled={disabled}/>
    <button type="button" disabled={disabled||!newName.trim()} onClick={()=>{onSave({id:'group_'+crypto.randomUUID(),name:newName.trim()});setNewName('');setAdding(false);}}>Create group</button></div>}
  </div>;
+}
+function TakeoffQuantityField({label, row, units, disabled, onChange}: {
+ label: string;
+ row: Pick<QuoteTakeoffPiece, 'count' | 'quantityBasis'>;
+ units?: number;
+ disabled: boolean;
+ onChange: (patch: Partial<Pick<QuoteTakeoffPiece, 'count' | 'quantityBasis'>>) => void;
+}) {
+ const basis = row.quantityBasis;
+ const multiplier = basis === 'per-unit' ? units ?? 1 : 1;
+ const [error, setError] = useState('');
+ const setBasis = (value: string) => {
+  setError('');
+  if (value === 'per-unit' && units && row.count % units !== 0) {
+   setError('Enter a job total divisible by the layout quantity before switching to Per unit.');
+   return;
+  }
+  onChange({quantityBasis: value ? value as TakeoffQuantityBasis : undefined});
+ };
+ return <>
+  {units !== undefined && <label>Quantity basis
+   <select value={basis ?? ''} disabled={disabled} onChange={e=>setBasis(e.target.value)}>
+    {!basis && <option value="">Job total (legacy layout behavior)</option>}
+    <option value="per-job">Per job</option>
+    <option value="per-unit">Per unit</option>
+   </select>
+  </label>}
+  <label>{multiplier !== 1 || basis === 'per-unit' ? 'Quantity per unit' : 'Job quantity'}
+   <SmallInput alwaysInput label={label} integer disabled={disabled} value={row.count / multiplier}
+    commit={value=>{
+     const count=(value ?? 0)*multiplier;
+     if(count < 1 || count > 1000){setError('Enter a quantity that gives 1–1,000 items for the job.');return;}
+     setError('');
+     onChange({count});
+    }}/>
+   {basis==='per-unit' && units !== undefined && <small>{row.count} total across {units} layout {units===1?'unit':'units'}</small>}
+  </label>
+  {error && <small role="alert">{error}</small>}
+ </>;
 }
 function SmallInput({value,label,commit,inches=false,integer=false,disabled=false,allowNegative=false,alwaysInput=false}:{
  value?:number;label:string;commit:(n:number|undefined)=>void;
@@ -265,7 +304,7 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
   .reduce((sum,item)=>sum+quoteLineAmount(item),0):0;
  const priceLabel=rowRef.kind==='splash'?(excluded?'Excluded':'Included with stone'):
   money.format(piece?allocatedPiecePrice:sink?sinkSellingPrice:line&&line.includeInTotal?quoteLineAmount(line):0);
- const canDeleteLinked=editable&&line?.quantitySource?.syncMode==='live'&&(isMiterScopeField(line.quantitySource.field)||line.quantitySource.field==='splashLf')&&!line.takeoffSinkId;
+ const canDeleteLinked=editable&&line?.quantitySource?.syncMode==='live'&&(isMiterScopeField(line.quantitySource.field)||line.quantitySource.field==='splashLf'||isFixtureMeasurement(line.quantitySource.field))&&!line.takeoffSinkId;
  const canMove=canChangeRow&&(eligibleAreas.length>0||rowRef.kind==='line'&&!!currentAreaId);
  const toggleContract=()=>{
   if(!canChangeRow)return;
@@ -388,8 +427,8 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
          <label>Width (in)<SmallInput alwaysInput label="Piece width" inches disabled={!editable} value={piece.widthIn} commit={v=>patchPiece({widthIn:v})}/></label>
          <label>Edge profile<input type="text" disabled={!editable} value={piece.edgeProfile??'Flat'}
          onChange={e=>patchPiece({edgeProfile:e.target.value})}/></label>
-        <label>Quantity<SmallInput alwaysInput label="Piece quantity" integer disabled={!editable}
-         value={piece.count} commit={v=>{if(v!==undefined&&v>=1)patchPiece({count:v});}}/></label>
+        <TakeoffQuantityField key={piece.id} label="Piece quantity" row={piece} disabled={!editable}
+         units={section ? takeoffLayout(section)?.quantity : undefined} onChange={patchPiece}/>
         <label>Default splash height (in)<SmallInput alwaysInput label="Default splash height" disabled={!editable}
          value={piece.splashHeightIn??4} commit={v=>patchPiece({splashHeightIn:v??4})}/></label>
        </div>
@@ -429,14 +468,22 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
           <option value="bar-prep">Bar / Prep</option><option value="laundry">Laundry</option>
           <option value="other">Other</option>
         </select></label>
-        <label>Quantity<SmallInput alwaysInput label="Sink quantity" value={sink.count} integer disabled={!editable}
-          commit={v=>{if(v!==undefined&&v>=1)patchSink({count:v});}}/></label>
+        <TakeoffQuantityField key={sink.id} label="Sink quantity" row={sink} disabled={!editable}
+         units={takeoffLayout(section)?.quantity} onChange={patchSink}/>
         <label>Unit selling price<SmallInput alwaysInput label="Sink unit selling price" value={sink.unitPrice}
           disabled={!editable} commit={v=>patchSink({unitPrice:v})}/></label>
         <label>Private unit cost<SmallInput alwaysInput label="Sink private unit cost" value={sink.internalCostOverride}
           disabled={!editable} commit={v=>patchSink({internalCostOverride:v})}/></label>
        </div>
        <QuoteSinkFaucetFields offsets={sink.faucetHoleOffsetsIn} disabled={!editable} onChange={offsets=>patchSink({faucetHoleOffsetsIn:offsets})}/>
+       <div className="qqt-panel-section-title"><strong>Fixture takeoff</strong>
+        <small>Selected quantities are available in the Area charge menu.</small></div>
+       <label className="qqt-check-label"><input type="checkbox" disabled={!editable}
+        checked={!!sink.sinkCutout} onChange={e=>patchSink({sinkCutout:e.target.checked})}/> Count one cutout per sink</label>
+       <label className="qqt-check-label"><input type="checkbox" disabled={!editable}
+        checked={!!sink.includeFaucetDrilling} onChange={e=>patchSink({includeFaucetDrilling:e.target.checked})}/> Count selected faucet holes</label>
+       <label>Hardware per sink<SmallInput alwaysInput label="Hardware per sink" integer disabled={!editable}
+        value={sink.hardwarePerSink} commit={value=>{if(value===undefined||value<=1000)patchSink({hardwarePerSink:value});}}/></label>
        <label className="qqt-check-label"><input type="checkbox" disabled={!editable}
          checked={sink.includeInPricing&&!sink.excludedFromContract}
          onChange={e=>store.setTakeoffSinkCharge(quote.id,section.id,sink.id,e.target.checked)}/>
@@ -648,7 +695,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
   const section=quote.sections.find(s=>s.id===ref.sectionId);
   if(ref.kind==='line'){
    const line=quote.lines.find(l=>l.id===ref.id);
-   if(!line||line.takeoffSinkId||line.quantitySource?.syncMode==='live'&&!(isMiterScopeField(line.quantitySource.field)||line.quantitySource.field==='splashLf'))return;
+   if(!line||line.takeoffSinkId||line.quantitySource?.syncMode==='live'&&!(isMiterScopeField(line.quantitySource.field)||line.quantitySource.field==='splashLf'||isFixtureMeasurement(line.quantitySource.field)))return;
    if(window.confirm('Delete this charge? You can Undo.'))store.deleteLine(quote.id,line.id);
    return;
   }

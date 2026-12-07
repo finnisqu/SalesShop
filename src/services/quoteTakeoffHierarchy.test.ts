@@ -7,6 +7,8 @@ import {localQuoteRepository} from '../data/quoteRepository';
 import {withPriceRounding,reconcilePriceRounding} from './quotePriceRounding';
 import {previewCadLiteTakeoffs} from './cadLiteTakeoffImport';
 import {appendCadHierarchy,appendLayoutArea,changeLayoutQuantity,countExistingCadAreas,takeoffLayoutBlocks,takeoffPieceBlocks} from './quoteTakeoffHierarchy';
+import {applyAreaScopeQuantity} from './quoteAreaScope';
+import {applyQuoteScopeRowBatch} from './quoteScopeRowBatch';
 import {createQuoteRevisionSnapshot} from './quoteIntegrity';
 import {customerReceiptSections} from './quoteCustomerReceipt';
 import {copyQuoteAreasFromSource} from './quoteAreaDuplicate';
@@ -118,6 +120,41 @@ describe('CAD hierarchy and layout quantity',()=>{
   if('error' in reverse)throw Error(reverse.error);
   expect(quoteTotal(reverse.quote)).toBe(quoteTotal(q));
   expect(reverse.quote.sections[1].scope?.vanitySinkCount).toBe(96);
+ });
+ it('keeps explicit job totals fixed and updates live fixture quantities through resize and exclusion',()=>{
+  const draft=rateAll(imported()), area=draft.sections[0], sectionId=area.id;
+  area.scope!.takeoffPieces![0]={...area.scope!.takeoffPieces![0],count:1,quantityBasis:'per-job'};
+  const sinks: QuoteTakeoffSink[]=[
+   {id:'repeat',name:'Per apartment',category:'kitchen',count:48,includeInPricing:false,
+    quantityBasis:'per-unit',sinkCutout:true,includeFaucetDrilling:true,faucetHoleOffsetsIn:[-2,0,2,2,99],hardwarePerSink:2},
+   {id:'once',name:'One-off',category:'vanity',count:1,includeInPricing:false,
+    quantityBasis:'per-job',sinkCutout:true,includeFaucetDrilling:true,faucetHoleOffsetsIn:[]},
+   {id:'old',name:'Legacy spec',category:'vanity',count:48,includeInPricing:false,faucetHoleOffsetsIn:[0]},
+   {id:'excluded',name:'Excluded',category:'vanity',count:48,includeInPricing:false,
+    excludedFromContract:true,sinkCutout:true,includeFaucetDrilling:true,hardwarePerSink:3},
+  ];
+  const selected=patchQuoteTakeoffSinks(draft,sectionId,sinks);
+  expect(selected.lines).toEqual(draft.lines);
+  const measured=selected.sections[0];
+  expect(measured.scope).toMatchObject({sinkCutoutCount:49,faucetDrillingCount:144,sinkHardwareCount:96});
+  const makeCharge=(field:'sinkCutoutCount'|'faucetDrillingCount'|'sinkHardwareCount'):QuoteLine=>({
+   id:field,sectionId,kind:'rate',description:field,pricingMode:'quantity-rate',unitLabel:'EA',
+   rate:5,includeInTotal:true,customerVisible:true,...applyAreaScopeQuantity(measured,field,timestamp),
+  });
+  const captured:QuoteLine={...makeCharge('sinkCutoutCount'),id:'captured',
+   quantity:12,quantitySource:{kind:'area-scope',sectionId,field:'sinkCutoutCount',capturedValue:12,appliedAt:timestamp}};
+  const quote={...selected,lines:[...selected.lines,makeCharge('sinkCutoutCount'),makeCharge('faucetDrillingCount'),makeCharge('sinkHardwareCount'),captured]};
+  const snapshot=createQuoteRevisionSnapshot(quote,timestamp,'Sent');
+  const resized=changeLayoutQuantity(JSON.parse(JSON.stringify(quote)),area.scope!.takeoffLayout!.id,50);
+  if('error' in resized)throw Error(resized.error);
+  expect(resized.quote.sections[0].scope?.takeoffPieces?.map(piece=>piece.count)).toEqual([1,50,50]);
+  expect(resized.quote.sections[0].scope?.takeoffSinks?.map(sink=>sink.count)).toEqual([50,1,50,50]);
+  expect(resized.quote.lines.slice(-4).map(line=>line.quantity)).toEqual([51,150,100,12]);
+  expect(snapshot.lines.slice(-4).map(line=>line.quantity)).toEqual([49,144,96,12]);
+  const excluded=applyQuoteScopeRowBatch(resized.quote,[{kind:'sink',id:'repeat',sectionId}],'exclude');
+  expect(excluded.lines.slice(-4).map(line=>line.quantity)).toEqual([1,0,0,12]);
+  const deleted=applyQuoteScopeRowBatch(excluded,[{kind:'sink',id:'once',sectionId}],'delete');
+  expect(deleted.lines.slice(-4).map(line=>line.quantity)).toEqual([0,0,0,12]);
  });
  it('validates every fixture before any area is resized; rejects fractional and oversized totals',()=>{
   const q=imported(),area=q.sections[1],id=area.scope!.takeoffLayout!.id;

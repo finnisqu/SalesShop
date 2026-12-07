@@ -42,5 +42,19 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 
 - Draft Area charge menus offer **Mitered edge · LF** alongside the existing inch-based option. Both follow the same selected, included miter edges. The menu prevents a second live miter charge for the Area in either unit.
 - Linear feet are calculated from total billable inches before rounding to two decimals. Existing inch-based quantities and rates keep their original basis. Detaching measured takeoffs captures the most recent quantity in the chosen unit.
-- Remaining 1B work covers per-job and per-unit basis, splash and cutout checks, and opt-in hardware and drilling counts.
 - Verification for the miter LF change included all 2,407 unit tests and the production build. Desktop and phone Playwright checks were blocked before navigation by a missing Chromium executable. Production deployment and authenticated acceptance are pending.
+
+
+### Phase 1B quantity basis and fixture work
+
+- Piece and sink details expose **Per job** and **Per unit** in repeated layouts. The worksheet displays total job quantities. Changing basis preserves the existing total, and changing the layout size scales per-unit rows and leaves fixed job quantities in place. A legacy row with no explicit basis retains the prior whole-multiple rule. Moving a per-unit row to a different layout keeps its total as a per-job quantity.
+- Sink details can count cutouts, selected faucet drilling positions and hardware per sink. Counts alone do not create charges. The Area charge menu adds an explicit quantity-rate line in eaches, which follows eligible fixture counts and excludes struck-through sinks. Unlinked captured charges remain fixed.
+- Splash regression covers inch-to-LF rounding after totaling, exclusion, independent material height and the existing SF rounding selection. Existing selling SF rounding rules are preserved.
+
+### Phase 2 material purchasing review
+
+- Private **Pricing Review → Saved area costs → Material purchasing** shows purchased SF, assumed yield, measured SF as a percentage of purchased SF, and material cost per measured SF. A pooled Area reports its allocated portion of the pool’s SF and cost.
+- The 130 × 65 in worksheet fixture at $39/SF yields 58.68 purchased SF, 37.42% resulting yield and $104.22 effective material cost per measured SF. Fractional purchases and pooled SF reconciliation are covered. This view reuses existing purchase inputs and makes no selling price edits.
+- Remaining Phase 2 work includes end-to-end acceptance of supplier snapshots, variants, thickness and purchasing overrides in the estimate.
+
+- Verification: the production build and all 2,410 unit tests passed. Browser and production acceptance remain open.

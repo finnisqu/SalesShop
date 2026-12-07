@@ -5,7 +5,7 @@ import {
   parseInches,isValidTakeoffPiece,takeoffPieceSf,totalTakeoffSf,
   patchQuoteTakeoff,detachQuoteTakeoff,sectionTakeoffSf,newTakeoffPiece,
   takeoffPieceMiterInches,totalBillableMiterInches,totalBillableMiterLf,roundedBillableTakeoffSf,
-  takeoffCustomerDetails,takeoffCustomerSpecs,
+  takeoffCustomerDetails,takeoffCustomerSpecs,totalBillableSplashLf,
 } from './quoteTakeoffsLite';
 
 const at='2026-10-12T18:30:00.000Z';
@@ -73,6 +73,23 @@ describe('Takeoffs Lite: precise fractional-inch piece measurements',()=>{
     expect(updated.sections[0].scope?.countertopSf).toBe(5);
     expect(updated.sections[0].scope?.takeoffTopSf).toBe(4.34);
     expect(updated.lines.find(l=>l.id==='live')?.quantity).toBe(5);
+  });
+  it('rounds splash LF after totaling and keeps labor length independent of material height and SF rounding',()=>{
+    const p={...piece('edge',12.059,24),backsplash:true,leftSplash:true,
+      splashEdgeHeightsIn:{back:4,left:12},excludedSplashEdges:{left:true}};
+    expect(totalBillableSplashLf([p])).toBe(1);
+    expect(totalBillableSplashLf([p,p])).toBe(2.01);
+    const start=quote();
+    start.sections[0].scope={billableSfRounding:'whole-up'};
+    const measured=patchQuoteTakeoff(start,'kitchen',[p,p],at);
+    const linked:QuoteLine={...measured.lines[0],id:'splash',unitLabel:'LF',rate:20,
+      ...applyAreaScopeQuantity(measured.sections[0],'splashLf',at)};
+    measured.lines.push(linked);
+    const taller={...p,splashEdgeHeightsIn:{...p.splashEdgeHeightsIn,back:24}};
+    const changed=patchQuoteTakeoff(measured,'kitchen',[taller,taller],at);
+    expect(changed.sections[0].scope?.countertopSf).toBeGreaterThan(measured.sections[0].scope?.countertopSf ?? 0);
+    expect(changed.lines.at(-1)?.quantity).toBe(2.01);
+    expect(patchQuoteTakeoff(changed,'kitchen',[{...taller,excludedFromQuote:true}],at).lines.at(-1)?.quantity).toBe(0);
   });
   it('tracks explicit linked miter lengths as source geometry changes or is excluded',()=>{
     const p={...piece('waterfall',96,36,2),miterFront:true,miterRight:true};
