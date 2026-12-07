@@ -3,6 +3,23 @@ import {roundCurrency} from '../types/quote';
 import {totalBillableTakeoffSf} from './quoteTakeoffsLite';
 
 const finitePositive=(x:number)=>Number.isFinite(x)&&x>0;
+const positive=(value:number|undefined)=>typeof value==='number'&&finitePositive(value)?value:undefined;
+const nonnegative=(value:number|undefined)=>typeof value==='number'&&Number.isFinite(value)&&value>=0?value:undefined;
+export const DEFAULT_SLAB_YIELD=.65;
+
+/** Use the same captured size and buying basis for an Area or a derived pool. */
+export function slabBuyingInputs(section: QuoteSection) {
+ const scope=section.scope, ref=scope?.takeoffMaterialReference, snapshot=ref?.snapshot;
+ const length=positive(snapshot?.lengthIn), width=positive(snapshot?.widthIn);
+ const area=positive(scope?.slabAreaOverrideSf)??positive(snapshot?.areaSf)??
+  (length!==undefined&&width!==undefined?length*width/144:undefined);
+ const slabCost=nonnegative(scope?.slabCostOverride)??nonnegative(ref?.sourceSlabCost)??
+  nonnegative(snapshot?.slabCost)??nonnegative(ref?.catalogSlabCost);
+ const costPerSf=nonnegative(ref?.sourceCostPerSf)??nonnegative(snapshot?.costPerSf);
+ const yieldOverride=positive(scope?.slabYield);
+ return {area,slabCost,costPerSf,
+  yieldFraction:yieldOverride!==undefined&&yieldOverride<=1?yieldOverride:DEFAULT_SLAB_YIELD};
+}
 const areaOf=(section:QuoteSection)=>totalBillableTakeoffSf(section.scope?.takeoffPieces??[]);
 /** A slab pool requires a matching material, variant, finish, thickness and purchasing option.
  * No inferred interchangeability across different material/supplier catalog variants. */
@@ -82,17 +99,17 @@ export function effectiveQuoteSlabEstimates(quote:Quote):SlabPoolEstimate[]{
   if(occupied.has(area.id)||!finitePositive(areaOf(area)))continue;
   const key=slabPoolMaterialKey(area);
   if(!key)continue;
-  const scope=area.scope,ref=scope?.takeoffMaterialReference,snap=ref?.snapshot;
+  const scope=area.scope;
+  const format=scope?.takeoffMaterialReference?.snapshot?.formatKind;
+  if(format && format!=='slab' && format!=='half-slab')continue;
   // A manual Area purchasing-count override signals a deliberate exception.
   // Leave it independent unless the seller explicitly creates a pool.
   if(scope?.slabCountOverride!==undefined||
      scope?.slabPurchaseQuantityOverride!==undefined)continue;
-  const size=scope?.slabAreaOverrideSf??snap?.areaSf??
-   (snap?.lengthIn&&snap?.widthIn?snap.lengthIn*snap.widthIn/144:undefined);
-  const cost=scope?.slabCostOverride??ref?.sourceSlabCost??snap?.slabCost??ref?.catalogSlabCost;
-  const yieldFraction=scope?.slabYield??.65;
-  if(size===undefined||!finitePositive(size)||cost===undefined||
-   !Number.isFinite(cost)||cost<0||!finitePositive(yieldFraction)||yieldFraction>1)continue;
+  const {area:size,slabCost,costPerSf,yieldFraction}=slabBuyingInputs(area);
+  if(size===undefined)continue;
+  const cost=slabCost??(costPerSf===undefined?undefined:costPerSf*size);
+  if(cost===undefined||!Number.isFinite(cost))continue;
   const groupKey=JSON.stringify([key,size,cost,yieldFraction]);
   const group=compatible.get(groupKey);
   if(group)group.areas.push(area);

@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
 import type {Quote,QuoteSection} from '../types/quote';
 import {projectAreaCost} from '../services/quoteAreaCost';
 import {quoteEstimateOverview} from '../services/quoteEstimateOverview';
@@ -57,6 +58,9 @@ function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
  const row=(area:QuoteSection|null)=>{
   const id=area?.id??null,name=area?.title||'General charges';
   const projection=area?projectAreaCost(quote,area):undefined;
+  const buyingReference=area?.scope?.takeoffMaterialReference;
+  const snapshot=buyingReference?.snapshot;
+  const variant=[snapshot?.thickness,snapshot?.finish,snapshot?.formatName].filter(Boolean).join(' · ');
   const profitability=estimate.rows.find(row=>row.areaId===id);
   const openThis=!!editing&&editing.areaId===id;
   const fields=openThis&&editing?reviewCostFields(editing.before,id):[];
@@ -72,9 +76,13 @@ function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
      onClick={()=>openThis?setEditing(null):open(id)}>{openThis?'Close editor':'Edit costs'}</button>}
    </header>
    <dl>{entries.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-   {projection && (projection.purchasedSf !== undefined || projection.effectiveMaterialCostPerSf !== undefined) &&
+   {projection && (projection.purchasedSf !== undefined || projection.effectiveMaterialCostPerSf !== undefined || buyingReference) &&
     <details>
      <summary>Material purchasing</summary>
+     {snapshot && <p>{[snapshot.supplier,snapshot.materialName,variant||snapshot.variantLabel,
+      snapshot.lengthIn&&snapshot.widthIn?`${snapshot.lengthIn} × ${snapshot.widthIn} in`:undefined,
+      snapshot.purchaseOptionLabel].filter(Boolean).join(' · ')}</p>}
+     {buyingReference && <MaterialBuyingEvidence reference={buyingReference} compact/>}
      {projection.purchasePoolLabel && <small>Share allocated from {projection.purchasePoolLabel}</small>}
      <dl>
       <div><dt>Purchased SF</dt><dd>{projection.purchasedSf===undefined?'Not set':squareFeet.format(projection.purchasedSf)}</dd></div>

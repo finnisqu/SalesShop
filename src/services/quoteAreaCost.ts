@@ -2,9 +2,8 @@ import {reviewCostPrimary} from './quoteReviewCostEditing';
 import {quoteLineTotal,roundCurrency,type Quote,type QuoteSection} from '../types/quote';
 import {totalBillableTakeoffSf,takeoffSinkIncludedInQuote} from './quoteTakeoffsLite';
 import {summarizeQuoteInternalPricing} from './quoteInternalPricing';
-import {allocatedSharedSlabCost} from './quoteSharedSlabs';
-
-export const DEFAULT_SLAB_YIELD=.65;
+import {allocatedSharedSlabCost,slabBuyingInputs} from './quoteSharedSlabs';
+export {DEFAULT_SLAB_YIELD} from './quoteSharedSlabs';
 const positive=(v:number|undefined)=>typeof v==='number'&&Number.isFinite(v)&&v>0?v:undefined;
 const nonnegative=(v:number|undefined)=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:undefined;
 export type AreaPricingChoice='manual'|'sf'|'multiplier';
@@ -42,14 +41,7 @@ export function measuredAreaCostSf(section:QuoteSection):number{
 export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjection{
   const scope=section.scope;
   const measuredSf=measuredAreaCostSf(section);
-  const ref=scope?.takeoffMaterialReference;
-  const setting=scope?.slabYield;
-  const yieldFraction=setting!==undefined&&Number.isFinite(setting)&&setting>0&&setting<=1
-    ?setting:DEFAULT_SLAB_YIELD;
-  const snapshot=ref?.snapshot;
-  const area=positive(scope?.slabAreaOverrideSf)??positive(snapshot?.areaSf)
-    ??(positive(snapshot?.lengthIn)&&positive(snapshot?.widthIn)
-      ?snapshot!.lengthIn!*snapshot!.widthIn!/144:undefined);
+  const {area,slabCost,costPerSf,yieldFraction}=slabBuyingInputs(section);
   const usablePerSlab=area?area*yieldFraction:undefined;
   const suggestedSlabs=measuredSf>0&&usablePerSlab?Math.ceil(measuredSf/usablePerSlab):undefined;
   const override=scope?.slabCountOverride;
@@ -59,15 +51,12 @@ export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjec
     (nonnegative(scope?.shopCostRateSf)!==undefined?roundCurrency(measuredSf*scope!.shopCostRateSf!):undefined);
   const installCost=nonnegative(scope?.installCostOverride)??
     (nonnegative(scope?.installCostRateSf)!==undefined?roundCurrency(measuredSf*scope!.installCostRateSf!):undefined);
-  const slabCost=nonnegative(scope?.slabCostOverride)??nonnegative(ref?.sourceSlabCost)??nonnegative(snapshot?.slabCost)
-    ??nonnegative(ref?.catalogSlabCost);
-  const costSf=nonnegative(ref?.sourceCostPerSf)??nonnegative(snapshot?.costPerSf);
   const fromSlab=slabCost!==undefined&&purchaseSlabs!==undefined
     ?roundCurrency(slabCost*purchaseSlabs):undefined;
   // A catalog SF buying cost can provide a clearly labeled fallback. The
   // real slab count is still required before estimating purchase cost.
-  const fromSf=area!==undefined&&purchaseSlabs!==undefined&&costSf!==undefined
-    ?roundCurrency(costSf*area*purchaseSlabs):undefined;
+  const fromSf=area!==undefined&&purchaseSlabs!==undefined&&costPerSf!==undefined
+    ?roundCurrency(costPerSf*area*purchaseSlabs):undefined;
   const lines=quote.lines.filter(l=>l.sectionId===section.id);
   const primary=reviewCostPrimary(quote,section.id);
   const manualOverride=nonnegative(primary?.internalCost);

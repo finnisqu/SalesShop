@@ -55,6 +55,10 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 
 - Private **Pricing Review → Saved area costs → Material purchasing** shows purchased SF, assumed yield, measured SF as a percentage of purchased SF, and material cost per measured SF. A pooled Area reports its allocated portion of the pool’s SF and cost.
 - The 130 × 65 in worksheet fixture at $39/SF yields 58.68 purchased SF, 37.42% resulting yield and $104.22 effective material cost per measured SF. Fractional purchases and pooled SF reconciliation are covered. This view reuses existing purchase inputs and makes no selling price edits.
-- Remaining Phase 2 work includes end-to-end acceptance of supplier snapshots, variants, thickness and purchasing overrides in the estimate.
+- Material purchasing also displays the captured supplier, variant, thickness, format, purchase option and supplier price effective date. Missing dates remain unknown, and older prices use the existing review indicator.
+- Area costs and automatic pools now share the captured size, buying rate and yield inputs. A matching slab priced by the supplier in $/SF enters one physical pool at the derived per-slab cost. Different thicknesses and purchase choices stay separate. Manual whole or fractional purchase counts keep the Area outside automatic pools, and clearing the override allows it to rejoin.
+- A regression checks pooled purchasing, different thicknesses, a saved fractional override, reload and override removal. Browser acceptance remains open. Phase 3 can next use these purchasing estimates for linked selling-rate previews with explicit Apply.
 
 - Verification: the production build and all 2,410 unit tests passed. Browser and production acceptance remain open.
+
+- Supplier purchasing verification passed the production build and all 2,411 unit tests.
