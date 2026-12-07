@@ -20,6 +20,7 @@ import {TakeoffMaterialCatalog,TakeoffSinkCatalog} from './TakeoffCatalogPickers
 import {QuoteBetaDesktopPricing} from './QuoteBetaDesktopPricing';
 import {CalculatorDrawer} from './QuoteWorkTables';
 import {QuoteBulkActionPopover} from './QuoteBulkActionPopover';
+import {QuoteBulkAreaMaterials} from './QuoteBulkAreaMaterials';
 import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
 import {takeoffLayout} from '../services/quoteTakeoffHierarchy';
 import './quote-quick-areas.css';
@@ -466,6 +467,8 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
  const [focus,setFocus]=useState('');
  const table=useRef<HTMLDivElement>(null);
  const [selected,setSelected]=useState<string[]>([]);
+ const [bulkMaterialOpen,setBulkMaterialOpen]=useState(false);
+ const [materialStatus,setMaterialStatus]=useState('');
  const [bulkRateOpen,setBulkRateOpen]=useState(false);
  const [bulkRate,setBulkRate]=useState('');
  const [bulkRateError,setBulkRateError]=useState('');
@@ -473,7 +476,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
  const [generalExpanded,setGeneralExpanded]=useState(false);
  const toggleArea=(id:string)=>setExpandedAreas(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
 
- useEffect(()=>{setSelected([]);setDetail(null);setFocus('');setExpandedAreas([]);setGeneralExpanded(false);setBulkRateOpen(false);setBulkRateError('');},[quote.id]);
+ useEffect(()=>{setSelected([]);setDetail(null);setFocus('');setExpandedAreas([]);setGeneralExpanded(false);setBulkRateOpen(false);setBulkRateError('');setBulkMaterialOpen(false);setMaterialStatus('');},[quote.id]);
  useEffect(()=>{
   const outside=(event:PointerEvent)=>{
    // Phone keyboard controls live outside the table in a portal.
@@ -496,7 +499,10 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
  },[]);
  const areas=quote.sections.filter(section=>!isGeneralTakeoffSection(section));
  const general=quickGeneralSummary(quote);
- const choose=(id:string,on:boolean)=>setSelected(old=>on?[...old.filter(x=>x!==id),id]:old.filter(x=>x!==id));
+ const choose=(id:string,on:boolean)=>{
+  setMaterialStatus('');
+  setSelected(old=>on?[...old.filter(x=>x!==id),id]:old.filter(x=>x!==id));
+ };
  const open=(areaId:string|null,kind:DetailKind)=>setDetail({areaId,kind});
  const cell=(areaId:string,kind:DetailKind,label:string,value:ReactNode,muted=false,warn=false,
   inline?:{value:number|undefined;onCommit:(value:number|undefined)=>void;disabled:boolean;allowNegative?:boolean})=>
@@ -545,6 +551,8 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
    </header>
    <QuoteBulkActionPopover count={selected.length} onClear={()=>{setSelected([]);setBulkRateOpen(false);setBulkRateError('');}}
     actions={[
+     {id:'material',label:'Change material for selected Areas',shortLabel:'Material',icon:'material',disabled:!editable,
+      onClick:()=>{setBulkRateOpen(false);setMaterialStatus('');setBulkMaterialOpen(true);}},
      {id:'duplicate',label:'Duplicate selected Areas',icon:'copy',disabled:!editable,onClick:duplicateSelected},
      {id:'lump',label:'Lump sum selected Areas',icon:'lump',disabled:!editable,onClick:()=>bulkApply('summary')},
      {id:'itemize',label:'Itemize selected Areas',icon:'itemize',disabled:!editable,onClick:()=>bulkApply('detail')},
@@ -567,6 +575,10 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
       {bulkRateError&&<small role="alert">{bulkRateError}</small>}
     </form>}
    </QuoteBulkActionPopover>
+   {bulkMaterialOpen&&<QuoteBulkAreaMaterials quote={quote} ids={selected}
+    onClose={()=>setBulkMaterialOpen(false)}
+    onApplied={count=>{setBulkMaterialOpen(false);setSelected([]);setMaterialStatus('Material updated in '+count+(count===1?' Area.':' Areas.'));}}/>}
+   {materialStatus&&<p className="qqs-bulk-material-status" role="status">{materialStatus}</p>}
    {!areas.length&&<div className="qqs-mobile-empty">
     <strong>Start with your first Area</strong>
     <p>Add a Kitchen, Bathroom or other scope, or reuse an existing layout.</p>

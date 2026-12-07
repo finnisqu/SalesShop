@@ -66,3 +66,11 @@
  .qmb .qmb-builder-area-table .qmb-builder-area-entry>.qmb-builder-area-measured,
  .qmb .qmb-builder-area-table .qmb-builder-area-entry>.qmb-builder-area-display{display:none;}
 }
+
+.qmb .qmb-bulk-material-dialog .qtl-combobox-menu{
+ position:relative!important;inset:auto!important;max-height:min(36dvh,250px);overflow-y:auto;margin-top:6px;
+}
+.qmb .qmb-bulk-material-dialog :is(select,input){font-size:16px;}
+.qmb .qmb-bulk-material-dialog .is-primary:disabled{opacity:.5;cursor:default;}
+.qmb .qmb-bulk-material-dialog>small{overflow-wrap:anywhere;}
+.qmb .qqs-bulk-material-status{font-size:12px;margin:0 0 7px;color:var(--qmb-muted);}

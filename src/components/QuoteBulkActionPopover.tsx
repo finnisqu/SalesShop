@@ -1,10 +1,11 @@
 import type {ReactNode} from 'react';
 import './quote-table-actions.css';
 
-export type BulkIcon='copy'|'lump'|'itemize'|'hide'|'show'|'rate'|'strike'|'restore'|'move'|'delete';
-export type BulkAction={id:string;label:string;icon:BulkIcon;onClick:()=>void;disabled?:boolean;danger?:boolean;active?:boolean};
+export type BulkIcon='material'|'copy'|'lump'|'itemize'|'hide'|'show'|'rate'|'strike'|'restore'|'move'|'delete';
+export type BulkAction={id:string;label:string;icon:BulkIcon;onClick:()=>void;shortLabel?:string;disabled?:boolean;danger?:boolean;active?:boolean};
 function ActionIcon({name}:{name:BulkIcon}){
  const path:Record<BulkIcon,ReactNode>={
+ material:<><path d="M3 7l9-5 9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5"/></>,
  copy:<><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></>,
  lump:<><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h10M7 14h6"/></>,
  itemize:<><path d="M9 6h12M9 12h12M9 18h12"/><path d="M3 6h2M3 12h2M3 18h2"/></>,
@@ -29,8 +30,8 @@ export function QuoteBulkActionPopover({count,actions,onClear,children}:{
    <div className="qba-actions">
      {actions.map(action=><button key={action.id} type="button" title={action.label}
        aria-label={action.label} aria-pressed={action.active||undefined}
-       disabled={action.disabled} className={action.danger?'is-danger':''} onClick={action.onClick}>
-       <ActionIcon name={action.icon}/></button>)}
+       disabled={action.disabled} className={[action.danger?'is-danger':'',action.shortLabel?'qba-labeled':''].filter(Boolean).join(' ')} onClick={action.onClick}>
+       <ActionIcon name={action.icon}/>{action.shortLabel&&<span>{action.shortLabel}</span>}</button>)}
      <button type="button" aria-label="Clear selection" title="Clear selection" onClick={onClear}
        className="qba-close">×</button>
    </div>

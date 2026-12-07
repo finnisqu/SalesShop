@@ -13,11 +13,12 @@ import { SINK_CATEGORY_LABELS,type SinkModel,type SinkVariant } from '../types/s
 const materialLabel=(m:StockMaterial,v:MaterialVariant)=>
   [m.brand,m.name,v.thickness,v.finish].filter(Boolean).join(' · ');
 
-export function TakeoffMaterialCatalog({disabled,value,selected,pinned,onSelect,onTextChange,onCustomCommit}:{
+export function TakeoffMaterialCatalog({disabled,value,selected,pinned,onSelect,onTextChange,onCustomCommit,dismissOnClick=false}:{
   disabled:boolean;value:string;selected?:QuoteLineMaterialReference;pinned:QuoteProjectMaterial[];
   onSelect:(ref:QuoteLineMaterialReference,label:string)=>void;
   onTextChange:(text:string)=>void;
   onCustomCommit?:()=>void;
+  dismissOnClick?:boolean;
 }){
   const materials=useCompanySettingsStore(s=>s.settings.stockMaterials);
   const hydrate=useCompanySettingsStore(s=>s.hydrate);
@@ -31,12 +32,14 @@ export function TakeoffMaterialCatalog({disabled,value,selected,pinned,onSelect,
     searchTerm+'|'+(materialId??'')+'|'+(variantId??''));
   useEffect(()=>{void hydrate();},[hydrate]);
   useEffect(()=>{if(!open)return;
-    const dismiss=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node)){
+    const dismiss=(e:Event)=>{if(root.current&&!e.composedPath().includes(root.current)){
       setOpen(false);setSearchTerm('');setMaterialId(null);setVariantId(null);
     }};
-    document.addEventListener('pointerdown',dismiss);
-    return()=>document.removeEventListener('pointerdown',dismiss);
-  },[open]);
+    // An in-flow menu must not collapse before an outside button's click lands.
+    const trigger=dismissOnClick?'click':'pointerdown';
+    document.addEventListener(trigger,dismiss);
+    return()=>document.removeEventListener(trigger,dismiss);
+  },[open,dismissOnClick]);
   const active=useMemo(()=>materials.filter(m=>m.active),[materials]);
   const query=searchTerm.trim().toLowerCase();
   const ordered=useMemo(()=>{

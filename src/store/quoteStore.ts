@@ -1,3 +1,4 @@
+import {applyQuoteAreaMaterials,type AreaMaterialEdit} from '../services/quoteBulkAreaMaterials';
 import { create } from 'zustand';
 import { localQuoteRepository } from '../data/quoteRepository';
 import {chooseActiveQuoteId} from '../services/quoteActiveSelection';
@@ -112,6 +113,7 @@ interface QuoteState {
   bulkEditAreas:(quoteId:string,sectionIds:string[],patch:{
     customerDisplayMode?:'detail'|'summary';customerVisible?:boolean;sfRate?:number;
   })=>number;
+  bulkEditAreaMaterials:(quoteId:string,sectionIds:string[],edit:AreaMaterialEdit)=>number;
   /** Explicit quote-wide pooled physical slab buying. No customer price edits. */
   addSlabPool:(quoteId:string,sectionIds:string[],spec:Omit<QuoteSlabPool,'sectionIds'|'materialKey'>)=>boolean;
   removeSlabPool:(quoteId:string,poolId:string)=>void;
@@ -875,6 +877,16 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
     const quotes=get().quotes.map(q=>q.id===quoteId?next:q);
     persist(quotes,get().activeQuoteId);set({quotes,...history});
     return valid.length;
+  },
+  bulkEditAreaMaterials:(quoteId,sectionIds,edit)=>{
+    const current=get().quotes.find(q=>q.id===quoteId);
+    if(!current||!canEditTakeoffHierarchy(current))return 0;
+    const result=applyQuoteAreaMaterials(current,sectionIds,edit);
+    if(!result)return 0;
+    const history=historyPatch(get(),quoteId,current);
+    const quotes=get().quotes.map(q=>q.id===quoteId?{...result.quote,updatedAt:now()}:q);
+    persist(quotes,get().activeQuoteId);set({quotes,...history});
+    return result.count;
   },
   addSlabPool:(quoteId,sectionIds,spec)=>{
     const current=get().quotes.find(q=>q.id===quoteId);
