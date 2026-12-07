@@ -279,6 +279,8 @@ export interface QuoteEstimateLineMetadata {
   internalOnlyCost?: boolean;
 }
 export interface QuoteLineRateReference {
+  /** Managed selling adjustment stored in the existing private reference JSON. */
+  priceRoundingIncrement?: number;
   rateBookItemId?: string;
   snapshot?: QuoteRateSnapshot;
   /** OTHER catalog snapshot uses the existing private JSONB reference column. */

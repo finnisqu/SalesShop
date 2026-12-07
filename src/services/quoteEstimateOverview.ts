@@ -109,6 +109,9 @@ export const areaColumnHeaders:Record<QuoteColumnGroup,readonly string[]>={
  technical:['Pieces','Miter (IN)','Splash (LF)','Cutouts'],
  review:['Cost basis','Estimate status'],
 };
+export function areaColumnGroup(label:string):QuoteColumnGroup|undefined{
+ return (Object.keys(areaColumnHeaders) as QuoteColumnGroup[]).find(group=>areaColumnHeaders[group].includes(label));
+}
 export function areaColumnFacts(quote:Quote,area:QuoteSection,columns:QuoteColumns,today=new Date()):AreaColumnFact[]{
  const data=quickAreaSummary(quote,area),scope=area.scope,reference=scope?.takeoffMaterialReference??data.primary?.materialReference;
  const snapshot=reference?.snapshot,evidence=materialBuyingEvidence(reference,today);

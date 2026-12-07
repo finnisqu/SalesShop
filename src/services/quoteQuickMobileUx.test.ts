@@ -52,7 +52,7 @@ describe('Quick Quote dedicated phone usability contract',()=>{
   const accessoryCss=source('src/components/quote-mobile-cell-toolbar.css');
   expect(areas).toContain("import {QuoteMobileCellToolbar} from './QuoteMobileCellToolbar'");
   expect(areas).toContain('<QuoteMobileCellToolbar grid={table}/>');
-  expect(takeoffs).toContain('<QuoteMobileCellToolbar grid={list}/>');
+  expect(takeoffs).toContain('<QuoteMobileCellToolbar key={columnsKey} grid={list}/>');
   expect(areas).toContain('className="qqs-edit is-editing"');
   expect(areas).toContain("event.target.closest('.qqt-mobile-cell-toolbar')");
   expect(accessory).toContain("onClick={()=>advance('next')}");

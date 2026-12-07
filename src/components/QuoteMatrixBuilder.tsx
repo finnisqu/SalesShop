@@ -1,3 +1,4 @@
+import {QuotePriceRoundingControl} from './QuotePriceRoundingControl';
 import {useQuoteColumnViews} from '../lib/useQuoteColumnViews';
 import {QuoteColumnControls} from './QuoteColumnControls';
 import {QuoteEstimateSummary} from './QuoteEstimateSummary';
@@ -378,10 +379,10 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
      <button type="button" onClick={()=>{setLegacyTechnical(v=>!v);setMoreOpen(false);}}>{legacyTechnical?'Return to compact Takeoffs':'Legacy technical worksheet'}</button>
     </div>}
    </div>
-   {!reordering&&<button type="button" className="qmx-advanced-switch"
+   {!reordering&&<button type="button" className="qmx-advanced-switch" data-quote-column="technical"
     onClick={()=>{setLegacyTechnical(false);views.toggle('technical');}} aria-pressed={advanced&&!legacyTechnical}>
     {advanced?'✓ Technical columns':'Technical columns ›'}</button>}
-   <strong>Quote {cash.format(quoteTotal(quote))}</strong>
+   <QuotePriceRoundingControl quote={quote}/><strong>Quote {cash.format(quoteTotal(quote))}</strong>
   </nav>
   {!reordering&&!legacyTechnical&&<QuoteColumnControls columns={views.columns} onToggle={views.toggle} onPreset={views.preset}/>}
   {reordering&&<QuoteReorderWorkspace key={quote.id+'-'+reordering} quote={quote} kind={reordering}

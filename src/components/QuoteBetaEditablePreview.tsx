@@ -1,3 +1,4 @@
+import {isPriceRoundingLine} from '../services/quotePriceRounding';
 import {useEffect,useId,useRef,useState} from 'react';
 import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
 import {slabReferencePatch} from './QuoteMaterialLineFields';
@@ -155,7 +156,7 @@ export function QuoteBetaEditablePreview({quote,onReturnToReview}:{quote:Quote;o
     const first=quote.lines.find(line=>
       (next.kind==='line'?line.id===next.id:next.kind==='area'?line.sectionId===next.id:
         !line.sectionId||!quote.sections.some(s=>s.id===line.sectionId))&&
-      line.includeInTotal&&line.pricingMode!=='none');
+      line.includeInTotal&&line.pricingMode!=='none'&&!isPriceRoundingLine(line));
     setSelectedLineId(first?.id??'');
   };
   const areaTitle:NonNullable<CustomerPreviewEditing['areaTitle']>=(section)=>{
@@ -176,14 +177,14 @@ export function QuoteBetaEditablePreview({quote,onReturnToReview}:{quote:Quote;o
   const paperEditing:CustomerPreviewEditing|undefined=editing?{
     areaTitle,
     areaPrice:section=>priceButton({kind:'area',id:section.id},'Edit Area price '+section.title),
-    linePrice:line=>line.pricingMode!=='none'
+    linePrice:line=>line.pricingMode!=='none'&&!isPriceRoundingLine(line)
       ?priceButton({kind:'line',id:line.id},'Edit line price '+line.description):null,
     generalPrice:()=>priceButton({kind:'general',id:'general'},'Edit General price'),
   }:undefined;
   const candidateLines=target?quote.lines.filter(line=>
     (target.kind==='line'?line.id===target.id:target.kind==='area'?line.sectionId===target.id:
       !line.sectionId||!quote.sections.some(s=>s.id===line.sectionId))&&
-    line.includeInTotal&&line.pricingMode!=='none'):[];
+    line.includeInTotal&&line.pricingMode!=='none'&&!isPriceRoundingLine(line)):[];
   const selected=candidateLines.find(line=>line.id===selectedLineId)??candidateLines[0];
   const activeSection=target?.kind==='area'?quote.sections.find(s=>s.id===target.id):null;
   const title=target?.kind==='area'?activeSection?.title||'Area charges':

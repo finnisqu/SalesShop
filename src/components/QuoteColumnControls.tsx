@@ -9,6 +9,6 @@ export function QuoteColumnControls({columns,onToggle,onPreset}:QuoteColumnContr
    {Object.keys(quoteViewPresets).map(name=><option key={name}>{name}</option>)}
   </select></label>
   {(['material','selling','cost','technical','review'] as const).map(group=><button type="button" key={group}
-   className={group==='technical'?'qq-column-mobile-technical':undefined} aria-pressed={columns[group]} onClick={()=>onToggle(group)}>{quoteColumnLabels[group]}</button>)}
+   data-quote-column={group} className={group==='technical'?'qq-column-mobile-technical':undefined} aria-pressed={columns[group]} onClick={()=>onToggle(group)}>{quoteColumnLabels[group]}</button>)}
  </div>;
 }

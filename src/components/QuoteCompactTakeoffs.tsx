@@ -1,5 +1,7 @@
+import {QuotePriceRoundingControl} from './QuotePriceRoundingControl';
+import {isPriceRoundingLine} from '../services/quotePriceRounding';
 import type {QuoteColumns} from '../services/quoteColumnViews';
-import {areaColumnFacts} from '../services/quoteEstimateOverview';
+import {areaColumnFacts,areaColumnGroup} from '../services/quoteEstimateOverview';
 import {materialBuyingEvidence} from '../services/materialBuyingEvidence';
 import {writeManualSf,writeStoneTotal,type DetailKind} from './QuoteQuickAreaSummary';
 import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
@@ -686,12 +688,13 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
  const lineById=new Map(quote.lines.map(l=>[l.id,l]));
  const pieceById=new Map(quote.sections.flatMap(a=>(a.scope?.takeoffPieces??[]).map(p=>[a.id+':'+p.id,p] as const)));
  const sinkById=new Map(quote.sections.flatMap(a=>(a.scope?.takeoffSinks??[]).map(s=>[a.id+':'+s.id,s] as const)));
+ const columnsKey=Object.entries(columns).filter(([,enabled])=>enabled).map(([group])=>group).join('-');
  const optionalHeaders=[
-  ...(materialColumns?['Material / model','Supplier','Price effective']:[]),
-  ...(technical?['Edge profile','Splash edges','Miter (IN)','Seams / holes']:[]),
-  ...(sellingColumns?['Unit','Sell / unit']:[]),
-  ...(costColumns?['Private unit cost','Private total cost']:[]),
-  ...(reviewColumns?['Measurement / price source']:[]),
+  ...(materialColumns?['Material / model','Supplier','Price effective'].map(label=>({label,group:'material'})):[]),
+  ...(technical?['Edge profile','Splash edges','Miter (IN)','Seams / holes'].map(label=>({label,group:'technical'})):[]),
+  ...(sellingColumns?['Unit','Sell / unit'].map(label=>({label,group:'selling'})):[]),
+  ...(costColumns?['Private unit cost','Private total cost'].map(label=>({label,group:'cost'})):[]),
+  ...(reviewColumns?[{label:'Measurement / price source',group:'review'}]:[]),
  ];
  const expandedColumns=(ref:QuoteScopeRowRef,edit:()=>void)=>{
   const area=areaById.get(ref.sectionId??''),piece=pieceById.get(ref.sectionId+':'+ref.id),
@@ -744,7 +747,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
   if(reviewColumns)cells.push(piece?(piece.cadSeams?'CAD seam snapshot':'Measured'):
    sink?(sink.sinkReference?.snapshot?'Catalog snapshot':'Manual sink'):
     line?.quantitySource?.syncMode==='live'?'Linked quantity':line?.rateReference?.snapshot?'Rate snapshot':'Manual charge');
-  return cells.map((cell,i)=><div className="qqt-cell qqt-optional-cell" key={i}>{cell}</div>);
+  return cells.map((cell,i)=><div className="qqt-cell qqt-optional-cell" data-quote-column={optionalHeaders[i]?.group} key={optionalHeaders[i]?.label??i}>{cell}</div>);
  };
  const row=(ref:QuoteScopeRowRef,area:string,description:ReactNode,qty:ReactNode,length:ReactNode,
   width:ReactNode,sfValue:ReactNode,price:ReactNode,excluded:boolean,edit:()=>void,issue=false,
@@ -785,7 +788,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
       index===5?<span aria-hidden="true">⋯</span>:null)}</div>)}
   </div>;
  return <section className={'qqt-workspace'+(optionalHeaders.length?' qqt-has-optional':'')} style={{'--qqt-extra-count':optionalHeaders.length} as CSSProperties} aria-label="Takeoffs spreadsheet">
-  <QuoteMobileCellToolbar grid={list}/>
+  <QuoteMobileCellToolbar key={columnsKey} grid={list}/>
   <header className="qqt-heading">
    <div className="qqt-heading-instructions"><h3>Areas &amp; Takeoffs</h3>
     <span className="qqt-desktop-hint">Click, type or paste to edit · Tab/Enter to move · pencil for more</span>
@@ -840,12 +843,12 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
     }
     if(!store.addTakeoffLayoutArea(quote.id,layout,areaName))return 'The layout or Area could not be added.';
    }}/> }
-  <div className="qqt-scroll" role="region" aria-label="Takeoff detail rows" tabIndex={0} ref={list}
+  <div className="qqt-scroll" key={columnsKey} role="region" aria-label="Takeoff detail rows" tabIndex={0} ref={list}
    onKeyDownCapture={event=>handleQuickGridKey(event,event.currentTarget)}>
    <div className="qqt-header qqt-grid">
     {['','Area','Piece / Item','Qty','Length (in)','Width (in)','Square feet','Selling price','Contract','Actions']
      .map((h,i)=><div key={i} className="qqt-cell">{h}</div>)}
-    {optionalHeaders.map(h=><div key={h} className="qqt-cell qqt-optional-cell">{h}</div>)}
+    {optionalHeaders.map(h=><div key={h.label} data-quote-column={h.group} className="qqt-cell qqt-optional-cell">{h.label}</div>)}
    </div>
    {layoutBlocks.map(block=><div key={block.layout?.id??block.areas[0].id} className={block.layout?'qqt-layout-block':'qqt-standalone-area'}>
     {block.layout&&<div className="qqt-layout-heading">
@@ -861,7 +864,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
     const pieces=section.scope?.takeoffPieces??[],sinks=section.scope?.takeoffSinks??[];
     const summary=quickAreaSummary(quote,section);
     const primary=summary.primary;
-    const otherLines=[...summary.specialty,...summary.sinkLines.filter(l=>!l.takeoffSinkId)];
+    const otherLines=[...summary.specialty,...summary.sinkLines.filter(l=>!l.takeoffSinkId)].filter(l=>!isPriceRoundingLine(l));
     const pieceTotal=summary.measuredSf;
     const isCollapsed=collapsed.has(section.id);
     const contentId='qqt-area-work-'+section.id;
@@ -886,12 +889,12 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
          <button type="button" aria-label={'Selling price for '+section.title} onClick={()=>onAreaDetails(section.id,'price')}>{primary?money.format(summary.materialPrice):'Set price'}</button>}
        </div>
       </div>
-      <strong className="qqt-area-price" title="Area total, including all included charges">{money.format(summary.total)}</strong>
+      <div className="qqt-area-total-control"><strong className="qqt-area-price" title="Area total, including all included charges">{money.format(summary.total)}</strong>{!isGeneralTakeoffSection(section)&&<QuotePriceRoundingControl quote={quote} area={section}/>}</div>
      </div>
      {!isGeneralTakeoffSection(section)&&Object.values(columns).some(Boolean)&&<div className="qqt-unified-area-facts"
       aria-label={'Additional columns for '+section.title}>
       {areaColumnFacts(quote,section,columns).map(f=><button type="button" key={f.label}
-       className={f.warning?'is-attention':''} onClick={()=>onAreaDetails(section.id,f.destination)}>
+       className={f.warning?'is-attention':''} data-quote-column={areaColumnGroup(f.label)} onClick={()=>onAreaDetails(section.id,f.destination)}>
        <small>{f.label}</small><strong>{f.value}</strong></button>)}
      </div>}
      <div id={contentId} hidden={isCollapsed} className="qqt-area-work">
@@ -996,7 +999,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
     <div id="qqt-general-work" hidden={generalCollapsed}>
      <div className="qqt-unified-area-actions"><QuoteChargeMenu quote={quote} onAdded={id=>setDetail({areaId:null,id,kind:'line'})}/>{onGeneralTakeoff&&!generalMeasured.length&&<button type="button" disabled={!editable} onClick={onGeneralTakeoff}>+ General measured takeoff</button>}</div>
      {mobileColumnHeader('General')}
-     {generalLines     .map(line=>{
+     {generalLines.filter(line=>!isPriceRoundingLine(line)).map(line=>{
       const ref:QuoteScopeRowRef={kind:'line',id:line.id,sectionId:line.sectionId};
       return row(ref,'General',
        <SmallText label={'General charge description '+line.id} value={line.description} disabled={!editable}

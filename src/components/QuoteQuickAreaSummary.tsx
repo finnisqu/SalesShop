@@ -1,5 +1,7 @@
+import {QuotePriceRoundingControl} from './QuotePriceRoundingControl';
+import {isPriceRoundingLine} from '../services/quotePriceRounding';
 import {quoteColumnGroups,type QuoteColumns} from '../services/quoteColumnViews';
-import {areaColumnFacts,areaColumnHeaders} from '../services/quoteEstimateOverview';
+import {areaColumnFacts,areaColumnHeaders,areaColumnGroup} from '../services/quoteEstimateOverview';
 import type {CSSProperties} from 'react';
 import {QuoteAreaFabricationDefaults} from './QuoteAreaFabricationDefaults';
 import {QuoteSinkFaucetFields} from './QuoteSinkFaucetFields';
@@ -188,7 +190,7 @@ export function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdva
  const data=section?quickAreaSummary(quote,section):null;
  const general=quickGeneralSummary(quote);
  const lines=section?quote.lines.filter(l=>l.sectionId===section.id):general.lines;
- const extras=section?data?.specialty??[]:general.lines;
+ const extras=(section?data?.specialty??[]:general.lines).filter(line=>!isPriceRoundingLine(line));
  const title=section?.title??'General';
  const input=useRef<HTMLDivElement>(null);
  useMobileQuoteSheetFieldReveal(input);
@@ -410,6 +412,7 @@ export function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdva
      </>}
      {(detail.kind==='specialty'||!section&&detail.kind==='total')&&<>
       <p>Specialty charges, products, freight and discounts. Each line remains independently editable.</p>
+      <QuotePriceRoundingControl quote={quote} area={section}/>
       {extras.map(line=><section key={line.id} className="qqs-item-card">
        {line.otherReference&&!line.internalOnlyCost&&line.quantitySource?.syncMode!=='live'&&<QuoteOtherLineFields
         quoteId={quote.id} line={line} disabled={!editable}/>}
@@ -643,7 +646,7 @@ export function QuoteQuickAreaSummary({quote,columns,onAddArea,onLayouts,onCopyA
       {['Area','Stone selection','Square feet','Material price',
        'Sinks price','Specialty price','Total price'].map((name,index)=>
        <div className={'qqs-cell'+(index===0?' qqs-pin-area':'')} key={name}>{name}</div>)}
-      {extraHeaders.map(name=><div className="qqs-cell qqs-extra-cell" key={name}>{name}</div>)}
+      {extraHeaders.map(name=><div className="qqs-cell qqs-extra-cell" data-quote-column={areaColumnGroup(name)} key={name}>{name}</div>)}
     </div>
     {areas.map(area=>{
      const data=quickAreaSummary(quote,area);
@@ -690,7 +693,7 @@ export function QuoteQuickAreaSummary({quote,columns,onAddArea,onLayouts,onCopyA
       {cell(area.id,'specialty','Specialty price for '+area.title,amount(data.specialtyPrice),
        !data.specialtyQuantity,false,(()=>{
         const line=data.specialty.length===1?data.specialty[0]:undefined;
-        if(!line||!line.includeInTotal||line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return undefined;
+        if(!line||isPriceRoundingLine(line)||!line.includeInTotal||line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return undefined;
         return {value:data.specialtyPrice,disabled:!editable,allowNegative:line.kind==='discount',
          onCommit:(v:number|undefined)=>writeSingleChargeTotal(quote,line,v)};
        })())}
@@ -710,11 +713,11 @@ export function QuoteQuickAreaSummary({quote,columns,onAddArea,onLayouts,onCopyA
         <path d="m9 18 6-6-6-6"/>
        </svg>
       </button>
-      {facts.map(f=><div className="qqs-cell qqs-extra-cell" key={f.label}><button
+      {facts.map(f=><div className="qqs-cell qqs-extra-cell" data-quote-column={areaColumnGroup(f.label)} key={f.label}><button
        title={f.label+': '+f.value} type="button" className={f.warning?'is-attention':''}
        onClick={()=>open(area.id,f.destination)}>{f.value}</button></div>)}
       {!!facts.length&&<div className="qqs-mobile-extra-facts" aria-label={'Additional columns for '+area.title}>
-       {facts.map(f=><button key={f.label} className={f.warning?'is-attention':''} type="button"
+       {facts.map(f=><button key={f.label} data-quote-column={areaColumnGroup(f.label)} className={f.warning?'is-attention':''} type="button"
         onClick={()=>open(area.id,f.destination)}><small>{f.label}</small><strong>{f.value}</strong></button>)}
       </div>}
      </div></Fragment>;
@@ -730,7 +733,7 @@ export function QuoteQuickAreaSummary({quote,columns,onAddArea,onLayouts,onCopyA
      {cell('general','specialty','General charges',amount(general.total),!general.lines.length,
        false,(()=>{
         const line=general.lines.length===1?general.lines[0]:undefined;
-        if(!line||!line.includeInTotal||line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return undefined;
+        if(!line||isPriceRoundingLine(line)||!line.includeInTotal||line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return undefined;
         return {value:general.total,disabled:!editable,allowNegative:line.kind==='discount',
          onCommit:(v:number|undefined)=>writeSingleChargeTotal(quote,line,v)};
        })())}

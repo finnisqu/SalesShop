@@ -1,3 +1,4 @@
+import {isPriceRoundingLine} from './quotePriceRounding';
 import type {Quote,QuoteLine,QuoteTakeoffPiece,QuoteTakeoffSink} from '../types/quote';
 import type {QuoteScopeRowRef} from './quoteScopeRowBatch';
 import {patchQuoteTakeoff,patchQuoteTakeoffSinks,ensureSmartTakeoffLine} from './quoteTakeoffsLite';
@@ -23,7 +24,7 @@ export function duplicateQuoteScopeRows(
  for(const ref of rows){
   if(ref.kind==='line'){
    const line=quote.lines.find(x=>x.id===ref.id);
-   if(!line||line.takeoffSinkId||line.quantitySource?.syncMode==='live')return undefined;
+   if(!line||isPriceRoundingLine(line)||line.takeoffSinkId||line.quantitySource?.syncMode==='live')return undefined;
    continue;
   }
   const section=quote.sections.find(x=>x.id===ref.sectionId);

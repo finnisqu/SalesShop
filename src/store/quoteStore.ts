@@ -1,3 +1,4 @@
+import {isPriceRoundingLine,reconcileQuotePriceRounding,withPriceRounding,type PriceRoundingIncrement} from '../services/quotePriceRounding';
 import {patchAreaFabricationDefaults} from '../services/quoteTakeoffsLite';
 import {applyReviewCostEdits,type ReviewCostEdit} from '../services/quoteReviewCostEditing';
 import {planQuoteProductionBaseline,type ProductionBaselineRates} from '../services/quoteProductionBaseline';
@@ -81,6 +82,7 @@ interface QuoteState {
   selectQuote: (quoteId: string) => void;
   setQuoteAssignmentFromCloud: (quoteId: string, patch: Pick<Quote, 'ownerUserId' | 'divisionId' | 'teamId'>) => void;
   updateQuote: (quoteId: string, patch: QuotePatch) => void;
+  setPriceRounding:(quoteId:string,sectionId:string|undefined,increment:PriceRoundingIncrement|undefined)=>void;
   archiveQuote: (quoteId: string) => void;
   deleteQuote: (quoteId: string) => void;
   /** Remote-confirmed removal for the Settings record-management dialog. */
@@ -251,7 +253,7 @@ function seedDocument(): QuoteDocument {
 }
 
 function persist(quotes: Quote[], activeQuoteId: string | null) {
-  localQuoteRepository.save({ schemaVersion: 2, quotes, activeQuoteId });
+  localQuoteRepository.save({ schemaVersion: 2, quotes:reconcileQuotePriceRounding(quotes), activeQuoteId });
 }
 
 const QUOTE_HISTORY_LIMIT = 50;
@@ -338,7 +340,9 @@ async function assignCommercialIdentity(quote: Quote, document: QuoteDocument) {
   return { quoteNumber, changeOrderNumber };
 }
 
-export const useQuoteStore = create<QuoteState>((set, get) => ({
+export const useQuoteStore = create<QuoteState>((rawSet, get) => {
+  const set=(patch:Partial<QuoteState>)=>rawSet(patch.quotes?{...patch,quotes:reconcileQuotePriceRounding(patch.quotes)}:patch);
+  return {
   quotes: [],
   activeQuoteId: null,
   recentCatalogInsert: null,
@@ -455,6 +459,21 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
   selectQuote: (activeQuoteId) => {
     persist(get().quotes, activeQuoteId);
     set({ activeQuoteId });
+  },
+
+  setPriceRounding:(quoteId,sectionId,increment)=>{
+    const current=get().quotes.find(q=>q.id===quoteId);
+    if(!current)return;
+    const updated=withPriceRounding(current,sectionId,increment,uid('line'));
+    if(updated===current)return;
+    const history=historyPatch(get(),quoteId,current);
+    const quotes=get().quotes.map(q=>q.id===quoteId?{...updated,updatedAt:now()}:q);
+    persist(quotes,get().activeQuoteId);
+    set({quotes,...history});
+    const organizationId=cloudOrganizationId();
+    const kept=new Set(updated.lines.map(l=>l.id));
+    if(organizationId)for(const line of current.lines)if(isPriceRoundingLine(line)&&!kept.has(line.id))
+      void deleteNormalizedQuoteLine(organizationId,line.id).catch(reportCloudDeleteError);
   },
 
   updateQuote: (quoteId, patch) => {
@@ -670,6 +689,7 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
     // Live SF is owned by Takeoffs: a generic line editor cannot desynchronize
     // the measured square feet and the quote amount.
     const sourceLine=current.lines.find(l=>l.id===lineId);
+    if(sourceLine&&isPriceRoundingLine(sourceLine))return;
     if((patch.internalOnlyCost??sourceLine?.internalOnlyCost)===true)
       patch={...patch,internalOnlyCost:true,pricingMode:'none',customerVisible:false};
     if(sourceLine?.quantitySource?.syncMode==='live'
@@ -728,6 +748,7 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
   bulkScopeRows:(quoteId,rows,operation,targetSectionId)=>{
     const current=get().quotes.find(q=>q.id===quoteId);
     if(!current||!quoteIsCommerciallyEditable(current)||!rows.length)return 0;
+    if(rows.some(ref=>ref.kind==='line'&&current.lines.some(line=>line.id===ref.id&&isPriceRoundingLine(line))))return 0;
     const updated=applyQuoteScopeRowBatch(current,rows,operation,targetSectionId);
     if(updated===current)return 0;
     const history=historyPatch(get(),quoteId,current);
@@ -747,6 +768,7 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
   moveLine: (quoteId, lineId, sectionId) => {
     const current = get().quotes.find(quote => quote.id === quoteId);
     if (!current || !quoteIsCommerciallyEditable(current)) return;
+    if(current.lines.some(line=>line.id===lineId&&isPriceRoundingLine(line)))return;
     const updated = moveQuoteLineToArea(current, lineId, sectionId);
     if (updated === current) return;
     const history = historyPatch(get(), quoteId, current);
@@ -1415,4 +1437,5 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
       activeQuoteId: get().activeQuoteId,
     }).catch(reportCloudDeleteError);
   },
-}));
+};
+});

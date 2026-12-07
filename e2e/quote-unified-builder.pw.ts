@@ -222,3 +222,57 @@ test('customer viewing controls open without pushing the document down and prese
  await expect(panel).toBeHidden();
  expect(await state()).toEqual(before);
 });
+
+test('selling rounding adjusts areas then project without altering base rates, and column toggles color matching cells',async({page,baseURL},info)=>{
+ test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
+ const origin=new URL(baseURL!).origin;
+ await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await page.goto('/home');
+ await expect(page.locator('.sales-app.view-home')).toBeVisible();
+ const {id,area}=await page.evaluate(async()=>{
+  const p='/src/store/quoteStore.ts',n='/src/store/navigationStore.ts';
+  const {useQuoteStore}=await import(p),{useNavigationStore}=await import(n);
+  const s=useQuoteStore.getState(),id=s.createQuote({title:'Price rounding QC'});
+  const area=s.addSection(id);s.updateSection(id,area,{title:'Kitchen'});
+  s.addCatalogLine(id,'material',{sectionId:area,description:'Quartz',pricingMode:'quantity-rate',quantity:12,rate:43.01,internalCost:250});
+  s.addCatalogLine(id,'item',{description:'Delivery',pricingMode:'direct',amount:19.49,internalCost:5});
+  useNavigationStore.getState().openQuote(id);return {id,area};
+ });
+ const read=()=>page.evaluate(async id=>{
+  const p='/src/store/quoteStore.ts',t='/src/types/quote.ts';
+  const {useQuoteStore}=await import(p),{quoteTotal}=await import(t);
+  const q=useQuoteStore.getState().quotes.find((q:any)=>q.id===id);
+  return {total:quoteTotal(q),lines:q.lines,sections:q.sections};
+ },id);
+ const beta=page.getByRole('main',{name:'Quotes mobile beta'});
+ const nav=beta.getByRole('navigation',{name:'Build Quote views'});
+ if(!await nav.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
+ const before=await read();
+ const areaRow=beta.locator('[data-area-id="'+area+'"]');
+ const areaSelect=areaRow.getByRole('combobox',{name:'Round up Kitchen price'});
+ await areaSelect.selectOption('10');
+ await expect(areaRow.locator('.qqt-area-price')).toHaveText('$520.00');
+ expect((await read()).total).toBe(539.49);
+ const projectSelect=beta.getByRole('combobox',{name:'Round up project price'});
+ await projectSelect.selectOption('25');
+ expect((await read()).total).toBe(550);
+ expect((await read()).lines.filter((l:any)=>!l.rateReference?.priceRoundingIncrement)).toEqual(before.lines);
+ expect((await read()).sections).toEqual(before.sections);
+ await beta.getByRole('button',{name:'Cost columns',exact:true}).click();
+ const toggle=beta.getByRole('button',{name:'Cost columns',exact:true});
+ await expect(toggle).toHaveAttribute('data-quote-column','cost');
+ await expect(areaRow).toHaveCount(1);
+ const fact=areaRow.locator('[data-quote-column="cost"]').filter({hasText:'Known cost'});
+ await expect(fact).toBeVisible();
+ const colors=await fact.evaluate(el=>getComputedStyle(el).getPropertyValue('--qq-column-accent').trim());
+ expect(colors).not.toBe('');
+ if(info.project.name==='desktop-1280'){
+  await nav.getByRole('button',{name:/Technical columns/}).click();
+  await expect(areaRow).toHaveCount(1);
+  await expect(beta.locator('.qqt-header [data-quote-column="technical"]').first()).toBeVisible();
+ }
+ await projectSelect.selectOption('');
+ expect((await read()).total).toBe(539.49);
+ await areaSelect.selectOption('');
+ expect(await read()).toEqual(before);
+});
