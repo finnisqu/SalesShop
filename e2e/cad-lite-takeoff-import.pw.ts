@@ -68,17 +68,39 @@ test('CAD Project JSON preserves layouts, areas and groups, with atomic undo and
  await expect(beta.locator('.qqt-layout-block')).toHaveCount(0);
  await opener.click();await input.setInputFiles(file(project));
  await dialog.getByRole('button',{name:'Import 3 Areas',exact:true}).click();
+ // Seed a priced fixture and a spec-only fixture to exercise the same
+ // managed sink rows the normal + Sink editor writes.
+ await page.evaluate(async id=>{
+  const path='/src/store/quoteStore.ts';const {useQuoteStore}=await import(path);
+  const store=useQuoteStore.getState(),q=store.quotes.find(q=>q.id===id)!;
+  const kitchen=q.sections.find(s=>s.title==='Unit A · Kitchen')!;
+  const bath=q.sections.find(s=>s.title==='Unit A · Bath')!;
+  store.updateTakeoffSinks(id,kitchen.id,[{id:'qc-kitchen-sink',name:'QC Kitchen Sink',category:'kitchen',count:2,unitPrice:75,includeInPricing:true}]);
+  store.updateTakeoffSinks(id,bath.id,[{id:'qc-vanity-sink',name:'QC Vanity Sink',category:'vanity',count:4,includeInPricing:false}]);
+ },id);
+ await expect(unitA.getByRole('button',{name:'Edit Sink quantity QC Kitchen Sink',exact:true})).toHaveText('2');
+ await expect(unitA.getByRole('button',{name:'Edit Sink quantity QC Vanity Sink',exact:true})).toHaveText('4');
  await unitA.getByRole('button',{name:'Change units',exact:true}).click();
  const qtyDialog=page.getByRole('dialog',{name:'Change layout quantity'});
  await qtyDialog.getByRole('spinbutton',{name:'Layout quantity (units)'}).fill('4');
  await qtyDialog.getByLabel('I will review unlinked quantities and charges.').check();
  await qtyDialog.getByRole('button',{name:'Apply quantity'}).click();
  await expect(unitA.locator('.qqt-layout-heading')).toContainText('×4 units');
+ await expect(unitA.getByRole('button',{name:'Edit Sink quantity QC Kitchen Sink',exact:true})).toHaveText('4');
+ await expect(unitA.getByRole('button',{name:'Edit Sink quantity QC Vanity Sink',exact:true})).toHaveText('8');
+ await expect(unitA.getByRole('button',{name:'Edit Sink selling total QC Kitchen Sink',exact:true})).toHaveText('300');
  await expect(beta.getByRole('button',{name:'Undo import',exact:true})).toHaveCount(0);
  await page.reload();
  const worksheet=beta.getByRole('navigation',{name:'Build Quote views'});
  if(!await worksheet.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
  await expect(unitA.locator('.qqt-layout-heading')).toContainText('×4 units');
+ await expect(unitA.getByRole('button',{name:'Edit Sink quantity QC Kitchen Sink',exact:true})).toHaveText('4');
+ await expect(unitA.getByRole('button',{name:'Edit Sink quantity QC Vanity Sink',exact:true})).toHaveText('8');
+ expect(await page.evaluate(async id=>{
+  const path='/src/store/quoteStore.ts';const {useQuoteStore}=await import(path);
+  const q=useQuoteStore.getState().quotes.find(q=>q.id===id)!;
+  return q.lines.filter(l=>l.takeoffSinkId?.startsWith('qc-')).map(l=>[l.takeoffSinkId,l.quantity,l.rate,l.includeInTotal]);
+ },id)).toEqual([['qc-kitchen-sink',4,75,true]]);
  expect(await page.evaluate(async id=>{
   const path='/src/store/quoteStore.ts';const {useQuoteStore}=await import(path);
   const q=useQuoteStore.getState().quotes.find(q=>q.id===id)!;

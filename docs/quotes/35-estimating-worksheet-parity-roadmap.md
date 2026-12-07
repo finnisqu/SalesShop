@@ -1,0 +1,39 @@
+# Quote Builder estimating parity roadmap
+
+Date: 2026-12-07. Baseline: main `1ec3fc0f6b1103be550d6b6c00a40964b7a880c9`.
+
+## Goal and boundaries
+
+Replace the former spreadsheet estimating workflow (Amenities Template and Heritage Pineville) with one authoritative quote estimate, not additional disconnected calculators. Preserve simple Quick Quote, catalog pricing, deliberate manual overrides, CAD Lite hierarchy, draft undo/redo and frozen issued revisions. Private costs never become customer-visible. Historic inputs are regression fixtures, not current supplier prices or company defaults. Do not check in the customer's worksheets or identifiable bid records. Defer production scheduling, billing and broader CRM expansion until estimating parity.
+
+## Milestones and gates
+
+| Phase | Deliverables | Acceptance gate |
+|---|---|---|
+| 1A, quantity integrity | Atomically resize managed piece and fixture counts and their existing charges, including excluded/spec-only sinks. Recompute area fixture aggregates after direct managed-line edits. Validate every area before any write; keep manual charges and captured quantities fixed. | Upsize/downsize/reload, invalid/nonintegral quantities, unrelated areas, frozen revisions, exclusions, no duplicate charges. |
+| 1B, measurement/quantity basis | Explicit inch/LF/SF and each conversion; distinguish per-job, per-unit and captured quantities. Offer explicit linked miter LF rate without altering existing IN lines; check rounding at boundaries, splash and cutout quantities. Define opt-in hardware/drilling counts so exclusions do not create charges. | Conversion regressions, independent quantities and totals, no price changes on reload or existing issued quotes; no ambiguous basis. |
+| 2, material purchasing | Measured vs purchased SF, assumed vs resulting yield, effective material cost per usable SF, physical pools, variant/thickness, whole/fractional purchases, snapshot/date and overrides. | An anonymized slab with dimensions 130 x 65 in, cost $39/SF and measured SF 21.958333333 yields $104.22 effective material cost/SF, 37.42% resultant yield. Shared pools cost once. |
+| 3, linked selling rates | Project/category margin assumptions, optional material/area overrides, derived per-material rates, editable draft preview with explicitly applied updates and manual/catalog/multiplier alternatives. | Baseline material/shop/install at 25% margin produces $164.9626818/SF and $3,630 with 22 billable SF and dollar roundup. Independent per-category margins and tax treatment; no unexplained repricing. |
+| 4, project cost ledger | Defined cost categories and bases: SF, slab, each, LF, container, building, flat, percentage-of-cost. Transparent allocations and cost dependencies, validation (no circular references or duplicated costs), estimated vs confirmed values. | Shared cost splits sum to original total; changes recalculate only dependent entries; costs remain private and missing inputs stay unknown. |
+| 5, sourcing alternatives | Assign supplier quotations and cost snapshots to purchasing pools/scope; domestic vs cut-to-size/freight/tariff scenarios reference same geometry. Selected scenario is explicit and frozen on issue. | Compare independently estimated sourcing methods and their price/margin without duplicating scope. Historical parity benchmarks approximately $368,898 vs $616,807 cost, $501,512 vs $904,955 unrounded sell; no assumption that old rates are current. |
+| 6, multifamily | Keep Layout > Area > Group > Piece; add occurrence matrix by building and floor, per-layout count and pricing, variants, unit-level SF and currency rounding, consolidated quantities and building/floor rollups. | Anonymized fixture based on 3 buildings, 12 floors, 29 layouts (28 active), 241 units; 15,485.690972 measured SF; 241 kitchen/484 vanity sinks; $501,671 unit-rounded selling total using the historical example. Distinguish physical SF from billing. |
+| 7, issue/reconcile | Derive customer presentation/rollups from same estimate; compare selected scenario, quote total, unit/floor/building quantities; missing/stale prices, exclusions, source snapshot, no double counts; preserve original and revision values. | Reconcile before issue: no omitted floor or hidden amount, accurate tax/rounding, public payload contains no private estimate. |
+| 8, workflow consolidation | Progressive disclosure in existing Setup, Takeoffs, Estimate/Review and Contract; compact column groups, reusable defaults, no extra mandatory screen for small quotes. | Test residential, commercial and multifamily workflows on desktop/phone, navigation, keyboard edit, persistence, accessibility, actual operator review. |
+
+## Current first batch (1A)
+
+- `changeLayoutQuantity` validates all affected piece and managed fixture counts as whole multiples of the previous layout quantity, with existing 1–1,000 row limits. Ambiguous/mismatched managed charges stop the operation with an Area-specific explanation.
+- Rescale only existing managed sink charges and preserve IDs, rates, inclusion, specifications, exclusions and manual/captured charges. No creation of missing legacy fixture charge; the seller reviews those and other unlinked quantities.
+- `withTakeoffSinkCounts` shares the scope-count derivation between managed sink edits and layout resizing.
+- No database schema, auth, public quote format or issued history changes.
+
+Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtures incrementally. Code change gates: focused tests, build, broad tests, browser regression, explicit release review if needed, verify actual Cloudflare/runtime separately from the Git push. Update this document after each accepted phase.
+
+### Batch 1A verification
+
+- Focused tests: 60 passed across six files (hierarchy, sink and piece takeoffs, exclusion, area cost, rounding).
+- Full suite: 2,406 tests passed across 425 files.
+- Production build: TypeScript, all build gates (1,363 tests) and Vite passed.
+- Store regression verifies persisted managed fixture quantities, one undo entry, undo/redo, project price rounding and rejected out-of-range managed charge edits.
+- Browser regression added for imported repeat layout, priced and specification-only fixtures, actual layout editor resize and reload, desktop and phone. Execution blocked before navigation: local Chromium launcher points to a missing browser binary. Browser/production acceptance remains outstanding.
+- Release status: review candidate only; no production publication intended in this batch.

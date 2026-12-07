@@ -1,9 +1,9 @@
 import {readCadTakeoffSeams} from './cadTakeoffSeams';
-import type {Quote,QuoteSection,QuoteTakeoffLayout,QuoteTakeoffGroup,QuoteTakeoffPiece} from '../types/quote';
+import type {Quote,QuoteSection,QuoteTakeoffLayout,QuoteTakeoffGroup,QuoteTakeoffPiece,QuoteTakeoffSink} from '../types/quote';
 import type {CadLiteTakeoffGroup} from './cadLiteTakeoffImport';
 import {quoteIsCommerciallyEditable} from './quoteIntegrity';
 import {isGeneralTakeoffSection} from './quoteCustomerPresentation';
-import {ensureSmartTakeoffLine,isValidTakeoffPiece,newTakeoffPiece,patchQuoteTakeoff} from './quoteTakeoffsLite';
+import {ensureSmartTakeoffLine,isValidTakeoffPiece,newTakeoffPiece,patchQuoteTakeoff,withTakeoffSinkCounts} from './quoteTakeoffsLite';
 
 const uid=(kind:string)=>kind+'_'+crypto.randomUUID();
 const title=(name:string)=>name.trim().slice(0,150);
@@ -105,9 +105,10 @@ export function appendCadHierarchy(quote:Quote,groups:readonly CadLiteTakeoffGro
  }
  return {quote:next,count:groups.length};
 }
-/** Layout quantity is applied ONCE, by replacing effective row counts with
- * per-unit count × new repetitions. Never multiply stored SF or rates. A row
- * not evenly divisible by the existing count requires manual reconciliation. */
+/** Layout quantity is applied ONCE to total-job counts. Validate the entire
+ * layout before editing any Area. A nonintegral per-unit count cannot be
+ * inferred safely (it may represent a one-off fixture or piece).
+ * Manual charges, captured quantities and slab buying overrides stay fixed. */
 export function changeLayoutQuantity(quote:Quote,layoutId:string,quantity:number):
  {quote:Quote}|{error:string}{
  if(!quoteIsCommerciallyEditable(quote)||quote.documentType==='pricing-schedule'||!validLayoutQuantity(quantity))return {error:'Enter a whole layout quantity from 1 to 1,000 on an editable draft.'};
@@ -115,20 +116,55 @@ export function changeLayoutQuantity(quote:Quote,layoutId:string,quantity:number
  if(!block?.layout||block.inconsistent)return {error:'The layout is missing or its saved details conflict. Review the Areas first.'};
  const old=block.layout.quantity;
  if(old===quantity)return {quote};
+ const resizedCount=(count:number):number|undefined=>{
+  if(!validLayoutQuantity(count)||count%old!==0)return undefined;
+  const resized=count/old*quantity;
+  return validLayoutQuantity(resized)?resized:undefined;
+ };
+ const sinkCountsByArea=new Map<string,Map<string,number>>();
  for(const area of block.areas){
   if(!Array.isArray(area.scope?.takeoffPieces))return {error:'An Area uses manual measurements. Reconcile it before changing the layout quantity.'};
   for(const p of area.scope.takeoffPieces){
-   const count=p.count/old*quantity;
-   if(!Number.isInteger(p.count/old)||!validLayoutQuantity(count))
+   if(resizedCount(p.count)===undefined)
     return {error:'Every piece must have a whole per-unit quantity and a total count between 1 and 1,000. Review '+area.title+'.'};
   }
+  const counts=new Map<string,number>(),sinks=area.scope.takeoffSinks;
+  for(const sink of sinks??[]){
+   const count=resizedCount(sink.count);
+   if(count===undefined||counts.has(sink.id))
+    return {error:'Every sink must have a whole per-unit quantity and a total count between 1 and 1,000. Review '+area.title+' · '+(sink.name||'Sink')+'.'};
+   counts.set(sink.id,count);
+  }
+  // Only managed quantity-rate charges can follow their sink. Do not infer
+  // a charge for a legacy specification-only sink or repair ambiguous data
+  // by silently replacing a selling price, line identity or inclusion choice.
+  const linked=new Set<string>();
+  const sinkById=new Map((sinks??[]).map(sink=>[sink.id,sink]));
+  for(const line of quote.lines){
+   if(line.sectionId!==area.id||!line.takeoffSinkId)continue;
+   const sink=sinkById.get(line.takeoffSinkId);
+   if(!sink||linked.has(sink.id)||line.pricingMode!=='quantity-rate'||line.quantity!==sink.count
+    ||((!sink.includeInPricing||sink.excludedFromContract)&&line.includeInTotal))
+    return {error:'A linked sink charge needs reconciliation before changing units. Review '+area.title+'.'};
+   linked.add(sink.id);
+  }
+  if(sinks) sinkCountsByArea.set(area.id,counts);
  }
  let next=quote;
  for(const area of block.areas){
-  next=patchQuoteTakeoff(next,area.id,area.scope!.takeoffPieces!.map(p=>({...p,count:p.count/old*quantity})));
+  next=patchQuoteTakeoff(next,area.id,area.scope!.takeoffPieces!.map(p=>({...p,count:resizedCount(p.count)!})));
  }
- next={...next,sections:next.sections.map(s=>takeoffLayout(s)?.id===layoutId
-  ?{...s,scope:{...s.scope,takeoffLayout:{...block.layout!,quantity}}}:s)};
+ // Changes are limited to quantities and layout metadata. In particular, do
+ // not rerun catalog selection or create a missing legacy sink charge.
+ next={...next,sections:next.sections.map(s=>{
+  if(takeoffLayout(s)?.id!==layoutId)return s;
+  const counts=sinkCountsByArea.get(s.id);
+  const scope=counts?withTakeoffSinkCounts(s.scope,s.scope!.takeoffSinks!.map((sink:QuoteTakeoffSink)=>({...sink,count:counts.get(sink.id)!}))):s.scope;
+  return {...s,scope:{...scope,takeoffLayout:{...block.layout!,quantity}}};
+ }),lines:next.lines.map(line=>{
+  const count=line.sectionId&&line.takeoffSinkId?sinkCountsByArea.get(line.sectionId)?.get(line.takeoffSinkId):undefined;
+  return count===undefined?line:{...line,quantity:count};
+ })};
  return {quote:next};
 }
 export function appendLayoutArea(quote:Quote,layout:QuoteTakeoffLayout,areaName:string,newId:(kind:string)=>string=uid):Quote|undefined{

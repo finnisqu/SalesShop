@@ -161,6 +161,14 @@ export function setQuoteTakeoffSinkCharge(quote:Quote,sectionId:string,sinkId:st
       ?{...line,includeInTotal:true}:line)};
 }
 
+/** Area fixture quantities have one source whenever managed sink rows exist.
+ * Retain measured/specification counts even when a sink is excluded from billing. */
+export function withTakeoffSinkCounts(scope:QuoteAreaScope|undefined,sinks:QuoteTakeoffSink[]):QuoteAreaScope {
+  return {...scope,takeoffSinks:sinks,
+    kitchenSinkCount:sinks.reduce((n,sink)=>n+(sink.category==='kitchen'?sink.count:0),0),
+    vanitySinkCount:sinks.reduce((n,sink)=>n+(sink.category==='vanity'?sink.count:0),0)};
+}
+
 /** Sink rows are explicitly opted in to pricing. Existing manual sink rows
  * and catalog sink selections are NEVER modified or deleted. */
 export function patchQuoteTakeoffSinks(quote:Quote,sectionId:string,sinks:QuoteTakeoffSink[],explicitIncludedIds?:ReadonlySet<string>):Quote {
@@ -204,9 +212,7 @@ export function patchQuoteTakeoffSinks(quote:Quote,sectionId:string,sinks:QuoteT
   }
   return {...quote,
     sections:quote.sections.map(s=>s.id===sectionId
-      ?{...s,scope:{...(s.scope??{}),takeoffSinks:sinks,
-        kitchenSinkCount:sinks.reduce((n,sink)=>n+(sink.category==='kitchen'?sink.count:0),0),
-        vanitySinkCount:sinks.reduce((n,sink)=>n+(sink.category==='vanity'?sink.count:0),0)}}:s),
+      ?{...s,scope:withTakeoffSinkCounts(s.scope,sinks)}:s),
     lines,updatedAt:timestamp};
 }
 
@@ -222,7 +228,7 @@ export function syncManagedSinkLineEdit(
   const updated={...original,...patch};
   return {...quote,sections:quote.sections.map(section=>section.id===original.sectionId
     &&section.scope?.takeoffSinks
-    ? {...section,scope:{...section.scope,takeoffSinks:section.scope.takeoffSinks.map(sink=>
+    ? {...section,scope:withTakeoffSinkCounts(section.scope,section.scope.takeoffSinks.map(sink=>
       sink.id!==original.takeoffSinkId?sink:{
         ...sink,
         ...(Object.prototype.hasOwnProperty.call(patch,'rate')
@@ -235,7 +241,7 @@ export function syncManagedSinkLineEdit(
           ?{name:updated.description.replace(/^Sink\s*·\s*/i,'')}:{}),
         ...(Object.prototype.hasOwnProperty.call(patch,'sinkReference')
           ?{sinkReference:updated.sinkReference}:{}),
-      })}}:section)};
+      }))}:section)};
 }
 
 /** Deleting a managed sink charge in normal Quotes leaves the sink

@@ -1,12 +1,16 @@
-import {describe,it,expect} from 'vitest';
-import type {Quote,QuoteSection} from '../types/quote';
+import {describe,it,expect,vi} from 'vitest';
+import type {Quote,QuoteSection,QuoteTakeoffSink,QuoteLine} from '../types/quote';
 import {quoteTotal} from '../types/quote';
+import {useQuoteStore} from '../store/quoteStore';
+import {useAuthStore} from '../store/authStore';
+import {localQuoteRepository} from '../data/quoteRepository';
+import {withPriceRounding,reconcilePriceRounding} from './quotePriceRounding';
 import {previewCadLiteTakeoffs} from './cadLiteTakeoffImport';
 import {appendCadHierarchy,appendLayoutArea,changeLayoutQuantity,countExistingCadAreas,takeoffLayoutBlocks,takeoffPieceBlocks} from './quoteTakeoffHierarchy';
 import {createQuoteRevisionSnapshot} from './quoteIntegrity';
 import {customerReceiptSections} from './quoteCustomerReceipt';
 import {copyQuoteAreasFromSource} from './quoteAreaDuplicate';
-import {takeoffPieceSf,newTakeoffPiece} from './quoteTakeoffsLite';
+import {takeoffPieceSf,newTakeoffPiece,patchQuoteTakeoffSinks,syncManagedSinkLineEdit} from './quoteTakeoffsLite';
 
 const timestamp='2026-12-07T12:00:00Z';
 const blank=():Quote=>({id:'quote',status:'Draft',documentType:'quote',sections:[],lines:[],history:[],
@@ -78,6 +82,101 @@ describe('CAD hierarchy and layout quantity',()=>{
   expect(quoteTotal(changed.quote)).toBe(108075);
   expect(source.sections[0].scope?.takeoffPieces?.[0].count).toBe(48);
   expect(changed.quote.sections[0].scope?.takeoffPieces?.reduce((n,p)=>n+takeoffPieceSf(p),0)).toBe(1300);
+ });
+ it('resizes managed sink rows, charges, exclusions and scope totals without touching manual work',()=>{
+  const draft=rateAll(imported()),[kitchen,bath,other]=draft.sections;
+  const sink=(id:string,count:number,patch:Partial<QuoteTakeoffSink>={}):QuoteTakeoffSink=>({
+   id,name:id,category:'kitchen',count,unitPrice:75,includeInPricing:true,
+   internalCostOverride:52.5,faucetHoleOffsetsIn:[0],...patch});
+  let q=patchQuoteTakeoffSinks(draft,kitchen.id,[sink('k',48),sink('spare',48),sink('spec',48,{includeInPricing:false})]);
+  q=patchQuoteTakeoffSinks(q,kitchen.id,q.sections[0].scope!.takeoffSinks!.map(s=>s.id==='spare'?
+   {...s,includeInPricing:false,excludedFromContract:true}:s));
+  q=patchQuoteTakeoffSinks(q,bath.id,[sink('v',96,{category:'vanity',unitPrice:25,faucetHoleOffsetsIn:[-4,0,4]})]);
+  q=patchQuoteTakeoffSinks(q,other.id,[sink('other',36)]);
+  const fixed:QuoteLine={id:'hardware',sectionId:kitchen.id,kind:'item',description:'Manual hardware',pricingMode:'quantity-rate',quantity:48,rate:5,customerVisible:true,includeInTotal:true};
+  q={...q,lines:[...q.lines,fixed]};
+  const snapshot=createQuoteRevisionSnapshot(q,timestamp,'Sent');
+  const before=structuredClone(q),result=changeLayoutQuantity(q,kitchen.scope!.takeoffLayout!.id,50);
+  if('error' in result)throw Error(result.error);
+  const next=result.quote;
+  expect(next.sections[0].scope?.takeoffSinks?.map(s=>s.count)).toEqual([50,50,50]);
+  expect(next.sections[0].scope?.kitchenSinkCount).toBe(150);
+  expect(next.sections[1].scope?.vanitySinkCount).toBe(100);
+  expect(next.sections[2]).toBe(q.sections[2]);
+  expect(next.sections[1].scope?.takeoffSinks?.[0].faucetHoleOffsetsIn).toEqual([-4,0,4]);
+  expect(next.lines.filter(l=>l.takeoffSinkId).map(l=>[l.takeoffSinkId,l.quantity,l.rate,l.includeInTotal]))
+   .toEqual([['k',50,75,true],['spare',50,75,false],['v',100,25,true],['other',36,75,true]]);
+  expect(next.lines.find(l=>l.takeoffSinkId==='k')).toEqual({...q.lines.find(l=>l.takeoffSinkId==='k'),quantity:50});
+  expect(next.lines.find(l=>l.id==='hardware')).toBe(fixed);
+  expect(next.lines.some(l=>l.takeoffSinkId==='spec')).toBe(false);
+  expect(quoteTotal(next)-quoteTotal(q)).toBe(3600+2*75+4*25);
+  expect(q).toEqual(before);
+  expect(snapshot.sections[0].scope?.takeoffSinks?.[0].count).toBe(48);
+  expect(snapshot.customerTotal).toBe(quoteTotal(q));
+  const reloaded=JSON.parse(JSON.stringify(next)) as Quote;
+  const reverse=changeLayoutQuantity(reloaded,kitchen.scope!.takeoffLayout!.id,48);
+  if('error' in reverse)throw Error(reverse.error);
+  expect(quoteTotal(reverse.quote)).toBe(quoteTotal(q));
+  expect(reverse.quote.sections[1].scope?.vanitySinkCount).toBe(96);
+ });
+ it('validates every fixture before any area is resized; rejects fractional and oversized totals',()=>{
+  const q=imported(),area=q.sections[1],id=area.scope!.takeoffLayout!.id;
+  const sink=(count:number):QuoteTakeoffSink=>({id:'ambiguous',name:'Vanity',category:'vanity',count,includeInPricing:true,unitPrice:25});
+  for(const [count,units] of [[47,50],[96,600],[0,50],[1.5,50]]){
+   const withSink=patchQuoteTakeoffSinks(q,area.id,[sink(count)]);
+   const before=structuredClone(withSink);
+   expect(changeLayoutQuantity(withSink,id,units)).toMatchObject({error:expect.stringContaining('Every sink')});
+   expect(withSink).toEqual(before);
+  }
+  const valid=patchQuoteTakeoffSinks(q,area.id,[sink(48)]);
+  const stale={...valid,lines:valid.lines.map(l=>l.takeoffSinkId?{...l,quantity:47}:l)};
+  expect(changeLayoutQuantity(stale,id,50)).toMatchObject({error:expect.stringContaining('linked sink charge')});
+  const legacy={...valid,lines:valid.lines.filter(l=>!l.takeoffSinkId)};
+  const result=changeLayoutQuantity(legacy,id,50);
+  if('error' in result)throw Error(result.error);
+  expect(result.quote.lines.some(l=>l.takeoffSinkId)).toBe(false);
+  expect(result.quote.sections[1].scope?.vanitySinkCount).toBe(50);
+ });
+ it('recomputes Area sink aggregates when a managed charge quantity is edited',()=>{
+  const q=imported(),section=q.sections[0];
+  const withSink=patchQuoteTakeoffSinks(q,section.id,[
+   {id:'sink',name:'Sink',category:'kitchen',count:48,unitPrice:75,includeInPricing:true},
+   {id:'spec',name:'Spec',category:'kitchen',count:48,includeInPricing:false}
+  ]);
+  const line=withSink.lines.find(l=>l.takeoffSinkId==='sink')!;
+  const next=syncManagedSinkLineEdit(withSink,line.id,{quantity:96});
+  expect(next.sections[0].scope?.kitchenSinkCount).toBe(144);
+  expect(next.sections[0].scope?.takeoffSinks?.map(s=>s.count)).toEqual([96,48]);
+ });
+ it('persists an atomic resize with rounding, undo/redo, and guards invalid managed line edits',()=>{
+  const original=useQuoteStore.getState(),auth=useAuthStore.getState(),storage=new Map<string,string>();
+  vi.stubGlobal('localStorage',{getItem:(k:string)=>storage.get(k)??null,setItem:(k:string,v:string)=>storage.set(k,v),removeItem:(k:string)=>storage.delete(k)});
+  try{
+   useAuthStore.setState({mode:'local',ready:true,organizationId:null,user:null});
+   const draft=rateAll(imported()),area=draft.sections[0];
+   const q=withPriceRounding(patchQuoteTakeoffSinks(draft,area.id,[{
+    id:'fixture',name:'Kitchen sink',category:'kitchen',count:48,unitPrice:75.15,includeInPricing:true
+   }]),undefined,100,'project-rounding');
+   useQuoteStore.setState({quotes:[q],activeQuoteId:q.id,hydrated:true,undoStacks:{},redoStacks:{}});
+   const store=useQuoteStore.getState(),get=()=>useQuoteStore.getState().quotes[0],line=q.lines.find(l=>l.takeoffSinkId==='fixture')!;
+   for(const invalid of [0,-1,1.5,1001,undefined]) {
+    store.updateLine(q.id,line.id,{quantity:invalid});
+    expect(get()).toBe(q);
+   }
+   expect(store.changeTakeoffLayoutQuantity(q.id,area.scope!.takeoffLayout!.id,50)).toBeUndefined();
+   const resized=get(),total=quoteTotal(resized);
+   expect(total%100).toBe(0);
+   expect(reconcilePriceRounding(resized)).toBe(resized);
+   expect(resized.sections[0].scope?.kitchenSinkCount).toBe(50);
+   expect(resized.lines.find(l=>l.id===line.id)?.quantity).toBe(50);
+   expect(useQuoteStore.getState().undoStacks[q.id]).toHaveLength(1);
+   expect(localQuoteRepository.load()?.quotes[0].lines).toEqual(resized.lines);
+   expect(localQuoteRepository.load()?.quotes[0].sections).toEqual(resized.sections);
+   store.undoQuote(q.id);expect(quoteTotal(get())).toBe(quoteTotal(q));
+   expect(get().sections[0].scope?.kitchenSinkCount).toBe(48);
+   store.redoQuote(q.id);expect(quoteTotal(get())).toBe(total);
+   expect(get().sections[0].scope?.kitchenSinkCount).toBe(50);
+  }finally{useQuoteStore.setState(original);useAuthStore.setState(auth);vi.unstubAllGlobals();}
  });
  it('rejects nonintegral per-layout quantities and out-of-range counts without a partial update',()=>{
   const q=imported(),layout=q.sections[0].scope!.takeoffLayout!;

@@ -694,6 +694,11 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
       patch={...patch,internalOnlyCost:true,pricingMode:'none',customerVisible:false};
     if(sourceLine?.quantitySource?.syncMode==='live'
       &&Object.prototype.hasOwnProperty.call(patch,'quantity'))return;
+    // A managed fixture is a whole item count, not an arbitrary rate quantity.
+    // Reject the same invalid counts as the Takeoffs editor before either
+    // representation is changed.
+    if(sourceLine?.takeoffSinkId&&Object.prototype.hasOwnProperty.call(patch,'quantity')
+      &&(!Number.isInteger(patch.quantity)||(patch.quantity??0)<1||(patch.quantity??0)>1000))return;
     const history = historyPatch(get(), quoteId, current);
     const synchronized = syncManagedSinkLineEdit(current,lineId,patch);
     const timestamp = now();
