@@ -27,10 +27,15 @@ test('compact quote exposes fabrication and charge details without changing exis
  const sheet=beta.getByRole('region',{name:'Takeoff detail rows'});
  const kitchen=sheet.locator('[data-area-id="'+area+'"]');
  const bath=sheet.locator('[data-area-id="'+manual+'"]');
+ await expect(kitchen).toHaveCount(1);
+ await expect(bath).toHaveCount(1);
  if(info.project.name==='desktop-1280'){
   await nav.getByRole('button',{name:/Technical columns/}).click();
   await expect(sheet.getByText('Edge profile',{exact:true})).toBeVisible();
-  await expect(kitchen.getByRole('button',{name:'Import CAD Lite'})).toBeVisible();
+  await expect(kitchen).toHaveCount(1);
+  const importIntoKitchen=kitchen.locator('.qqt-unified-area-actions').getByRole('button',{name:'Import CAD Lite',exact:true});
+  await expect(importIntoKitchen).toHaveCount(1);
+  await expect(importIntoKitchen).toBeVisible();
  }
  expect(await state()).toEqual(before);
  await kitchen.getByRole('button',{name:'Collapse Kitchen',exact:true}).click();
