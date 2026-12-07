@@ -22,7 +22,7 @@ test('compact quote exposes fabrication and charge details without changing exis
  if(!await nav.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
  if(info.project.name==='desktop-1280'){
   await beta.getByRole('button',{name:'Cost columns',exact:true}).click();
-  await expect(beta.getByText('Known cost',{exact:true})).toBeVisible();
+  await expect(beta.getByText('Known cost',{exact:true}).filter({visible:true})).toBeVisible();
  }
  await nav.getByRole('button',{name:/^Takeoffs/}).click();
  const sheet=beta.getByRole('region',{name:'Takeoff detail rows'});
