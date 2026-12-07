@@ -378,7 +378,7 @@
     gap:3px 8px;
   }
   .sales-app .qmb .qqt-group>span {font-size:10px;color:var(--qmb-muted)}
-  .sales-app .qmb .qqt-group>div:not(:has(>button:not(:disabled))) {
+  .sales-app .qmb .qqt-group>div:not(.qqt-area-total-control):not(:has(>button:not(:disabled))) {
     display:none!important;
   }
   .sales-app .qmb .qqt-workspace .qqt-group>div>button {

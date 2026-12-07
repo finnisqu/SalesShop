@@ -387,7 +387,7 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
   {!reordering&&!legacyTechnical&&<QuoteColumnControls columns={views.columns} onToggle={views.toggle} onPreset={views.preset}/>}
   {reordering&&<QuoteReorderWorkspace key={quote.id+'-'+reordering} quote={quote} kind={reordering}
     onDone={()=>setReordering(null)} onCancel={()=>setReordering(null)}/>}
-  {!reordering&&!legacyTechnical&&<QuoteCompactTakeoffs key={quote.id} quote={quote} columns={views.columns} focusArea={focusArea} onAreaDetails={(areaId,kind)=>setTakeoffAreaDetail({areaId,kind:kind??'area'})} onGeneralTakeoff={onGeneralTakeoff}/>}
+  {!reordering&&!legacyTechnical&&<QuoteCompactTakeoffs key={quote.id+':takeoffs'} quote={quote} columns={views.columns} focusArea={focusArea} onAreaDetails={(areaId,kind)=>setTakeoffAreaDetail({areaId,kind:kind??'area'})} onGeneralTakeoff={onGeneralTakeoff}/>}
   {overviewOpen&&createPortal(<div className="qmb qmx-overview-overlay"
     onPointerDown={event=>{if(event.target===event.currentTarget)closeOverview();}}>
     <section ref={overviewPanel} role="dialog" aria-modal="true" aria-label="Areas overview" className="qmx-overview-panel"
@@ -401,7 +401,7 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
       onAdvanced={id=>{closeOverview();onAdvanced(id);}} onTakeoffs={focusTakeoffs}/></div>
     </section>
    </div>,document.querySelector('.sales-app')??document.body)}
-  {!reordering&&!legacyTechnical&&(views.columns.cost||views.columns.review)&&<QuoteEstimateSummary key={quote.id} quote={quote} show={true} onArea={(areaId,kind)=>setTakeoffAreaDetail({areaId,kind})}/>}
+  {!reordering&&!legacyTechnical&&(views.columns.cost||views.columns.review)&&<QuoteEstimateSummary key={quote.id+':estimate'} quote={quote} show={true} onArea={(areaId,kind)=>setTakeoffAreaDetail({areaId,kind})}/>}
   {!reordering&&legacyTechnical&&
   <section className="qmx-panel" aria-label="Takeoffs selections and pricing spreadsheet">
    <header className="qmx-panel-head"><div><h3>2 · Takeoffs, Selections &amp; Pricing</h3>

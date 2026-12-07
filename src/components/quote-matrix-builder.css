@@ -298,7 +298,7 @@
 .sales-app .qmb .qq-rounding-delta{color:var(--qmb-accent);font-variant-numeric:tabular-nums;font-weight:750}
 .sales-app .qmb .qqt-area-total-control{display:grid;align-items:center;justify-items:end;gap:3px;margin:0;flex:none;white-space:nowrap}
 @media(max-width:700px){
- .sales-app .qmb .qqt-group>.qqt-area-total-control{grid-column:2!important;grid-row:1!important;justify-self:end}
+ .sales-app .qmb .qqt-workspace .qqt-group>.qqt-area-total-control{display:grid!important;grid-template-columns:auto;grid-column:2!important;grid-row:1!important;justify-self:end;margin:0!important}
  .sales-app .qmb .qmx-subtabs>.qq-price-rounding{order:5;flex:1 0 auto}
  .sales-app .qmb .qq-price-rounding select{min-height:30px}
 }

@@ -25,6 +25,8 @@ const printCss=source('src/components/quote-print-preview.css');
 describe('Quick Quote guided workflow and compact table contract',()=>{
  it('uses one unified workspace and opens the Area overview only on demand',()=>{
   expect(builder).toContain('const [overviewOpen,setOverviewOpen]=useState(false)');
+  expect(builder).toContain("<QuoteCompactTakeoffs key={quote.id+':takeoffs'}");
+  expect(builder).toContain("<QuoteEstimateSummary key={quote.id+':estimate'}");
   expect(builder).toContain('!reordering&&!legacyTechnical&&<QuoteCompactTakeoffs');
   expect(builder).toContain('overviewOpen&&createPortal');
   expect(builder).toContain('aria-label="Areas overview"');

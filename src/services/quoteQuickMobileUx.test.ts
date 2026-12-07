@@ -52,7 +52,7 @@ describe('Quick Quote dedicated phone usability contract',()=>{
   const accessoryCss=source('src/components/quote-mobile-cell-toolbar.css');
   expect(areas).toContain("import {QuoteMobileCellToolbar} from './QuoteMobileCellToolbar'");
   expect(areas).toContain('<QuoteMobileCellToolbar grid={table}/>');
-  expect(takeoffs).toContain('<QuoteMobileCellToolbar key={columnsKey} grid={list}/>');
+  expect(takeoffs).toContain('<QuoteMobileCellToolbar grid={list}/>');
   expect(areas).toContain('className="qqs-edit is-editing"');
   expect(areas).toContain("event.target.closest('.qqt-mobile-cell-toolbar')");
   expect(accessory).toContain("onClick={()=>advance('next')}");
@@ -65,6 +65,10 @@ describe('Quick Quote dedicated phone usability contract',()=>{
   expect(accessoryCss).toContain('scroll-padding-bottom:64px');
   expect(source('src/services/quoteGridNavigation.ts')).toContain(
     '.filter(quickGridControlIsNavigable)');
+ });
+ it('keeps Area totals and rounding visible when a header has no action button',()=>{
+  expect(polish).toContain('.qqt-group>div:not(.qqt-area-total-control):not(:has(>button:not(:disabled)))');
+  expect(source('src/components/quote-matrix-builder.css')).toContain('.qqt-group>.qqt-area-total-control{display:grid!important');
  });
  it('keeps desktop tables and uses contiguous compact mobile rows',()=>{
   expect(mobile).toContain('@media(max-width:700px)');

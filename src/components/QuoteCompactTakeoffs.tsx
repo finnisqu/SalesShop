@@ -688,7 +688,6 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
  const lineById=new Map(quote.lines.map(l=>[l.id,l]));
  const pieceById=new Map(quote.sections.flatMap(a=>(a.scope?.takeoffPieces??[]).map(p=>[a.id+':'+p.id,p] as const)));
  const sinkById=new Map(quote.sections.flatMap(a=>(a.scope?.takeoffSinks??[]).map(s=>[a.id+':'+s.id,s] as const)));
- const columnsKey=Object.entries(columns).filter(([,enabled])=>enabled).map(([group])=>group).join('-');
  const optionalHeaders=[
   ...(materialColumns?['Material / model','Supplier','Price effective'].map(label=>({label,group:'material'})):[]),
   ...(technical?['Edge profile','Splash edges','Miter (IN)','Seams / holes'].map(label=>({label,group:'technical'})):[]),
@@ -788,7 +787,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
       index===5?<span aria-hidden="true">⋯</span>:null)}</div>)}
   </div>;
  return <section className={'qqt-workspace'+(optionalHeaders.length?' qqt-has-optional':'')} style={{'--qqt-extra-count':optionalHeaders.length} as CSSProperties} aria-label="Takeoffs spreadsheet">
-  <QuoteMobileCellToolbar key={columnsKey} grid={list}/>
+  <QuoteMobileCellToolbar grid={list}/>
   <header className="qqt-heading">
    <div className="qqt-heading-instructions"><h3>Areas &amp; Takeoffs</h3>
     <span className="qqt-desktop-hint">Click, type or paste to edit · Tab/Enter to move · pencil for more</span>
@@ -843,7 +842,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
     }
     if(!store.addTakeoffLayoutArea(quote.id,layout,areaName))return 'The layout or Area could not be added.';
    }}/> }
-  <div className="qqt-scroll" key={columnsKey} role="region" aria-label="Takeoff detail rows" tabIndex={0} ref={list}
+  <div className="qqt-scroll" role="region" aria-label="Takeoff detail rows" tabIndex={0} ref={list}
    onKeyDownCapture={event=>handleQuickGridKey(event,event.currentTarget)}>
    <div className="qqt-header qqt-grid">
     {['','Area','Piece / Item','Qty','Length (in)','Width (in)','Square feet','Selling price','Contract','Actions']

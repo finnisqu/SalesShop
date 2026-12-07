@@ -33,6 +33,7 @@ test('compact quote exposes fabrication and charge details without changing exis
   await nav.getByRole('button',{name:/Technical columns/}).click();
   await expect(sheet.getByText('Edge profile',{exact:true})).toBeVisible();
   await expect(kitchen).toHaveCount(1);
+  expect(await state()).toEqual(before);
   const importIntoKitchen=kitchen.locator('.qqt-unified-area-actions').getByRole('button',{name:'Import CAD Lite',exact:true});
   await expect(importIntoKitchen).toHaveCount(1);
   await expect(importIntoKitchen).toBeVisible();
@@ -250,10 +251,12 @@ test('selling rounding adjusts areas then project without altering base rates, a
  const before=await read();
  const areaRow=beta.locator('[data-area-id="'+area+'"]');
  const areaSelect=areaRow.getByRole('combobox',{name:'Round up Kitchen price'});
+ await expect(areaSelect).toBeVisible();
  await areaSelect.selectOption('10');
  await expect(areaRow.locator('.qqt-area-price')).toHaveText('$520.00');
  expect((await read()).total).toBe(539.49);
  const projectSelect=beta.getByRole('combobox',{name:'Round up project price'});
+ await expect(projectSelect).toBeVisible();
  await projectSelect.selectOption('25');
  expect((await read()).total).toBe(550);
  expect((await read()).lines.filter((l:any)=>!l.rateReference?.priceRoundingIncrement)).toEqual(before.lines);
