@@ -1,0 +1,7 @@
+# CAD → SalesShop seam transfer — December 7, 2026
+
+This release promotes the matched seam-aware protocol from approved review f1b85696894552583e02cc7c07c837941a75e7ac with no code changes after its release tests. The roadmaps' review entries describe the implementation batch. Approval was conditional on signed-in staging; this gate passed before promotion.
+
+- Local architecture and app builds, unit suites, and paired phone and desktop browser workflows passed. The paired fixture shows cut and planned positions on one full rectangular countertop row without additional area or charges. Existing v2 receivers or senders remain compatible for supported v2 geometry.
+- Signed-in isolated staging: real authentication and quote persistence, one Draft and two Areas, 81.997 × 25.5 inches at quantity 2, 53.04 gross SF including the other layout, 31.247-inch cut and 43.372-inch planned seams. A fresh owner sign-in reopened the same seam data. The second same-organization test account received no private Area records. The synthetic grants were expired. Staging fixture policies are not a reproduction of production RLS; production authorization and sharing code are unchanged.
+- Promote only CAD App Dev and SalesShop production, not CAD Lite Classic or the stable CAD App. No database migration, customer record edits, pricing logic, or infrastructure changes. Cloudflare deployment and live loaded revision are verified independently of this approval.
