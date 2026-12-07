@@ -72,8 +72,7 @@ test('selected Areas can share Catalog material, copy or clear it with atomic Un
  expect(selected.rates).toEqual(before.rates);
  expect(selected.total).toBe(before.total);
  expect(selected.undo).toBe(before.undo+1);
- const undo=page.getByRole('button',{name:/^Undo quote (change|edit)$/}).filter({visible:true});
- await undo.first().click();
+ await beta.getByRole('button',{name:'Undo material changes',exact:true}).click();
  expect((await readQuote(page,id))?.labels).toEqual(initial);
  await select('Kitchen','Bath');
  await dialog.getByLabel('Material action').selectOption('copy');

@@ -468,7 +468,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
  const table=useRef<HTMLDivElement>(null);
  const [selected,setSelected]=useState<string[]>([]);
  const [bulkMaterialOpen,setBulkMaterialOpen]=useState(false);
- const [materialStatus,setMaterialStatus]=useState('');
+ const [materialStatus,setMaterialStatus]=useState<{message:string;after?:Quote;undoEntry?:Quote}|null>(null);
  const [bulkRateOpen,setBulkRateOpen]=useState(false);
  const [bulkRate,setBulkRate]=useState('');
  const [bulkRateError,setBulkRateError]=useState('');
@@ -476,7 +476,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
  const [generalExpanded,setGeneralExpanded]=useState(false);
  const toggleArea=(id:string)=>setExpandedAreas(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
 
- useEffect(()=>{setSelected([]);setDetail(null);setFocus('');setExpandedAreas([]);setGeneralExpanded(false);setBulkRateOpen(false);setBulkRateError('');setBulkMaterialOpen(false);setMaterialStatus('');},[quote.id]);
+ useEffect(()=>{setSelected([]);setDetail(null);setFocus('');setExpandedAreas([]);setGeneralExpanded(false);setBulkRateOpen(false);setBulkRateError('');setBulkMaterialOpen(false);setMaterialStatus(null);},[quote.id]);
  useEffect(()=>{
   const outside=(event:PointerEvent)=>{
    // Phone keyboard controls live outside the table in a portal.
@@ -500,7 +500,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
  const areas=quote.sections.filter(section=>!isGeneralTakeoffSection(section));
  const general=quickGeneralSummary(quote);
  const choose=(id:string,on:boolean)=>{
-  setMaterialStatus('');
+  setMaterialStatus(null);
   setSelected(old=>on?[...old.filter(x=>x!==id),id]:old.filter(x=>x!==id));
  };
  const open=(areaId:string|null,kind:DetailKind)=>setDetail({areaId,kind});
@@ -552,7 +552,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
    <QuoteBulkActionPopover count={selected.length} onClear={()=>{setSelected([]);setBulkRateOpen(false);setBulkRateError('');}}
     actions={[
      {id:'material',label:'Change material for selected Areas',shortLabel:'Material',icon:'material',disabled:!editable,
-      onClick:()=>{setBulkRateOpen(false);setMaterialStatus('');setBulkMaterialOpen(true);}},
+      onClick:()=>{setBulkRateOpen(false);setMaterialStatus(null);setBulkMaterialOpen(true);}},
      {id:'duplicate',label:'Duplicate selected Areas',icon:'copy',disabled:!editable,onClick:duplicateSelected},
      {id:'lump',label:'Lump sum selected Areas',icon:'lump',disabled:!editable,onClick:()=>bulkApply('summary')},
      {id:'itemize',label:'Itemize selected Areas',icon:'itemize',disabled:!editable,onClick:()=>bulkApply('detail')},
@@ -577,8 +577,23 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
    </QuoteBulkActionPopover>
    {bulkMaterialOpen&&<QuoteBulkAreaMaterials quote={quote} ids={selected}
     onClose={()=>setBulkMaterialOpen(false)}
-    onApplied={count=>{setBulkMaterialOpen(false);setSelected([]);setMaterialStatus('Material updated in '+count+(count===1?' Area.':' Areas.'));}}/>}
-   {materialStatus&&<p className="qqs-bulk-material-status" role="status">{materialStatus}</p>}
+    onApplied={count=>{
+     const state=useQuoteStore.getState();
+     setBulkMaterialOpen(false);setSelected([]);
+     setMaterialStatus({message:'Material updated in '+count+(count===1?' Area.':' Areas.'),
+      after:state.quotes.find(q=>q.id===quote.id),undoEntry:state.undoStacks[quote.id]?.at(-1)});
+    }}/>}
+   {materialStatus&&<div className="qqs-bulk-material-status">
+    <span role="status">{materialStatus.message}</span>
+    {editable&&quote===materialStatus.after&&materialStatus.undoEntry&&
+     store.undoStacks[quote.id]?.at(-1)===materialStatus.undoEntry&&
+     <button type="button" onClick={()=>{
+      if(materialStatus.after&&materialStatus.undoEntry&&
+        store.undoBulkAreaMaterials(quote.id,materialStatus.after,materialStatus.undoEntry)){
+       setMaterialStatus({message:'Material change undone.'});
+      }
+     }}>Undo material changes</button>}
+   </div>}
    {!areas.length&&<div className="qqs-mobile-empty">
     <strong>Start with your first Area</strong>
     <p>Add a Kitchen, Bathroom or other scope, or reuse an existing layout.</p>
