@@ -47,3 +47,29 @@ describe('quote wide pricing scenarios',()=>{
   expect(s.bySlab.perUnit).toBe(22);
  });
 });
+
+describe('consistent private pricing basis',()=>{
+ it('holds recorded taxes fixed but excludes them from current and hypothetical profit and unit comparisons',()=>{
+  const q=quote();q.lines.push({id:'tax',kind:'tax',description:'Tax',pricingMode:'direct',amount:50,includeInTotal:true,customerVisible:true,sectionId:'kitchen'});
+  const s=quotePricingScenarios(q,.3,2.2,60,5);
+  expect(s.current).toMatchObject({price:550,profit:350,margin:70,perSf:50,perUnit:100});
+  expect(s.target).toMatchObject({price:264.29,profit:64.29,margin:30});
+  expect(s.bySf).toMatchObject({price:650,profit:450,margin:75,perUnit:120});
+  expect(s.current.margin).toBe(s.estimate.marginPercent);
+  expect(quotePricingScenarios(q,null).target.price).toBeUndefined();
+ });
+ it('uses manually entered and billed rounded SF and fractional slab buying quantity',()=>{
+  const q=quote();const scope=q.sections[0].scope!;
+  scope.takeoffPieces=[];scope.countertopSf=10.1;scope.billableSfRounding='whole-up';scope.slabPurchaseQuantityOverride=.5;
+  const s=quotePricingScenarios(q,.3,2.2,50);
+  expect(s.totalSf).toBe(11);
+  expect(s.bySf.price).toBe(550);
+  expect(s.bySlab.price).toBe(55);
+ });
+ it('withholds alternatives if there is no measured surface instead of showing the current price twice',()=>{
+  const q=quote();q.sections[0].scope!.takeoffPieces=[];
+  const s=quotePricingScenarios(q);
+  expect(s.bySf.price).toBeUndefined();
+  expect(s.bySlab.price).toBeUndefined();
+ });
+});

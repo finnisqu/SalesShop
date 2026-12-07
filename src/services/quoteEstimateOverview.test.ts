@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import type {Quote,QuoteSection,QuoteLine} from '../types/quote';
 import {quoteTotal} from '../types/quote';
-import {areaColumnFacts,areaColumnHeaders,areaEstimateFindings,quoteEstimateOverview} from './quoteEstimateOverview';
+import {areaColumnFacts,areaColumnHeaders,areaEstimateFindings,quoteEstimateOverview,marginTarget} from './quoteEstimateOverview';
 import {quoteColumnGroups,quoteColumnsFor} from './quoteColumnViews';
 import {createQuoteSlabPool} from './quoteSharedSlabs';
 import {planQuoteProductionBaseline} from './quoteProductionBaseline';
@@ -72,5 +72,54 @@ describe('private Quick Quote estimating overview',()=>{
   const result=quoteEstimateOverview(q,today);
   expect(result.complete).toBe(false);
   expect(result.findings.some(f=>f.label==='Review shared slab pool')).toBe(true);
+ });
+});
+
+describe('profitability guidance',()=>{
+ it('reconciles pre-tax area, general and project figures with pooled materials, discounts and explicit zero costs',()=>{
+  const q=fixture();q.slabPools=[createQuoteSlabPool(q,['Kitchen','Bath'],{id:'p',label:'Shared',slabAreaSf:80,slabCost:600,yield:.65})!];
+  q.lines.push(line('area-tax',{kind:'tax',sectionId:'Kitchen',amount:200}),
+   line('discount',{kind:'discount',sectionId:'Bath',amount:50}),
+   line('general-sink',{kind:'sink',amount:150,internalCost:75}));
+  q.sections[0].scope!.targetMargin=.45;
+  const result=quoteEstimateOverview(q,today);
+  expect(result).toMatchObject({tax:300,sales:2900,material:600,shop:520,install:260,sinks:75,otherCosts:50,knownCost:1505,spread:1395,marginPercent:48.1});
+  expect(result.rows.map(r=>r.label)).toEqual(['Kitchen','Bath','General charges']);
+  expect(result.rows[0]).toMatchObject({sales:2000,tax:200,targetMargin:.45});
+  expect(result.rows[2]).toMatchObject({sales:350,knownCost:125,sink:75,spread:225});
+  expect(result.rows.reduce((n,r)=>n+r.sales,0)).toBe(result.sales);
+  expect(result.rows.reduce((n,r)=>n+r.knownCost,0)).toBe(result.knownCost);
+  expect(result.rows.reduce((n,r)=>n+(r.spread??0),0)).toBe(result.spread);
+  expect(marginTarget(result,.50)).toEqual({sales:3010,difference:110});
+ });
+ it('does not double count measured General work or lose orphan lines and charges',()=>{
+  const q=fixture(); q.sections[0].title='General Takeoffs';
+  q.lines.push(line('orphan',{kind:'item',sectionId:'missing',amount:100,internalCost:20}));
+  const r=quoteEstimateOverview(q,today);
+  expect(r.rows).toHaveLength(3);
+  expect(r.rows[0]).toMatchObject({areaId:'Kitchen',sales:2000});
+  expect(r.rows[2]).toMatchObject({areaId:null,sales:300,knownCost:70});
+  expect(r.rows.reduce((n,x)=>n+x.knownCost,0)).toBe(r.knownCost);
+ });
+ it('withholds profit and targets for incomplete rows including invalid dimensions, while keeping complete areas usable',()=>{
+  const q=fixture();q.sections[0].scope!.takeoffPieces![0].widthIn=0;
+  const result=quoteEstimateOverview(q,today);
+  expect(result.complete).toBe(false);
+  expect(marginTarget(result,.3)).toBeUndefined();
+  expect(result.rows[0].marginPercent).toBeUndefined();
+  expect(result.rows[1].complete).toBe(true);
+  expect(marginTarget(result.rows[1],.3)).toBeDefined();
+  expect(areaColumnFacts(q,q.sections[0],quoteColumnsFor(['cost']),today).find(f=>f.label==='Margin')).toMatchObject({value:'Incomplete'});
+ });
+ it('rounds target sales upward, treats blank and invalid targets as unavailable, and preserves negative profit',()=>{
+  const estimate={knownCost:334,sales:300,complete:true};
+  expect(marginTarget(estimate,.3)).toEqual({sales:477.15,difference:177.15});
+  expect(marginTarget(estimate,undefined)).toBeUndefined();
+  expect(marginTarget(estimate,NaN)).toBeUndefined();
+  expect(marginTarget(estimate,.96)).toBeUndefined();
+  expect(marginTarget(estimate,-.1)).toBeUndefined();
+  expect(marginTarget({...estimate,complete:false},.3)).toBeUndefined();
+  const q=fixture();q.lines[2].internalCost=5000;
+  expect(quoteEstimateOverview(q,today).spread).toBeLessThan(0);
  });
 });

@@ -185,3 +185,15 @@ describe('Area slab yield and internal margin',()=>{
     expect(calculateAreaCustomerPrice('multiplier',{sf:50,slabs:2,multiplier:2.6})).toBeUndefined();
   });
 });
+
+it('excludes recorded sales tax from the Area margin without changing the customer total',()=>{
+ const q=fixture();
+ q.sections[0].scope!.shopCostOverride=0;
+ q.sections[0].scope!.installCostOverride=0;
+ const before=projectAreaCost(q,q.sections[0]);
+ q.lines.push({id:'tax',sectionId:'k',kind:'tax',description:'Tax',pricingMode:'direct',amount:200,includeInTotal:true,customerVisible:true});
+ const after=projectAreaCost(q,q.sections[0]);
+ expect(after.priceTotal).toBe(before.priceTotal+200);
+ expect(after.grossSpread).toBe(before.grossSpread);
+ expect(after.marginPercent).toBe(before.marginPercent);
+});

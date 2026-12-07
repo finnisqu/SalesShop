@@ -1,0 +1,40 @@
+.qmb .qq-profit{display:grid;gap:10px;min-width:0;color:var(--qmb-ink);font-size:12px}
+.qmb .qq-profit>header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.qmb .qq-profit>header>div{display:grid;gap:3px}
+.qmb .qq-profit small,.qmb .qq-profit p{font-size:11px;color:var(--qmb-muted);line-height:1.45;margin:0}
+.qmb .qq-profit-status{font-size:10px;font-weight:700;padding:4px 7px;border:1px solid var(--qmb-border);border-radius:5px;background:var(--qmb-tint)}
+.qmb .qq-profit-status.is-complete{color:var(--qmb-accent)}
+.qmb .qq-profit-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px}
+.qmb .qq-profit-metrics>div{display:grid;gap:5px;border:1px solid var(--qmb-border);background:var(--qmb-card);border-radius:6px;padding:9px;min-width:0}
+.qmb .qq-profit-metrics strong,.qmb .qq-profit-target strong{font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.qmb .qq-profit-breakdown{display:grid;gap:7px}
+.qmb .qq-profit-bar{display:flex;overflow:hidden;border-radius:5px;min-height:12px}
+.qmb .qq-profit [data-kind=material]{background:#a97645}
+.qmb .qq-profit [data-kind=shop]{background:#6d859c}
+.qmb .qq-profit [data-kind=install]{background:#a68abc}
+.qmb .qq-profit [data-kind=sink]{background:#84a9a0}
+.qmb .qq-profit [data-kind=other]{background:#939087}
+.qmb .qq-profit [data-kind=profit]{background:#568360}
+.qmb .qq-profit-legend{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:11px}
+.qmb .qq-profit-legend span{display:flex;align-items:center;gap:5px}
+.qmb .qq-profit-legend i{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+.qmb .qq-profit-target{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:center;padding:9px;border:1px solid var(--qmb-border);border-radius:6px;background:var(--qmb-tint)}
+.qmb .qq-profit-target>div,.qmb .qq-profit-target label{display:grid;gap:4px;min-width:0}
+.qmb .qq-profit-target label{font-size:11px;color:var(--qmb-muted)}
+.qmb .qq-profit-target input{width:100%;min-height:34px;box-sizing:border-box;background:var(--qmb-card);color:var(--qmb-ink);border:1px solid var(--qmb-border);border-radius:5px;padding:5px 7px;font-size:16px}
+.qmb .qq-profit-target-note{grid-column:1/-1}
+.qmb .qq-profit-areas{min-width:0;border:1px solid var(--qmb-border);border-radius:6px;padding:8px}
+.qmb .qq-profit-areas>summary{cursor:pointer;font-weight:700}
+.qmb .qq-profit-areas>summary small{margin-left:8px;font-weight:400}
+.qmb .qq-profit-scroll{overflow-x:auto;scrollbar-width:thin;margin:6px 0}
+.qmb .qq-profit-scroll table{min-width:690px;width:100%;border-collapse:collapse;font-size:11px}
+.qmb .qq-profit-scroll :is(th,td){text-align:right;padding:7px 6px;border-bottom:1px solid var(--qmb-border);font-variant-numeric:tabular-nums;white-space:nowrap}
+.qmb .qq-profit-scroll th{background:var(--qmb-tint)}
+.qmb .qq-profit-scroll th:first-child{text-align:left}
+.qmb .qq-profit-scroll th small{display:block}
+.qmb .qq-profit-scroll button{color:var(--qmb-accent);border:0;background:none;padding:0;text-align:left;text-decoration:underline;cursor:pointer;font:inherit}
+.qmb .qq-profit-negative{color:var(--ss-danger,#ad483e);font-weight:700}
+.qmb .qq-profit-findings{display:grid;gap:5px}
+.qmb .qq-profit-findings>:is(button,div){display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;border:1px solid var(--qmb-border);border-radius:6px;background:var(--qmb-card);color:var(--qmb-ink);padding:7px 9px;font-size:12px}
+.qmb .qq-profit-findings span:first-child{display:grid;gap:3px}
+@media(max-width:520px){.qmb .qq-profit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}

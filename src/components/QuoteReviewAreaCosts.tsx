@@ -1,10 +1,10 @@
 import {useState} from 'react';
 import type {Quote,QuoteSection} from '../types/quote';
 import {projectAreaCost} from '../services/quoteAreaCost';
+import {quoteEstimateOverview} from '../services/quoteEstimateOverview';
 import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
 import {isGeneralTakeoffSection} from '../services/quoteCustomerPresentation';
 import {reviewCostFields,type ReviewCostEdit,type ReviewCostField} from '../services/quoteReviewCostEditing';
-import {summarizeQuoteInternalPricing} from '../services/quoteInternalPricing';
 import {useQuoteStore} from '../store/quoteStore';
 
 const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
@@ -24,8 +24,8 @@ function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
  const undoEntry=useQuoteStore(s=>s.undoStacks[quote.id]?.at(-1));
  const editable=quoteIsCommerciallyEditable(quote)&&quote.documentType!=='pricing-schedule';
  const areas=quote.sections.filter(area=>!isGeneralTakeoffSection(area)&&(areaId===undefined||area.id===areaId));
- const generalIds=new Set(quote.sections.filter(isGeneralTakeoffSection).map(s=>s.id));
- const general=summarizeQuoteInternalPricing(quote.lines.filter(line=>!line.sectionId||generalIds.has(line.sectionId)));
+ const estimate=quoteEstimateOverview(quote);
+ const general=estimate.rows.find(row=>row.areaId===null);
  const filedGeneral=reviewCostFields(quote,null);
  const open=(areaId:string|null)=>{
   setError('');setMessage('');setSaved(null);
@@ -55,14 +55,15 @@ function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
  const row=(area:QuoteSection|null)=>{
   const id=area?.id??null,name=area?.title||'General charges';
   const projection=area?projectAreaCost(quote,area):undefined;
+  const profitability=estimate.rows.find(row=>row.areaId===id);
   const openThis=!!editing&&editing.areaId===id;
   const fields=openThis&&editing?reviewCostFields(editing.before,id):[];
   const entries=projection?[
-   ['Material',display(projection.materialCost)],['Shop',display(projection.shopCost)],
-   ['Install',display(projection.installCost)],['Sinks',projection.costCoverage.sinks?display(projection.sinkCost):'Incomplete'],
+   ['Material',display(profitability?.measuredSf?projection.materialCost:profitability?.material)],['Shop',display(profitability?.measuredSf?projection.shopCost:profitability?.shop)],
+   ['Install',display(profitability?.measuredSf?projection.installCost:profitability?.install)],['Sinks',projection.costCoverage.sinks?display(projection.sinkCost):'Incomplete'],
    ['Other',projection.costCoverage.other?display(projection.otherCost):'Incomplete'],
-   ['Known cost',display(projection.totalKnownCost)],['Margin',projection.marginPercent===undefined?'Incomplete':projection.marginPercent.toFixed(1)+'%'],
-  ]:[['Known cost',display(general.knownInternalCost)],['Cost status',general.complete?'Costed':'Incomplete']];
+   ['Known cost',display(profitability?.knownCost)],['Margin',profitability?.marginPercent===undefined?'Incomplete':profitability.marginPercent.toFixed(1)+'%'],
+  ]:[['Known cost',display(general?.knownCost)],['Cost status',general?.complete?'Costed':'Incomplete']];
   return <article className="qrc-area" key={id??'general'}>
    <header><div><strong>{name}</strong>{projection&&<small>{projection.measuredSf.toFixed(2)} measured SF</small>}</div>
     {editable&&<button type="button" aria-label={'Edit costs for '+name} aria-expanded={openThis}

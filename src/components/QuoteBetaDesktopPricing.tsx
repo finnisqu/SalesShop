@@ -3,6 +3,7 @@ import type {Quote,QuoteLine,QuoteLineKind,QuoteSection,QuotePricingMode,QuoteLi
 import {quoteLineAmount,quoteLinesTotal} from '../types/quote';
 import {useQuoteStore} from '../store/quoteStore';
 import {calculateAreaCustomerPrice,projectAreaCost,type AreaPricingChoice} from '../services/quoteAreaCost';
+import {areaProfitability,marginTarget} from '../services/quoteEstimateOverview';
 import {quickAreaSummary} from '../services/quoteQuickAreaSummary';
 import {editedQuotePriceValue,savedAreaMultiplier} from '../services/quotePriceInput';
 import {QuoteSfRateChoices} from './QuoteSfRateChoices';
@@ -61,6 +62,7 @@ export function QuoteBetaDesktopPricing({quote,section,editable,view='all'}:{
   const primary=lines.find(l=>l.quantitySource?.syncMode==='live'&&l.quantitySource.field==='countertopSf')
     ??lines.find(l=>l.kind==='material'&&!l.takeoffSinkId);
   const projection=projectAreaCost(quote,section);
+  const profitability=areaProfitability(quote,section);
   const sellingSf=quickAreaSummary(quote,section).billedSf;
   const costPanelRef=useRef<HTMLDivElement>(null);
   const confirmedCostCount=Object.values(projection.costCoverage).filter(Boolean).length;
@@ -89,8 +91,9 @@ export function QuoteBetaDesktopPricing({quote,section,editable,view='all'}:{
     Math.round(suggestedRate*sellingSf*100)/100;
   const suggestedQuoteTotal=suggestedMaterialTotal===undefined?undefined:
     Math.round((suggestedMaterialTotal+quoteLinesTotal(lines.filter(l=>l!==primary)))*100)/100;
-  const suggestedMargin=projection.complete&&suggestedQuoteTotal!==undefined&&suggestedQuoteTotal>0
-    ?(suggestedQuoteTotal-projection.totalKnownCost)/suggestedQuoteTotal*100:undefined;
+  const suggestedNet=suggestedQuoteTotal===undefined?undefined:suggestedQuoteTotal-profitability.tax;
+  const suggestedMargin=profitability.complete&&suggestedNet!==undefined&&suggestedNet>0
+    ?(suggestedNet-profitability.knownCost)/suggestedNet*100:undefined;
   const [ratesOpen,setRatesOpen]=useState(false);
   // A comparison selection previews only; it never reprices a customer document on selection.
   const [comparisonChoice,setComparisonChoice]=useState<'margin'|'sf'|'multiplier'>('margin');
@@ -195,12 +198,12 @@ export function QuoteBetaDesktopPricing({quote,section,editable,view='all'}:{
   };
   const areaTotal=quoteLinesTotal(lines);
   const priceDiff=projection.grossSpread;
-  const perc=projection.marginPercent;
+  const perc=profitability.marginPercent;
   const provisional=projection.knownCostSpreadPercent;
   const desiredMargin=section.scope?.targetMargin??.30;
   const separateSell=quoteLinesTotal(lines.filter(l=>l!==primary));
-  const marginTotal=projection.complete&&desiredMargin<1?
-    projection.totalKnownCost/(1-desiredMargin):undefined;
+  const target=marginTarget(profitability,desiredMargin);
+  const marginTotal=target?target.sales+profitability.tax:undefined;
   const marginMaterialAmount=marginTotal===undefined?undefined:
     Math.max(0,Math.round((marginTotal-separateSell)*100)/100);
   const sfScenario=primary?.rate===undefined?undefined:
@@ -425,8 +428,8 @@ export function QuoteBetaDesktopPricing({quote,section,editable,view='all'}:{
         <span>Known sink buying cost <b>{projection.sinkCost!==undefined?money.format(projection.sinkCost):'Missing'}</b></span>
         <span>Other known costs <b>{money.format(projection.otherCost)}</b></span>
         <span>Known total cost <b>{money.format(projection.totalKnownCost)}</b></span>
-        <span>Spread on entered costs <b>{money.format(priceDiff)}</b></span>
-        {provisional!==undefined&&!projection.complete&&<span>
+        <span>Pre-tax spread on entered costs <b>{money.format(priceDiff)}</b></span>
+        {provisional!==undefined&&!profitability.complete&&<span>
           Known-cost spread · not a full margin <b>{provisional.toFixed(1)}%</b></span>}
         <span className="qmb-private-margin">Estimated fully-loaded margin · all cost categories
           <b>{perc!==undefined?perc.toFixed(1)+'%':'Costs incomplete'}</b></span>
@@ -462,7 +465,7 @@ export function QuoteBetaDesktopPricing({quote,section,editable,view='all'}:{
           checked={comparisonChoice==='margin'} onChange={()=>setComparisonChoice('margin')}/>
           <small>Margin · {Math.round(desiredMargin*100)}% target</small>
           <strong>{marginTotal===undefined?'Costs incomplete':money.format(marginTotal)}</strong>
-          <span>Complete buying costs ÷ (1 − margin)</span>
+          <span>Complete costs ÷ (1 − margin) + recorded tax</span>
         </label>
         <label><input type="radio" name={'sell-method-'+section.id} value="sf"
           checked={comparisonChoice==='sf'} onChange={()=>setComparisonChoice('sf')}/>

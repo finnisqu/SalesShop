@@ -56,6 +56,10 @@ test('Pricing Review previews, saves and undoes missing production rates without
  await expect(panel.getByText('Estimated with baseline')).toBeVisible();
  await expect(panel.getByRole('row',{name:/^Current quote/})).toContainText('$1,056.00');
  await expect(panel.getByRole('row',{name:/^Current quote/})).toContainText('42.3%');
+ await expect(panel.getByTestId('quote-project-margin')).toHaveText('42.3%');
+ await panel.getByRole('spinbutton',{name:'Scenario target gross margin percent'}).fill('40');
+ await expect(panel.getByTestId('quote-target-sales')).toHaveText('$1,015.00');
+ await expect(panel.getByRole('row',{name:/^Target margin/})).toContainText('$1,015.00');
  expect(await state()).toEqual(before);
  await panel.getByRole('spinbutton',{name:'Shop / fabrication $/SF'}).fill('15');
  await expect(panel.getByRole('row',{name:/^Current quote/})).toContainText('41.8%');

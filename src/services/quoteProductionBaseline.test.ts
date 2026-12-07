@@ -32,7 +32,7 @@ describe('private production baseline',()=>{
   expect(p).toMatchObject({measuredSf:12,shopCost:174,installCost:60,materialCost:100});
   const result=quotePricingScenarios(plan.quote);
   expect(result).toMatchObject({knownCosts:334,complete:true,
-   current:{price:528,profit:194,margin:36.7},target:{price:477.14}});
+   current:{price:528,profit:194,margin:36.7},target:{price:477.15}});
  });
  it('preserves existing overrides (including zero), fills manual SF only when measurable, and skips General and excluded work',()=>{
   const q=fixture();

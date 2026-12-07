@@ -129,7 +129,15 @@ test('shared estimating views remember choices and preview or save missing costs
  await summary.locator('summary').click();
  await expect(summary.getByText('Older supplier price',{exact:false})).toBeVisible();
  await summary.getByRole('button',{name:'Preview baseline'}).click();
- await expect(summary.getByText('36.7%',{exact:true})).toBeVisible();
+ await expect(summary.getByTestId('quote-project-margin')).toHaveText('36.7%');
+ await expect(summary.getByTestId('quote-target-sales')).toHaveText('$477.15');
+ await summary.getByRole('spinbutton',{name:'Project target margin percent'}).fill('40');
+ await expect(summary.getByTestId('quote-target-sales')).toHaveText('$556.67');
+ await summary.locator('.qq-profit-areas > summary').click();
+ const areaProfit=summary.getByRole('table',{name:'Area profitability'});
+ await expect(areaProfit.getByRole('row',{name:/^Kitchen/})).toContainText('36.7%');
+ await summary.getByRole('spinbutton',{name:'Project target margin percent'}).fill('');
+ await expect(summary.getByTestId('quote-target-sales')).toHaveText('—');
  expect(await state()).toEqual(before);
  await summary.getByRole('button',{name:'Save missing costs'}).click();
  const saved=await state();

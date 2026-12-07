@@ -96,10 +96,12 @@ export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjec
     ['other','Other priced work costs'],
   ] as const).filter(([key])=>!costCoverage[key]).map(([,label])=>label);
   const complete=missingCostItems.length===0;
-  const spread=roundCurrency(priceTotal-known);
+  const tax=roundCurrency(lines.filter(l=>l.kind==='tax').reduce((sum,l)=>sum+quoteLineTotal(l),0));
+  const netSales=roundCurrency(priceTotal-tax);
+  const spread=roundCurrency(netSales-known);
   const coreCovered=costCoverage.material&&costCoverage.sinks&&costCoverage.other;
-  const knownCostSpreadPercent=coreCovered&&priceTotal>0
-    ?Math.round(spread/priceTotal*1000)/10:undefined;
+  const knownCostSpreadPercent=coreCovered&&netSales>0
+    ?Math.round(spread/netSales*1000)/10:undefined;
   const margin=complete?knownCostSpreadPercent:undefined;
   return {
     measuredSf,slabAreaSf:poolAllocation?.slabAreaSf??area,yield:yieldFraction,usableSfPerSlab:usablePerSlab,

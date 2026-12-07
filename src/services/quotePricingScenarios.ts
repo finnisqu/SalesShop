@@ -1,47 +1,45 @@
-import {quoteLineTotal,quoteTotal,roundCurrency,type Quote} from '../types/quote';
-import {isGeneralTakeoffSection} from './quoteCustomerPresentation';
-import {projectAreaCost} from './quoteAreaCost';
-import {totalBillableTakeoffSf,roundedBillableTakeoffSf} from './quoteTakeoffsLite';
-import {summarizeQuoteInternalPricing} from './quoteInternalPricing';
+import {quoteLineTotal,roundCurrency,type Quote} from '../types/quote';
+import {measuredAreaCostSf,projectAreaCost} from './quoteAreaCost';
+import {quickAreaSummary,quickRoundedSf} from './quoteQuickAreaSummary';
+import {effectiveQuoteSlabEstimates,allocatedSharedSlabCost} from './quoteSharedSlabs';
+import {marginTarget,quoteEstimateOverview} from './quoteEstimateOverview';
 
 type Scenario={label:string;price?:number;profit?:number;margin?:number;perSf?:number;perUnit?:number;reason?:string};
-export function quotePricingScenarios(quote:Quote,margin=.30,multiplier=2.2,sfRate?:number,units?:number){
- const areas=quote.sections.filter(section=>!isGeneralTakeoffSection(section)).map(section=>{
-  const lines=quote.lines.filter(line=>line.sectionId===section.id&&line.includeInTotal);
-  const sf=totalBillableTakeoffSf(section.scope?.takeoffPieces??[]);
-  const sellSf=roundedBillableTakeoffSf(section.scope?.takeoffPieces??[],section.scope?.billableSfRounding);
-  const primary=lines.find(line=>line.quantitySource?.syncMode==='live'&&line.quantitySource.field==='countertopSf')
-   ??lines.find(line=>line.kind==='material'&&!line.takeoffSinkId);
-  return {section,lines,sf,sellSf,primary,cost:projectAreaCost(quote,section)};
- }).filter(row=>row.lines.length||row.sf);
- const ids=new Set(areas.map(a=>a.section.id));
- const general=summarizeQuoteInternalPricing(quote.lines.filter(line=>!line.sectionId||
-   !ids.has(line.sectionId)));
- const knownCosts=roundCurrency(general.knownInternalCost+areas.reduce((n,a)=>n+a.cost.totalKnownCost,0));
- const missing=areas.flatMap(a=>a.cost.missingCostItems.map(item=>(a.section.title||'Area')+': '+item));
- if(general.costedLineCount<general.costRequiredLineCount)
-  missing.push('General: missing internal line costs');
- const complete=!missing.length, totalSf=roundCurrency(areas.reduce((n,a)=>n+a.sf,0));
- const current=quoteTotal(quote);
+export function quotePricingScenarios(quote:Quote,margin:number|null=.30,multiplier=2.2,sfRate?:number,units?:number){
+ const estimate=quoteEstimateOverview(quote);
+ const areas=quote.sections.filter(section=>measuredAreaCostSf(section)>0).map(section=>{
+  const sf=measuredAreaCostSf(section),summary=quickAreaSummary(quote,section);
+  return {section,sf,sellSf:section.scope?.takeoffPieces?.length?summary.billedSf:quickRoundedSf(sf,section.scope?.billableSfRounding),
+   primary:summary.primary?.includeInTotal?summary.primary:undefined,cost:projectAreaCost(quote,section)};
+ });
+ const knownCosts=estimate.knownCost,complete=estimate.complete;
+ const missing=estimate.rows.flatMap(row=>row.missingCostItems.map(item=>row.label+': '+item));
+ const totalSf=roundCurrency(areas.reduce((n,a)=>n+a.sellSf,0)),current=estimate.total;
  const make=(label:string,price?:number,reason?:string):Scenario=>{
   if(price===undefined||!Number.isFinite(price))return {label,reason:reason||'Missing estimates'};
-  const p=roundCurrency(price),profit=complete?roundCurrency(p-knownCosts):undefined;
-  return {label,price:p,profit,margin:profit!==undefined&&p>0?Math.round(profit/p*1000)/10:undefined,
-   perSf:totalSf?roundCurrency(p/totalSf):undefined,perUnit:units&&units>0?roundCurrency(p/units):undefined};
+  const p=roundCurrency(price),sales=roundCurrency(p-estimate.tax),profit=complete?roundCurrency(sales-knownCosts):undefined;
+  return {label,price:p,profit,margin:profit!==undefined&&sales>0?Math.round(profit/sales*1000)/10:undefined,
+   perSf:totalSf?roundCurrency(sales/totalSf):undefined,perUnit:units&&units>0?roundCurrency(sales/units):undefined};
  };
- const measured=areas.filter(a=>a.sf>0);
- const extra=current-measured.reduce((n,a)=>n+(a.primary?quoteLineTotal(a.primary):0),0);
- const bySf=measured.every(a=>sfRate!==undefined||a.primary?.rate!==undefined)
-  ?make('Square-foot pricing',extra+measured.reduce((n,a)=>n+a.sf*(sfRate??a.primary?.rate??0),0))
-  :make('Square-foot pricing',undefined,'Enter SF selling rates for all measured Areas');
- const slabReady=measured.every(a=>a.cost.slabCost!==undefined&&(
-  a.section.scope?.sharedSlabPool?a.cost.materialCost!==undefined:a.cost.slabCount!==undefined));
- const bySlab=slabReady?make('Slab multiplier',extra+measured.reduce((n,a)=>n+multiplier*(
-  a.section.scope?.sharedSlabPool?a.cost.materialCost??0:(a.cost.slabCost??0)*(a.cost.slabCount??0)),0))
-  :make('Slab multiplier',undefined,'Enter slab purchase cost, size and count');
- return {knownCosts,complete,missing,totalSf,areaCount:areas.length,
+ const extra=current-areas.reduce((n,a)=>n+(a.primary?quoteLineTotal(a.primary):0),0);
+ const validRate=(rate:number|undefined)=>rate!==undefined&&Number.isFinite(rate)&&rate>=0;
+ const bySf=areas.length&&areas.every(a=>a.primary&&validRate(sfRate??a.primary.rate))
+  ?make('Square-foot pricing',extra+areas.reduce((n,a)=>n+roundCurrency(a.sellSf*(sfRate??a.primary?.rate??0)),0))
+  :make('Square-foot pricing',undefined,'Enter SF selling rates and measured surface lines for all measured Areas');
+ const invalidPoolIds=new Set(effectiveQuoteSlabEstimates(quote).filter(p=>!p.valid).flatMap(p=>p.pool.sectionIds));
+ const slabBuying=areas.map(a=>{
+  if(invalidPoolIds.has(a.section.id)||!a.primary)return undefined;
+  const pool=allocatedSharedSlabCost(quote,a.section.id);
+  return pool?pool.cost:a.cost.slabCost!==undefined&&a.cost.purchaseSlabs!==undefined?
+   roundCurrency(a.cost.slabCost*a.cost.purchaseSlabs):undefined;
+ });
+ const slabReady=areas.length&&Number.isFinite(multiplier)&&multiplier>0&&slabBuying.every(n=>n!==undefined);
+ const bySlab=slabReady?make('Slab multiplier',extra+slabBuying.reduce<number>((n,a)=>n+roundCurrency(multiplier*(a??0)),0))
+  :make('Slab multiplier',undefined,'Enter slab purchase cost, size and count and review shared pools');
+ const target=marginTarget(estimate,margin??undefined);
+ return {knownCosts,complete,missing,totalSf,areaCount:estimate.rows.filter(r=>r.areaId!==null).length,estimate,
   current:make('Current quote',current),
-  target:complete&&margin>=0&&margin<1?make('Target margin',knownCosts/(1-margin)):
-   make('Target margin',undefined,'Complete all private costs first'),
+  target:target?make('Target margin',target.sales+estimate.tax):
+   make('Target margin',undefined,complete?'Enter a target from 0–95%':'Complete all private costs first'),
   bySf,bySlab};
 }
