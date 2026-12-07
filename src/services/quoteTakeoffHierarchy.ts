@@ -1,3 +1,4 @@
+import {readCadTakeoffSeams} from './cadTakeoffSeams';
 import type {Quote,QuoteSection,QuoteTakeoffLayout,QuoteTakeoffGroup,QuoteTakeoffPiece} from '../types/quote';
 import type {CadLiteTakeoffGroup} from './cadLiteTakeoffImport';
 import {quoteIsCommerciallyEditable} from './quoteIntegrity';
@@ -90,8 +91,12 @@ export function appendCadHierarchy(quote:Quote,groups:readonly CadLiteTakeoffGro
     group=pieceGroups.get(key);
     if(!group){group={id:newId('group'),name:sourceGroup.name};pieceGroups.set(key,group);}
    }
+   const cad=row.cadSeams;
+   const seams=cad&&readCadTakeoffSeams(cad.seams,row.lengthIn!,row.widthIn!);
+   if(cad&&(!seams||cad.sourceLengthIn!==row.lengthIn||cad.sourceWidthIn!==row.widthIn))return;
    pieces.push({...newTakeoffPiece(pieces.length+1),id:newId('takeoff'),name:row.name,
-    lengthIn:row.lengthIn,widthIn:row.widthIn,count:row.count,...(group?{takeoffGroup:group}:{})});
+    lengthIn:row.lengthIn,widthIn:row.widthIn,count:row.count,...(group?{takeoffGroup:group}:{}),
+    ...(cad&&seams?{cadSeams:{sourceLengthIn:cad.sourceLengthIn,sourceWidthIn:cad.sourceWidthIn,seams}}:{})});
   }
   const section:QuoteSection={id:newId('section'),title:layout?layoutAreaTitle(layout,area.areaName??'Unassigned'):
     area.label.trim().toLowerCase()==='general takeoffs'?'CAD takeoffs':area.label,

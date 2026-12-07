@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {CAD_LITE_DEV_URL,cadLiteEmbedAllowed} from '../services/cadLiteWorkspace';
 import {CadLiteTransferDialog} from './CadLiteTransferDialog';
-import {CAD_DEV_ORIGIN,SALES_SHOP_ORIGINS,TAKEOFF_INIT,TAKEOFF_REQUEST,isCadTakeoffReady,
+import {CAD_DEV_ORIGIN,SALES_SHOP_ORIGINS,TAKEOFF_INIT,TAKEOFF_REQUEST,TAKEOFF_SEAM_INIT,TAKEOFF_SEAM_REQUEST,isCadTakeoffReady,
  parseCadTakeoffTransfer,trustedCadSource,type CadTakeoffTransfer} from '../services/cadLiteTakeoffBridge';
 import {cadTakeoffEditScope} from '../services/cadLiteTakeoffImport';
 import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
@@ -49,7 +49,10 @@ export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWo
   const waiting=useRef(false);
   const bridgeReady=!!(active&&embedded&&scope&&SALES_SHOP_ORIGINS.some(o=>o===window.location.origin));
   function init(){
-    if(bridgeReady&&currentScope()===scope)frame.current?.contentWindow?.postMessage({type:TAKEOFF_INIT},CAD_DEV_ORIGIN);
+    if(!bridgeReady||currentScope()!==scope)return;
+    const child=frame.current?.contentWindow;
+    child?.postMessage({type:TAKEOFF_INIT},CAD_DEV_ORIGIN);
+    child?.postMessage({type:TAKEOFF_SEAM_INIT},CAD_DEV_ORIGIN);
   }
   function close(){
     waiting.current=false;
@@ -63,7 +66,7 @@ export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWo
     const receive=(event:MessageEvent)=>{
       if(!trustedCadSource(event,frame.current?.contentWindow??null)||currentScope()!==scope)return;
       if(isCadTakeoffReady(event.data)){init();return;}
-      if(!event.data||event.data.type!==TAKEOFF_REQUEST||waiting.current)return;
+      if(!event.data||(event.data.type!==TAKEOFF_REQUEST&&event.data.type!==TAKEOFF_SEAM_REQUEST)||waiting.current)return;
       try{
         const transfer=parseCadTakeoffTransfer(event.data);
         if(seen.current.has(transfer.requestId))return;

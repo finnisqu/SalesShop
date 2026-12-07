@@ -47,3 +47,5 @@
 .ss-takeoff-layout-dialog form .cad-lite-import-body{overflow:auto}
 .ss-takeoff-layout-dialog input:not([type=checkbox]){min-width:0;color:inherit;background:var(--ss-theme-card,var(--ss-surface-raised,#fbf7ed));font:inherit;border:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa));border-radius:6px;padding:9px 12px}
 .cad-lite-import-body select{min-width:0;max-width:100%;color:inherit;background:var(--ss-theme-card,var(--ss-surface-raised));font:inherit;border:1px solid var(--ss-theme-border,var(--ss-border));border-radius:6px;padding:9px 12px}
+
+.cad-lite-import-seams{display:block;font-size:.75rem;white-space:normal;margin-top:.125rem;}

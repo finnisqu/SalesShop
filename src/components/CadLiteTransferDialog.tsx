@@ -1,3 +1,4 @@
+import {cadTakeoffSeamLabel} from '../services/cadTakeoffSeams';
 import {useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useDismissibleLayer} from '../lib/useDismissibleLayer';
@@ -39,13 +40,13 @@ export function CadLiteTransferDialog({transfer,drafts,onClose,onApply}:{
     {preview.groups.map(g=><section key={g.id} className="cad-lite-import-preview-area">
      <strong>{g.label} · ×{g.layout?.quantity} units</strong>
      {g.blocked?<p className="cad-lite-import-error">{g.blocked}</p>:<div className="cad-lite-import-table-wrap"><table><thead><tr><th>Group</th><th>Piece</th><th>Total qty</th><th>L (in)</th><th>W (in)</th></tr></thead><tbody>
-       {g.rows.map((r,i)=><tr key={i}><td>{r.takeoffGroup?.name??'—'}</td><td>{r.name}</td><td>{r.count}</td><td>{r.lengthIn}</td><td>{r.widthIn}</td></tr>)}</tbody></table></div>}
+       {g.rows.map((r,i)=><tr key={i}><td>{r.takeoffGroup?.name??'—'}</td><td>{r.name}{r.cadSeams&&<small className="cad-lite-import-seams">{r.cadSeams.seams.map(cadTakeoffSeamLabel).join(' · ')}</small>}</td><td>{r.count}</td><td>{r.lengthIn}</td><td>{r.widthIn}</td></tr>)}</tbody></table></div>}
      {!!g.splashes&&<p>{g.splashes} separate backsplash piece(s) excluded.</p>}
     </section>)}
     {unsupportedCount>0?<p role="alert" className="cad-lite-import-error">{unsupportedCount} unsupported countertop piece(s). Resolve geometry in CAD or measure manually before transferring a quote.</p>:
      skips>0&&<label className="cad-lite-import-match"><input type="checkbox" checked={skipsOk} onChange={e=>setSkipsOk(e.target.checked)}/>I understand {skips} empty Area(s) are not included.</label>}
     {matches>0&&<label className="cad-lite-import-match"><input type="checkbox" checked={matchesOk} onChange={e=>setMatchesOk(e.target.checked)}/> {matches} matching Area name(s) exist. Import as additional Areas.</label>}
-    <div className="cad-lite-import-warning">Countertop gross rectangles only. Review overlap, sinks, cutouts, edging, splashes, material and pricing separately. Layout counts are already included in piece quantities. No drawing file, customer data or pricing is transferred. No quote is sent.</div>
+    <div className="cad-lite-import-warning">Countertop gross rectangles only. Review overlap, sinks, cutouts, edging, splashes, material and pricing separately. Seams are for reference only and do not add charges or square footage. Layout counts are already included in piece quantities. No drawing file, customer data or pricing is transferred. No quote is sent.</div>
     {error&&<p role="alert" className="cad-lite-import-error">{error}</p>}
    </div>
    <footer><button type="button" onClick={onClose}>Cancel</button><button className="cad-lite-import-primary" type="button" disabled={blocked||busy} onClick={apply}>{target==='new'?'Create draft with takeoffs':'Add Areas to quote'}</button></footer>

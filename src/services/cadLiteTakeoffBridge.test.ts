@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {parseCadTakeoffTransfer,TAKEOFF_REQUEST,TAKEOFF_READY,isCadTakeoffReady,trustedCadSource} from './cadLiteTakeoffBridge';
+import {parseCadTakeoffTransfer,TAKEOFF_SEAM_REQUEST,TAKEOFF_REQUEST,TAKEOFF_READY,isCadTakeoffReady,trustedCadSource} from './cadLiteTakeoffBridge';
 import {cadLiteGroupSf} from './cadLiteTakeoffImport';
 const id='a1234567-1234-1234-1234-123456789012';
 const row=(count:number)=>({id:'piece-1',name:'Top',group:{id:'group-1',name:'Island'},kind:'rectangle',lengthIn:81.997,widthIn:25.5,count});
@@ -42,5 +42,31 @@ describe('CAD native transfer receipt',()=>{
   expect(trustedCadSource({...event,origin:event.origin+'.evil'},frame)).toBe(false);
   expect(isCadTakeoffReady({type:TAKEOFF_READY})).toBe(true);
   expect(isCadTakeoffReady({type:TAKEOFF_READY,raw:'private'})).toBe(false);
+ });
+});
+
+describe('seam-aware transfer v3',()=>{
+ const cut={kind:'cut',axis:'length',offsetIn:31.247};
+ function withSeams(seams:unknown,type:string=TAKEOFF_SEAM_REQUEST){
+  const p=payload();Object.assign(p.layouts[0].areas[0].pieces[0],{seams});
+  return {...p,type};
+ }
+ it('maps only private seam metadata and leaves gross area and quantity unchanged',()=>{
+  const group=parseCadTakeoffTransfer(withSeams([cut])).preview.groups[0];
+  expect(group.rows[0].cadSeams).toEqual({sourceLengthIn:81.997,sourceWidthIn:25.5,seams:[cut]});
+  expect(group.rows[0].count).toBe(48);
+  expect(cadLiteGroupSf(group)).toBe(cadLiteGroupSf(parseCadTakeoffTransfer(payload()).preview.groups[0]));
+ });
+ it('rejects v2 extensions, invalid axes, boundary or nonfinite offsets, IDs and duplicates',()=>{
+  expect(()=>parseCadTakeoffTransfer(withSeams([cut],TAKEOFF_REQUEST))).toThrow();
+  for(const seams of [[],[cut,cut],[{...cut,id:'private'}],[{...cut,axis:'width'}],[{...cut,offsetIn:81.997}],[{...cut,offsetIn:0}],[{...cut,offsetIn:NaN}]]){
+   expect(()=>parseCadTakeoffTransfer(withSeams(seams))).toThrow();
+  }
+ });
+ it('limits accumulated seam data across all pieces',()=>{
+  const seams=Array.from({length:600},(_,i)=>({...cut,offsetIn:i/10+.01}));
+  const p=withSeams(seams);
+  Object.assign(p.layouts[1].areas[0].pieces[0],{seams:seams.slice(0,401)});
+  expect(()=>parseCadTakeoffTransfer(p)).toThrow();
  });
 });

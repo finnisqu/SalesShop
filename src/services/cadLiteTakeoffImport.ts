@@ -3,7 +3,7 @@ import {isValidTakeoffPiece,takeoffPieceSf} from './quoteTakeoffsLite';
 import type {TeamRole} from './teamAccess';
 import {canEditTeamArea,type TeamDepartment} from './teamDepartments';
 
-export type CadLiteTakeoffRow=Pick<QuoteTakeoffPiece,'name'|'lengthIn'|'widthIn'|'count'|'takeoffGroup'>;
+export type CadLiteTakeoffRow=Pick<QuoteTakeoffPiece,'name'|'lengthIn'|'widthIn'|'count'|'takeoffGroup'|'cadSeams'>;
 export type CadLiteTakeoffGroup={
  id:string;label:string;rows:CadLiteTakeoffRow[];splashes:number;
  /** Per-file identities, remapped to quote-local identities on import. */

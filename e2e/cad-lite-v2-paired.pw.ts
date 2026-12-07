@@ -4,7 +4,7 @@ import {resolve,extname} from 'node:path';
 const parent='https://sales-staging.salesshop.work',cad='https://cadlitedev.salesshop.work';
 const output=process.env.CAD_V2_DIST ?? '';
 const types:Record<string,string>={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml'};
-test('two real bundles send exact hierarchy and revision, preserving quote on cancel',async({page,baseURL},info)=>{
+for(const withSeams of [false,true])test('two real bundles preserve CAD hierarchy and revision'+(withSeams?' with seams':''),async({page,baseURL},info)=>{
  test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
  test.skip(!output,'Provide the exact CAD candidate web dist with CAD_V2_DIST.');
  const reference=JSON.parse(await readFile(resolve('src/services/fixtures/cad-lite-classic-v159-project.json'),'utf8'));
@@ -14,6 +14,20 @@ test('two real bundles send exact hierarchy and revision, preserving quote on ca
  reference.project.notes='QC only drawing note';
  first.name='Unit A';first.quantity=2;
  first.pieces=[{...piece,name:'Island top',w:81.997,h:25.5,pieceGroupId:'group-qc',pieceGroupName:'Island'}];
+ if(withSeams){
+  // Two actual CAD-schema fabrication fragments, with distinct slab positions,
+  // reconstruct one design top; the marker in the second fragment stays planned.
+  const [top]=first.pieces;
+  const cut={id:'cut-fixture',kind:'seam',sourceSeamId:'first-cut',sourceName:top.name,orientation:'vertical'};
+  first.pieces=[
+   {...top,id:'first-fragment',name:'Island top A',x:10,y:20,rotation:0,w:31.247,
+    assemblyLinks:[{...cut,matePieceId:'second-fragment',side:'right',mateSide:'left'}]},
+   {...top,id:'second-fragment',name:'Island top B',x:41.247,y:20,rotation:0,w:50.75,
+    slabPlacement:{x:110,y:5,rotation:90},
+    pieceSeams:[{id:'second-planning',orientation:'vertical',reference:'left',offset:12.125}],
+    assemblyLinks:[{...cut,matePieceId:'first-fragment',side:'left',mateSide:'right'}]},
+  ];
+ }
  reference.layouts.push({...structuredClone(first),id:'v2-qc-2',name:'Unit B',quantity:3,
   areas:[{id:'v2-bath',name:'Bath'}],activeAreaId:'v2-bath',
   pieces:[{...piece,id:'v2-top-2',areaId:'v2-bath',name:'Vanity',w:48,h:24}]});
@@ -43,7 +57,15 @@ test('two real bundles send exact hierarchy and revision, preserving quote on ca
  const dialog=page.getByRole('dialog',{name:'Review CAD Lite drawing'});
  await expect(dialog.getByText(/R0/)).toBeVisible();
  await expect(dialog.getByText("53.04",{exact:true})).toBeVisible();
- await expect(dialog.getByRole('row',{name:/Island Island top 2 81.997 25.5/})).toBeVisible();
+ const topRow=dialog.getByRole('row').filter({hasText:'Island top'});
+ await expect(topRow).toHaveCount(1);
+ await expect(topRow.getByRole('cell',{name:'81.997',exact:true})).toBeVisible();
+ await expect(topRow.getByRole('cell',{name:'25.5',exact:true})).toBeVisible();
+ await expect(topRow.getByRole('cell',{name:'2',exact:true})).toBeVisible();
+ if(withSeams){
+  await expect(topRow).toContainText('Cut: 31.247″ from left');
+  await expect(topRow).toContainText('Planned: 43.372″ from left');
+ }
  await expect(dialog.getByRole('row',{name:/Vanity 3 48 24/})).toBeVisible();
  await expect(dialog.getByText('QC-only revision notes',{exact:true})).toHaveCount(0);
  await dialog.getByRole('button',{name:'Cancel'}).click();
@@ -59,4 +81,10 @@ test('two real bundles send exact hierarchy and revision, preserving quote on ca
  await views.getByRole('button',{name:/^Takeoffs/}).click();
  await expect(beta.locator('.qqt-layout-block')).toHaveCount(2);
  await expect(beta.locator('.qqt-piece-group-heading')).toContainText('Island');
+ if(withSeams){
+  await beta.getByRole('button',{name:info.project.name==='phone-390'?/More options for Unit A.*piece/i:/More settings for Unit A.*piece/i}).last().click();
+  const piece=page.getByRole('dialog',{name:'Edit Island top'});
+  await expect(piece.getByText('Cut: 31.247″ from left')).toBeVisible();
+  await expect(piece.getByText('Planned: 43.372″ from left')).toBeVisible();
+ }
 });

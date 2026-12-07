@@ -1,9 +1,12 @@
+import {MAX_CAD_SEAMS,readCadTakeoffSeams} from './cadTakeoffSeams';
 import type {CadLiteTakeoffPreview,CadLiteTakeoffGroup,CadLiteTakeoffRow} from './cadLiteTakeoffImport';
 import {isValidTakeoffPiece} from './quoteTakeoffsLite';
 
 export const TAKEOFF_READY='salesShop:cadTakeoffHierarchy:ready:v2';
 export const TAKEOFF_INIT='salesShop:cadTakeoffHierarchy:init:v2';
 export const TAKEOFF_REQUEST='salesShop:cadTakeoffHierarchy:v2';
+export const TAKEOFF_SEAM_INIT='salesShop:cadTakeoffHierarchy:init:v3';
+export const TAKEOFF_SEAM_REQUEST='salesShop:cadTakeoffHierarchy:v3';
 export const CAD_DEV_ORIGIN='https://cadlitedev.salesshop.work';
 export const SALES_SHOP_ORIGINS=['https://app.salesshop.work','https://sales-staging.salesshop.work'] as const;
 type Obj=Record<string,unknown>;
@@ -25,7 +28,7 @@ export function trustedCadSource(event:Pick<MessageEvent,'source'|'origin'>,fram
  * customer, images, auth or prices may enter the quote workflow. */
 export function parseCadTakeoffTransfer(data:unknown):CadTakeoffTransfer{
  const v=record(data);
- if(!v||!keys(v,['type','requestId','drawing','layouts'])||v.type!==TAKEOFF_REQUEST||!validUuid(v.requestId)||
+ if(!v||!keys(v,['type','requestId','drawing','layouts'])||(v.type!==TAKEOFF_REQUEST&&v.type!==TAKEOFF_SEAM_REQUEST)||!validUuid(v.requestId)||
   !Array.isArray(v.layouts)||!v.layouts.length||v.layouts.length>1000)return fail();
  const d=record(v.drawing);
  if(!d||!keys(d,['name','savedEntryId','revision'])||!name(d.name)||
@@ -33,7 +36,7 @@ export function parseCadTakeoffTransfer(data:unknown):CadTakeoffTransfer{
    !(d.revision===null||d.savedEntryId!==null&&typeof d.revision==='number'&&Number.isSafeInteger(d.revision)&&d.revision>=0))return fail();
  const groups:CadLiteTakeoffGroup[]=[];
  const layoutIds=new Set<string>();
- let total=0,unsupportedCount=0,areaTotal=0;
+ let total=0,unsupportedCount=0,areaTotal=0,seamTotal=0;
  for(const lr of v.layouts){
   const l=record(lr);
   if(!l||!keys(l,['id','name','quantity','areas'])||!validId(l.id)||layoutIds.has(l.id)||!name(l.name)||!count(l.quantity)||
@@ -74,10 +77,16 @@ export function parseCadTakeoffTransfer(data:unknown):CadTakeoffTransfer{
      g.blocked='Unsupported countertop geometry: '+String(p.reason)+'. Review this drawing manually.';
      continue;
     }
-    if(p.kind!=='rectangle'||!keys(p,['id','name','kind','lengthIn','widthIn','count',...extra])||
+    const hasSeams=v.type===TAKEOFF_SEAM_REQUEST&&Object.hasOwn(p,'seams');
+    if(p.kind!=='rectangle'||!keys(p,['id','name','kind','lengthIn','widthIn','count',...extra,...(hasSeams?['seams']:[])])||
       typeof p.lengthIn!=='number'||typeof p.widthIn!=='number'||p.count!==l.quantity)return fail();
     const row:CadLiteTakeoffRow={name:p.name,lengthIn:p.lengthIn,widthIn:p.widthIn,count:l.quantity,...(group?{takeoffGroup:group}:{})};
     if(!isValidTakeoffPiece({...row,id:''}))return fail();
+    if(hasSeams){
+     const seams=readCadTakeoffSeams(p.seams,p.lengthIn,p.widthIn);
+     if(!seams||(seamTotal+=seams.length)>MAX_CAD_SEAMS)return fail();
+     row.cadSeams={sourceLengthIn:p.lengthIn,sourceWidthIn:p.widthIn,seams};
+    }
     g.rows.push(row);
    }
    if(!g.rows.length&&!g.blocked)g.blocked='No countertop pieces in this area.';

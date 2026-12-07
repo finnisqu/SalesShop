@@ -1,3 +1,4 @@
+import {cadTakeoffSeamLabel} from '../services/cadTakeoffSeams';
 import {cadTakeoffEditScope,countMatchingCadLiteRows,type CadLiteTakeoffGroup} from '../services/cadLiteTakeoffImport';
 import {CadLiteTakeoffImportDialog} from './CadLiteTakeoffImportDialog';
 import {takeoffLayout,takeoffLayoutBlocks,takeoffGroup,takeoffPieceBlocks} from '../services/quoteTakeoffHierarchy';
@@ -374,6 +375,12 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
         <label>Default splash height (in)<SmallInput alwaysInput label="Default splash height" disabled={!editable}
          value={piece.splashHeightIn??4} commit={v=>patchPiece({splashHeightIn:v??4})}/></label>
        </div>
+       {piece.cadSeams&&<div className="qqt-panel-helper">
+        <strong>CAD seams (per piece)</strong>
+        {(piece.lengthIn!==piece.cadSeams.sourceLengthIn||piece.widthIn!==piece.cadSeams.sourceWidthIn)&&
+         <p role="status">Quote dimensions differ from CAD. These seam locations refer to the imported dimensions.</p>}
+        <ul>{piece.cadSeams.seams.map(seam=><li key={seam.axis+':'+seam.offsetIn}>{cadTakeoffSeamLabel(seam)}</li>)}</ul>
+       </div>}
        <div className="qqt-panel-section-title"><strong>Splash edges</strong>
         <small>Each checked edge has its own Takeoffs row</small></div>
        <div className="qqt-edge-options">

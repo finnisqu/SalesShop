@@ -163,6 +163,25 @@ Only enable the sender through the compatible receiver handshake. Local exact-so
 
 **CAD Dev runtime:** commit `3b04dd59cfdac76123b90de719446168711e2f7e`, Cloudflare version `07acda39-fb57-43f3-a0d1-90f16bd0b0b0`, verified at the signed-in DEV workspace. Architecture/Worker check passed. Independent hosted Chrome reported one unrelated SLAB Height Enter focus case; the targeted local Chromium check passed all four display variants. Track the hosted-browser difference separately; do not claim the full remote suite was green. Verify exact SalesShop Cloudflare version and loaded SHA plus signed-in HOME/Quotes after release.
 
+## Seam-aware direct transfer — v3 review
+
+The SalesShop receiver accepts the previous v2 traffic and advertises a new
+v3 init to CAD Dev. Only the matching sender sends the in-scope seam fields:
+planned or cut, length/width axis, and the inch offset from the CAD-local
+left/top. In a rectangular straight run, fragments are reassembled by CAD
+into one full-size quote row; retaining seams does not change quantities or
+gross square footage. Unknown, incomplete, and non-rectangular assemblies
+still block direct quote transfer. Native file import remains unchanged and
+warns that fabrication seams are not imported.
+
+Seams appear in the transfer review and in a saved quote's Takeoffs →
+Piece details. The existing private scope JSON keeps the original dimensions
+so an edited quote cannot silently present CAD offsets as fresh measurements.
+There is no customer-facing change, new charge, automatic quote delivery,
+database migration, or production configuration change. Verify the paired
+browser fixture on phone and desktop, normalized save/reopen and ownership;
+run disposable authenticated preflight before any approved promotion.
+
 ## Next phases
 
 | Phase | Workflow | Gate |

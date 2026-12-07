@@ -92,12 +92,16 @@ export type QuoteSplashEdge = 'back'|'left'|'right';
  * takeoff row counts always hold the total count for the job. */
 export interface QuoteTakeoffLayout { id:string; name:string; quantity:number }
 export interface QuoteTakeoffGroup { id:string; name:string }
+export interface QuoteTakeoffSeam { kind:'planned'|'cut'; axis:'length'|'width'; offsetIn:number }
+export interface QuoteCadSeams { sourceLengthIn:number; sourceWidthIn:number; seams:QuoteTakeoffSeam[] }
 
 /** A rectangular countertop piece measured in inches. */
 export interface QuoteTakeoffPiece {
   id: string;
   /** Optional organizational group within the containing Area. */
   takeoffGroup?: QuoteTakeoffGroup;
+  /** Private CAD snapshot. Not a pricing input or a customer-facing note. */
+  cadSeams?: QuoteCadSeams;
   name: string;
   lengthIn?: number;
   widthIn?: number;

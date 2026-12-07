@@ -119,6 +119,8 @@ describe('CAD hierarchy in existing private quote scope JSON',()=>{
      {id:'q',name:'Vanity',areaId:'b',w:60,h:24},
     ]}],
   }));
+  const cadSeams={sourceLengthIn:60,sourceWidthIn:24,seams:[{kind:'cut' as const,axis:'length' as const,offsetIn:30.125}]};
+  preview.groups[0].rows[0].cadSeams=cadSeams;
   // The store stamps each successful commercial mutation with a newer updatedAt.
   const imported={...appendCadHierarchy(doc.quotes[0],preview.groups,false)!.quote,updatedAt:'2026-11-05T10:01:00Z'};
   await syncNormalizedQuotes('shop',{...doc,quotes:[imported,{...imported,id:'foreign',ownerUserId:'bob'}]});
@@ -129,5 +131,6 @@ describe('CAD hierarchy in existing private quote scope JSON',()=>{
   expect(restored.sections.map(s=>s.scope)).toEqual(imported.sections.map(s=>s.scope));
   expect(restored.sections[0].scope?.takeoffLayout?.quantity).toBe(48);
   expect(restored.sections[0].scope?.takeoffPieces?.[0].takeoffGroup?.name).toBe('Main');
+  expect(restored.sections[0].scope?.takeoffPieces?.[0].cadSeams).toEqual(cadSeams);
  });
 });
