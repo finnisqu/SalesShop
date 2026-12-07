@@ -1,3 +1,5 @@
+import {applyReviewCostEdits,type ReviewCostEdit} from '../services/quoteReviewCostEditing';
+import {planQuoteProductionBaseline,type ProductionBaselineRates} from '../services/quoteProductionBaseline';
 import {applyQuoteAreaMaterials,type AreaMaterialEdit} from '../services/quoteBulkAreaMaterials';
 import { create } from 'zustand';
 import { localQuoteRepository } from '../data/quoteRepository';
@@ -115,6 +117,9 @@ interface QuoteState {
   })=>number;
   bulkEditAreaMaterials:(quoteId:string,sectionIds:string[],edit:AreaMaterialEdit)=>number;
   undoBulkAreaMaterials:(quoteId:string,after:Quote,undoEntry:Quote)=>boolean;
+  saveProductionBaseline:(quoteId:string,rates:ProductionBaselineRates,expected:Quote)=>number;
+  saveReviewCostEdits:(quoteId:string,areaId:string|null,edits:ReviewCostEdit[],expected:Quote)=>boolean;
+  undoPricingReviewCosts:(quoteId:string,after:Quote,undoEntry:Quote)=>boolean;
   /** Explicit quote-wide pooled physical slab buying. No customer price edits. */
   addSlabPool:(quoteId:string,sectionIds:string[],spec:Omit<QuoteSlabPool,'sectionIds'|'materialKey'>)=>boolean;
   removeSlabPool:(quoteId:string,poolId:string)=>void;
@@ -890,6 +895,35 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
     return result.count;
   },
   undoBulkAreaMaterials:(quoteId,after,undoEntry)=>{
+    const current=get().quotes.find(q=>q.id===quoteId);
+    if(!current||current!==after||!canEditTakeoffHierarchy(current)||
+      !quoteIsCommerciallyEditable(current)||get().undoStacks[quoteId]?.at(-1)!==undoEntry)return false;
+    get().undoQuote(quoteId);
+    return get().undoStacks[quoteId]?.at(-1)!==undoEntry;
+  },
+  saveProductionBaseline:(quoteId,rates,expected)=>{
+    const current=get().quotes.find(q=>q.id===quoteId);
+    // Never apply a private estimate after access, quote or draft changes.
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current)||!quoteIsCommerciallyEditable(current))return 0;
+    const plan=planQuoteProductionBaseline(current,rates);
+    if(!plan?.areaCount)return 0;
+    const history=historyPatch(get(),quoteId,current);
+    const quotes=get().quotes.map(q=>q.id===quoteId?{...plan.quote,updatedAt:now()}:q);
+    persist(quotes,get().activeQuoteId);set({quotes,...history});
+    return plan.areaCount;
+  },
+  saveReviewCostEdits:(quoteId,areaId,edits,expected)=>{
+    const current=get().quotes.find(q=>q.id===quoteId);
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current)||!quoteIsCommerciallyEditable(current))return false;
+    const next=applyReviewCostEdits(current,areaId,edits);
+    if(!next)return false;
+    if(next===current)return true;
+    const history=historyPatch(get(),quoteId,current);
+    const quotes=get().quotes.map(q=>q.id===quoteId?{...next,updatedAt:now()}:q);
+    persist(quotes,get().activeQuoteId);set({quotes,...history});
+    return true;
+  },
+  undoPricingReviewCosts:(quoteId,after,undoEntry)=>{
     const current=get().quotes.find(q=>q.id===quoteId);
     if(!current||current!==after||!canEditTakeoffHierarchy(current)||
       !quoteIsCommerciallyEditable(current)||get().undoStacks[quoteId]?.at(-1)!==undoEntry)return false;

@@ -1,0 +1,105 @@
+import {describe,expect,it} from 'vitest';
+import type {Quote,QuoteSection,QuoteMaterialCostSnapshot} from '../types/quote';
+import {createQuoteSlabPool} from './quoteSharedSlabs';
+import {quoteReviewMaterialTotals} from './quoteReviewMaterialTotals';
+
+const snapshot:QuoteMaterialCostSnapshot={
+ capturedAt:'2026-12-07',materialId:'quartz',materialName:'White Quartz',materialType:'Quartz',
+ stockProgram:false,variantId:'polished',variantLabel:'3 cm polished',formatKind:'slab',supplier:'Supplier A',
+};
+const area=(id:string,sf:number,changes:Partial<QuoteMaterialCostSnapshot>={}):QuoteSection=>({
+ id,title:id,customerVisible:true,customerDisplayMode:'detail',
+ scope:{takeoffMaterial:'White Quartz',takeoffMaterialReference:{
+  materialId:'quartz',variantId:'polished',stockProgram:false,pricingSource:'manual-line-rate',
+  snapshot:{...snapshot,...changes},
+ },takeoffPieces:[{id,name:id,count:1,lengthIn:sf*12,widthIn:12,
+  backsplash:false,leftSplash:false,rightSplash:false}]},
+});
+const now='2026-12-07';
+const quote=(...sections:QuoteSection[]):Quote=>({id:'draft',quoteNumber:'DRAFT-1',status:'Draft',
+ documentType:'quote',originalQuoteDate:now,quoteDate:now,revision:0,title:'Sample Quote',
+ sections,lines:[],customerColumns:{quantity:true,rate:true,lineAmount:true},customerNotes:'',
+ internalNotes:'',history:[],createdAt:now,updatedAt:now});
+const makeSized=(section:QuoteSection)=>{
+ section.scope!.slabCostOverride=600;
+ section.scope!.slabAreaOverrideSf=80;
+ return section;
+};
+
+describe('pricing review material totals',()=>{
+ it('counts one explicit pool once without changing the draft',()=>{
+  const input=quote(area('kitchen',40),area('vanity',12));
+  input.slabPools=[createQuoteSlabPool(input,['kitchen','vanity'],{
+   label:'Combined',id:'local-pool',slabAreaSf:80,slabCost:600,yield:.65,
+  })!];
+  const before=JSON.stringify(input);
+  expect(quoteReviewMaterialTotals(input)).toMatchObject([
+   {label:'White Quartz',measuredSf:52,knownSlabs:1,missingSlabAreas:0,areas:2},
+  ]);
+  expect(JSON.stringify(input)).toBe(before);
+ });
+ it('uses the same automatically shared buying estimate as area cost',()=>{
+  const input=quote(makeSized(area('kitchen',40)),makeSized(area('vanity',12)));
+  expect(quoteReviewMaterialTotals(input)).toMatchObject([
+   {measuredSf:52,knownSlabs:1,missingSlabAreas:0},
+  ]);
+ });
+ it('keeps purchase options and variants separate, and reflects physical overrides rather than whole sell units',()=>{
+  const standard=makeSized(area('kitchen',40,{purchaseOptionId:'std',purchaseOptionLabel:'Standard'}));
+  standard.scope!.slabCountOverride=5;
+  standard.scope!.slabPurchaseQuantityOverride=1.5;
+  const jumbo=area('vanity',9,{purchaseOptionId:'jumbo',purchaseOptionLabel:'Jumbo'});
+  const honed=makeSized(area('laundry',18,{variantId:'honed',variantLabel:'Honed'}));
+  const input=quote(standard,jumbo,honed);
+  expect(quoteReviewMaterialTotals(input)).toEqual(expect.arrayContaining([
+   expect.objectContaining({detail:expect.stringContaining('Standard'),knownSlabs:1.5,measuredSf:40}),
+   expect.objectContaining({detail:expect.stringContaining('Jumbo'),knownSlabs:0,measuredSf:9,
+    missingSlabAreas:1,issue:'missing-count'}),
+   expect.objectContaining({detail:expect.stringContaining('Honed'),knownSlabs:1,measuredSf:18}),
+  ]));
+  expect(quoteReviewMaterialTotals(input)).toHaveLength(3);
+ });
+ it('combines free-text display labels without treating them as a shared purchase',()=>{
+  const sections=[makeSized(area('first',30)),makeSized(area('second',10)),area('third',2)];
+  sections.forEach(section=>delete section.scope!.takeoffMaterialReference);
+  sections[1].scope!.takeoffMaterial='  white   quartz  ';
+  const input=quote(...sections);
+  expect(quoteReviewMaterialTotals(input)).toMatchObject([
+   {label:'White Quartz',measuredSf:42,knownSlabs:2,missingSlabAreas:1,areas:3,issue:'missing-count'},
+  ]);
+ });
+ it('counts General takeoffs and shows unassigned material, but ignores excluded pieces',()=>{
+  const unassigned=area('general',25);
+  unassigned.title='General Takeoffs';
+  delete unassigned.scope!.takeoffMaterial;
+  delete unassigned.scope!.takeoffMaterialReference;
+  const excluded=area('excluded',60);
+  excluded.scope!.takeoffPieces![0].excludedFromQuote=true;
+  excluded.scope!.countertopSf=60;
+  expect(quoteReviewMaterialTotals(quote(unassigned,excluded))).toMatchObject([
+   {label:'No material selected',measuredSf:25,knownSlabs:0,missingSlabAreas:1,issue:'unassigned'},
+  ]);
+ });
+ it('preserves an invalid explicit pool as incomplete rather than counting both areas independently',()=>{
+  const input=quote(makeSized(area('kitchen',40)),makeSized(area('vanity',12)));
+  input.slabPools=[createQuoteSlabPool(input,['kitchen','vanity'],{
+   label:'Combined',id:'local-pool',slabAreaSf:80,slabCost:600,yield:.65,
+  })!];
+  input.slabPools[0].slabAreaSf=0;
+  expect(quoteReviewMaterialTotals(input)).toMatchObject([
+   {measuredSf:52,knownSlabs:0,missingSlabAreas:2,issue:'invalid-pool'},
+  ]);
+ });
+ it('reports half-slab units distinctly from full slabs',()=>{
+  const input=quote(makeSized(area('bath',20,{formatKind:'half-slab'})));
+  expect(quoteReviewMaterialTotals(input)).toMatchObject([
+   {measuredSf:20,knownSlabs:1,missingSlabAreas:0,nonSlabAreas:0,halfSlab:true},
+  ]);
+ });
+ it('does not invent slabs for a cut-to-size purchase format',()=>{
+  const input=quote(makeSized(area('bath',20,{formatKind:'sheet'})));
+  expect(quoteReviewMaterialTotals(input)).toMatchObject([
+   {measuredSf:20,knownSlabs:0,missingSlabAreas:0,nonSlabAreas:1},
+  ]);
+ });
+});

@@ -15,7 +15,8 @@ import { QuoteAuditInlineEditor, quickFixForFinding } from './QuoteAuditInlineEd
 import {QuotePricingScenarioReview} from './QuotePricingScenarioReview';
 import {quickAreaSummary,quickGeneralSummary} from '../services/quoteQuickAreaSummary';
 import {isGeneralTakeoffSection} from '../services/quoteCustomerPresentation';
-import {projectAreaCost} from '../services/quoteAreaCost';
+import {QuoteReviewAreaCosts} from './QuoteReviewAreaCosts';
+import {QuoteReviewMaterialTotals} from './QuoteReviewMaterialTotals';
 import './quote-pricing-review-workspace.css';
 import {InitialOpenDetails} from './InitialOpenDetails';
 import {PHONE_LAYOUT_QUERY} from '../lib/mobileViewport';
@@ -245,13 +246,9 @@ export function QuoteBetaReview({quote,onBack,onFix,onPreview,initialFindingId,
     {reviewStep===1&&<section className="qqr-stage">
      <h3>Check buying costs and margin</h3>
      <p>Private estimates and alternative pricing scenarios. Changes are only applied when you explicitly choose them.</p>
-     <div className="qqr-cost-rows">{quote.sections.filter(section=>!isGeneralTakeoffSection(section)).map(section=>{
-      const value=projectAreaCost(quote,section);
-      return <div className="qqr-cost-row" key={section.id}><strong>{section.title}</strong>
-       <span>{value.materialCost===undefined?'Material buying cost missing':money.format(value.materialCost)+' buying cost'}</span>
-       <span>{value.measuredSf.toFixed(2)} SF measured</span></div>;
-     })}</div>
      <QuotePricingScenarioReview quote={quote}/>
+     <QuoteReviewMaterialTotals quote={quote}/>
+     <QuoteReviewAreaCosts key={quote.id} quote={quote}/>
      <button type="button" className="qqr-mobile-questions-next"
        onClick={()=>setReviewStep(2)}>Continue to pricing questions ›</button>
     </section>}

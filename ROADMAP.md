@@ -1,3 +1,5 @@
+> **December 7 — Quick Quote Pricing Review (review):** [Production baseline, editable costs, and material/slab totals](docs/product/quick-quote-pricing-review-baseline.md) in one private review step. Preserve selling prices and make unknowns visible.
+
 > **December 7 — Quick Quote Bulk Area Materials (review):** [Select Areas and choose Material](docs/product/quick-quote-bulk-materials.md) to assign, copy, or clear a material in one undoable edit without changing selling prices.
 
 > **December 7 seam transfer (review, not live):** [CAD-to-quote v3](docs/product/cad-lite-salesshop-bridge-v1.md#seam-aware-direct-transfer--v3-review) keeps planned/cut positions on full measured countertop rows without duplicating square footage or pricing. Existing v2 and other import paths stay compatible.

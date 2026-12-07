@@ -1,3 +1,4 @@
+import {reviewCostPrimary} from './quoteReviewCostEditing';
 import {quoteLineTotal,roundCurrency,type Quote,type QuoteSection} from '../types/quote';
 import {totalBillableTakeoffSf,takeoffSinkIncludedInQuote} from './quoteTakeoffsLite';
 import {summarizeQuoteInternalPricing} from './quoteInternalPricing';
@@ -23,16 +24,18 @@ export interface AreaCostProjection {
   missingCostItems:string[];explanation:string;
 }
 
+/** Measured pieces (including deliberate exclusions) have priority over a
+ * handwritten total. Keep preview and stored rates on the same SF basis. */
+export function measuredAreaCostSf(section:QuoteSection):number{
+ const scope=section.scope;
+ return scope?.takeoffPieces?.length?totalBillableTakeoffSf(scope.takeoffPieces):nonnegative(scope?.countertopSf)??0;
+}
+
 /** Slab consumption and production buying cost are independent of the
  * customer-facing pricing mode (manual, SF or multiplier). No invented slab size. */
 export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjection{
   const scope=section.scope;
-  // Quick Quote can begin with a manually entered SF total; measured pieces
-  // take precedence whenever they exist (including deliberate exclusions).
-  const measuredSf=scope?.takeoffPieces?.length
-    ?totalBillableTakeoffSf(scope.takeoffPieces)
-    :Number.isFinite(scope?.countertopSf)&&((scope?.countertopSf??-1)>=0)
-      ?scope!.countertopSf!:0;
+  const measuredSf=measuredAreaCostSf(section);
   const ref=scope?.takeoffMaterialReference;
   const setting=scope?.slabYield;
   const yieldFraction=setting!==undefined&&Number.isFinite(setting)&&setting>0&&setting<=1
@@ -60,8 +63,7 @@ export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjec
   const fromSf=area!==undefined&&purchaseSlabs!==undefined&&costSf!==undefined
     ?roundCurrency(costSf*area*purchaseSlabs):undefined;
   const lines=quote.lines.filter(l=>l.sectionId===section.id);
-  const primary=lines.find(l=>l.quantitySource?.syncMode==='live'&&l.quantitySource.field==='countertopSf')
-    ??lines.find(l=>l.kind==='material'&&!l.takeoffSinkId);
+  const primary=reviewCostPrimary(quote,section.id);
   const manualOverride=nonnegative(primary?.internalCost);
   // Explicit pool membership replaces per-Area physical slab buying to prevent
   // purchasing the same physical slab twice. Manual total overrides still win.

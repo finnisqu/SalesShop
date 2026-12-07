@@ -1,0 +1,11 @@
+.qmb .qqr-material-totals{min-width:0;display:grid;gap:8px;padding:10px;border:1px solid var(--qmb-border);
+ border-radius:7px;background:var(--qmb-card);color:var(--qmb-ink);}
+.qmb .qqr-material-totals :is(h4,p){margin:0;}
+.qmb .qqr-material-totals p,.qmb .qqr-material-totals small{font-size:11px;color:var(--qmb-muted);}
+.qmb .qqr-material-totals small{display:block;overflow-wrap:anywhere;}
+.qmb .qqr-material-totals-scroll{min-width:0;overflow-x:auto;}
+.qmb .qqr-material-totals table{width:100%;border-collapse:collapse;font-size:12px;text-align:left;}
+.qmb .qqr-material-totals :is(th,td){padding:7px 6px;border-bottom:1px solid var(--qmb-border);vertical-align:top;}
+.qmb .qqr-material-totals th[scope=row]{font-weight:400;overflow-wrap:anywhere;}
+.qmb .qqr-material-totals :is(th,td):not(:first-child){text-align:right;font-variant-numeric:tabular-nums;}
+.qmb .qqr-material-totals :is(th,td):nth-child(2){white-space:nowrap;}
