@@ -44,10 +44,11 @@ test('selected Areas can share Catalog material, copy or clear it with atomic Un
  const beta=page.getByRole('main',{name:'Quotes mobile beta'});
  const ws=beta.getByRole('navigation',{name:'Build Quote views'});
  if(!await ws.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
- await ws.getByRole('button',{name:/^Areas/}).click();
+ await ws.getByRole('button',{name:/^Areas overview/}).click();
+ const overview=page.getByRole('dialog',{name:'Areas overview',exact:true});
  const select=async(...names:string[])=>{
-  for(const name of names)await beta.getByRole('checkbox',{name:'Select '+name,exact:true}).check();
-  await beta.getByRole('button',{name:'Change material for selected Areas',exact:true}).click();
+  for(const name of names)await overview.getByRole('checkbox',{name:'Select '+name,exact:true}).check();
+  await overview.getByRole('button',{name:'Change material for selected Areas',exact:true}).click();
  };
  const dialog=page.getByRole('dialog',{name:'Change material for selected Areas',exact:true});
  const launchPicker=()=>dialog.getByRole('combobox',{name:'Material: type to search Catalog'});
@@ -60,7 +61,7 @@ test('selected Areas can share Catalog material, copy or clear it with atomic Un
  await dialog.getByRole('button',{name:'Cancel'}).click();
  await expect(dialog).toBeHidden();
  expect(await readQuote(page,id)).toEqual(before);
- await beta.getByRole('button',{name:'Change material for selected Areas',exact:true}).click();
+ await overview.getByRole('button',{name:'Change material for selected Areas',exact:true}).click();
  await launchPicker().fill('Winter');
  await dialog.getByRole('button',{name:/QC Winter Stone/}).click();
  await dialog.getByRole('button',{name:/3cm · Polished/}).click();
@@ -72,7 +73,7 @@ test('selected Areas can share Catalog material, copy or clear it with atomic Un
  expect(selected.rates).toEqual(before.rates);
  expect(selected.total).toBe(before.total);
  expect(selected.undo).toBe(before.undo+1);
- await beta.getByRole('button',{name:'Undo material changes',exact:true}).click();
+ await overview.getByRole('button',{name:'Undo material changes',exact:true}).click();
  expect((await readQuote(page,id))?.labels).toEqual(initial);
  await select('Kitchen','Bath');
  await dialog.getByLabel('Material action').selectOption('copy');

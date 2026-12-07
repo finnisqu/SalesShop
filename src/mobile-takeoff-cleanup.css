@@ -393,11 +393,11 @@
   .sales-app .qmb .qqt-workspace .qqt-area-block>.qqt-group {
     border-bottom:0!important;
   }
-  .sales-app .qmb .qqt-workspace .qqt-area-block>.qqt-mobile-header {
+  .sales-app .qmb .qqt-workspace .qqt-area-block>.qqt-area-work>.qqt-mobile-header {
     border-top:1px solid var(--qmb-border)!important;
     border-bottom:1px solid var(--qmb-border)!important;
   }
-  .sales-app .qmb .qqt-workspace .qqt-area-block>.qqt-mobile-header>.qqt-mobile-column {
+  .sales-app .qmb .qqt-workspace .qqt-area-block>.qqt-area-work>.qqt-mobile-header>.qqt-mobile-column {
     border-left:0!important;
     border-right:0!important;
   }

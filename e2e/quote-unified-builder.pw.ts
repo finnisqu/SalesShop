@@ -22,9 +22,8 @@ test('compact quote exposes fabrication and charge details without changing exis
  if(!await nav.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
  if(info.project.name==='desktop-1280'){
   await beta.getByRole('button',{name:'Cost columns',exact:true}).click();
-  await expect(beta.getByText('Known cost',{exact:true}).filter({visible:true})).toBeVisible();
+  await expect(beta.getByLabel('Additional columns for Kitchen').getByText('Known cost',{exact:true})).toBeVisible();
  }
- await nav.getByRole('button',{name:/^Takeoffs/}).click();
  const sheet=beta.getByRole('region',{name:'Takeoff detail rows'});
  const kitchen=sheet.locator('[data-area-id="'+area+'"]');
  const bath=sheet.locator('[data-area-id="'+manual+'"]');
@@ -34,6 +33,12 @@ test('compact quote exposes fabrication and charge details without changing exis
   await expect(kitchen.getByRole('button',{name:'Import CAD Lite'})).toBeVisible();
  }
  expect(await state()).toEqual(before);
+ await kitchen.getByRole('button',{name:'Collapse Kitchen',exact:true}).click();
+ await expect(kitchen.getByRole('button',{name:'Expand Kitchen',exact:true})).toBeVisible();
+ await expect(kitchen.getByRole('button',{name:'+ Piece',exact:true})).toBeHidden();
+ await expect(kitchen.getByRole('button',{name:'Material for Kitchen',exact:true})).toBeVisible();
+ expect(await state()).toEqual(before);
+ await kitchen.getByRole('button',{name:'Expand Kitchen',exact:true}).click();
  await kitchen.getByRole('button',{name:'Defaults',exact:true}).click();
  await kitchen.getByLabel('Default splash height (in)').fill('6');
  await kitchen.getByLabel('Default edge profile').fill('Ogee');
@@ -107,10 +112,9 @@ test('shared estimating views remember choices and preview or save missing costs
  const preset=beta.getByLabel('Quote view preset');
  await preset.selectOption('Estimating');
  await expect(beta.getByRole('button',{name:'Cost columns',exact:true})).toHaveAttribute('aria-pressed','true');
- const areaView=beta.getByRole('region',{name:'Quick Quote compact Area summary'});
+ const areaView=beta.getByLabel('Additional columns for Kitchen');
  await expect(areaView.getByText('QC Distributor',{exact:true}).filter({visible:true})).toBeVisible();
  await expect(areaView.getByText('2024-06-01',{exact:true}).filter({visible:true})).toBeVisible();
- await nav.getByRole('button',{name:/^Takeoffs/}).click();
  await expect(preset).toHaveValue('Estimating');
  await expect(beta.getByRole('button',{name:'Selling columns',exact:true})).toHaveAttribute('aria-pressed','true');
  expect(await state()).toEqual(before);
@@ -128,7 +132,11 @@ test('shared estimating views remember choices and preview or save missing costs
  expect(saved.sections[0].scope).toMatchObject({shopCostRateSf:14.5,installCostRateSf:5});
  await summary.getByRole('button',{name:'Undo production costs'}).click();
  expect(await state()).toEqual(before);
- await nav.getByRole('button',{name:/^Areas/}).click();
+ await nav.getByRole('button',{name:/^Areas overview/}).click();
+ const overview=page.getByRole('dialog',{name:'Areas overview',exact:true});
+ await expect(overview.getByRole('region',{name:'Quick Quote compact Area summary'})).toBeVisible();
+ await overview.getByRole('button',{name:'Close Areas overview'}).click();
+ await expect(overview).toBeHidden();
  await expect(preset).toHaveValue('Review');
  await preset.selectOption('Quick');
  await expect(beta.getByRole('button',{name:'Cost columns',exact:true})).toHaveAttribute('aria-pressed','false');
@@ -139,4 +147,73 @@ test('shared estimating views remember choices and preview or save missing costs
  await expect(preset.or(continueBuild).first()).toBeVisible();
  if(!await preset.isVisible())await continueBuild.click();
  await expect(preset).toHaveValue('Fabrication');
+});
+
+test('customer viewing controls open without pushing the document down and preserve quote pricing',async({page,baseURL},info)=>{
+ test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
+ const origin=new URL(baseURL!).origin;
+ await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await page.goto('/home');
+ await expect(page.locator('.sales-app.view-home')).toBeVisible();
+ const id=await page.evaluate(async()=>{
+  const p='/src/store/quoteStore.ts',n='/src/store/navigationStore.ts';
+  const {useQuoteStore}=await import(p),{useNavigationStore}=await import(n);
+  const store=useQuoteStore.getState(),id=store.createQuote({title:'Document pane QC'});
+  for(let i=0;i<10;i++){
+   const area=store.addSection(id);
+   store.updateSection(id,area,{title:'Room '+(i+1)});
+   store.updateTakeoffPieces(id,area,[{id:'top-'+i,name:'Countertop',lengthIn:72,widthIn:24,count:1}]);
+   const q=useQuoteStore.getState().quotes.find((q:any)=>q.id===id);
+   const l=q.lines.find((l:any)=>l.sectionId===area);
+   if(l)store.updateLine(id,l.id,{rate:44,internalCost:100});
+  }
+  useNavigationStore.getState().openQuote(id);return id;
+ });
+ const state=()=>page.evaluate(async id=>{
+  const p='/src/store/quoteStore.ts',t='/src/types/quote.ts';
+  const {useQuoteStore}=await import(p),{quoteTotal}=await import(t);
+  const q=useQuoteStore.getState().quotes.find((q:any)=>q.id===id);
+  return {total:quoteTotal(q),lines:q.lines,sections:q.sections};
+ },id);
+ const beta=page.getByRole('main',{name:'Quotes mobile beta'});
+ const nav=beta.getByRole('navigation',{name:'Build Quote views'});
+ if(!await nav.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
+ await beta.getByRole('button',{name:/^Contract review/i}).filter({visible:true}).first().click();
+ const pane=beta.getByRole('region',{name:'Customer document preview'});
+ const toggle=beta.getByRole('button',{name:'Customer viewing options',exact:true});
+ const panel=beta.getByRole('region',{name:'Customer viewing options',exact:true});
+ await expect(pane).toBeVisible();
+ await expect(toggle).toHaveAttribute('aria-expanded','false');
+ await expect(panel).toBeHidden();
+ await toggle.scrollIntoViewIfNeeded();
+ const before=await state();
+ const closed=await pane.boundingBox();
+ await toggle.click();
+ await expect(panel).toBeVisible();
+ await expect(toggle).toHaveAttribute('aria-expanded','true');
+ const opened=await pane.boundingBox(),options=await panel.boundingBox();
+ expect(Math.abs(opened!.y-closed!.y)).toBeLessThan(5);
+ const body=panel.locator('.qmb-preview-options-body');
+ if(info.project.name==='desktop-1280'){
+  expect(options!.x).toBeGreaterThanOrEqual(opened!.x+opened!.width-1);
+  expect(Math.abs(options!.y-opened!.y)).toBeLessThan(3);
+  await pane.evaluate(el=>{el.scrollTop=200;});
+  const paperScroll=await pane.evaluate(el=>el.scrollTop);
+  expect(paperScroll).toBeGreaterThan(0);
+  await body.evaluate(el=>{el.scrollTop=150;});
+  expect(await body.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+  expect(await pane.evaluate(el=>el.scrollTop)).toBe(paperScroll);
+ }
+ const qty=panel.getByRole('checkbox',{name:'Quantity',exact:true});
+ const wasChecked=await qty.isChecked();
+ await qty.setChecked(!wasChecked);
+ expect(await state()).toEqual(before);
+ await page.keyboard.press('Escape');
+ await expect(panel).toBeHidden();
+ await expect(toggle).toBeFocused();
+ await toggle.click();
+ await expect(qty).toHaveJSProperty('checked',!wasChecked);
+ await panel.getByRole('button',{name:'Close customer viewing options'}).click();
+ await expect(panel).toBeHidden();
+ expect(await state()).toEqual(before);
 });

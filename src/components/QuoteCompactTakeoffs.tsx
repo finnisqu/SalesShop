@@ -1,7 +1,8 @@
 import type {QuoteColumns} from '../services/quoteColumnViews';
 import {areaColumnFacts} from '../services/quoteEstimateOverview';
 import {materialBuyingEvidence} from '../services/materialBuyingEvidence';
-import type {DetailKind} from './QuoteQuickAreaSummary';
+import {writeManualSf,writeStoneTotal,type DetailKind} from './QuoteQuickAreaSummary';
+import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
 import {QuoteChargeMenu} from './QuoteChargeMenu';
 import {QuoteSinkFaucetFields} from './QuoteSinkFaucetFields';
 import {QuoteAreaFabricationDefaults} from './QuoteAreaFabricationDefaults';
@@ -511,15 +512,21 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
   </div>,document.querySelector('.sales-app')??document.body);
 }
 export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGeneralTakeoff}:{
- quote:Quote;columns:QuoteColumns;onAreaDetails:(areaId:string,kind?:DetailKind)=>void;focusArea?:string|null;onGeneralTakeoff?:()=>void;
+ quote:Quote;columns:QuoteColumns;onAreaDetails:(areaId:string,kind?:DetailKind)=>void;focusArea?:{id:string}|null;onGeneralTakeoff?:()=>void;
 }){
  const store=useQuoteStore.getState(),editable=quoteIsCommerciallyEditable(quote);
  const list=useRef<HTMLDivElement>(null);
  const [detail,setDetail]=useState<{areaId:string|null;id:string;kind:'piece'|'splash'|'sink'|'line';edge?:QuoteSplashEdge}|null>(null);
+ const [collapsed,setCollapsed]=useState<Set<string>>(()=>new Set());
+ const [generalCollapsed,setGeneralCollapsed]=useState(false);
+ const toggleArea=(id:string)=>setCollapsed(old=>{
+  const next=new Set(old);if(next.has(id))next.delete(id);else next.add(id);return next;
+ });
  useEffect(()=>{
   if(!focusArea)return;
+  setCollapsed(old=>{const next=new Set(old);next.delete(focusArea.id);return next;});
   const target=Array.from(list.current?.querySelectorAll<HTMLElement>('[data-area-id]')??[])
-   .find(el=>el.dataset.areaId===focusArea);
+   .find(el=>el.dataset.areaId===focusArea.id);
   target?.scrollIntoView({block:'nearest',behavior:'smooth'});
  },[focusArea]);
  const [selected,setSelected]=useState<QuoteScopeRowRef[]>([]);
@@ -530,7 +537,11 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
  const generalMeasured=quote.sections.filter(isGeneralTakeoffSection);
  const layoutBlocks=[...takeoffLayoutBlocks(quote.sections),...generalMeasured.map(area=>({layout:undefined,areas:[area],inconsistent:false}))];
  const areas=layoutBlocks.flatMap(block=>block.areas);
- useEffect(()=>{setSelected([]);setDetail(null);setMoveOpen(false);setDefaultsArea(null);},[quote.id]);
+ const generalLines=quote.lines.filter(line=>!line.sectionId||!quote.sections.some(s=>s.id===line.sectionId)||
+  quote.sections.some(s=>s.id===line.sectionId&&isGeneralTakeoffSection(s)&&!generalMeasured.some(a=>a.id===s.id)));
+ const collapseAll=()=>{setCollapsed(new Set(areas.map(a=>a.id)));setGeneralCollapsed(true);setDefaultsArea(null);};
+ const expandAll=()=>{setCollapsed(new Set());setGeneralCollapsed(false);};
+ useEffect(()=>{setSelected([]);setDetail(null);setMoveOpen(false);setDefaultsArea(null);setCollapsed(new Set());setGeneralCollapsed(false);},[quote.id]);
  const selectedKeys=new Set(selected.map(key));
  const canDuplicateSelection=selected.every(ref=>ref.kind!=='line'||(()=>{
   const line=quote.lines.find(item=>item.id===ref.id);
@@ -776,7 +787,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
  return <section className={'qqt-workspace'+(optionalHeaders.length?' qqt-has-optional':'')} style={{'--qqt-extra-count':optionalHeaders.length} as CSSProperties} aria-label="Takeoffs spreadsheet">
   <QuoteMobileCellToolbar grid={list}/>
   <header className="qqt-heading">
-   <div className="qqt-heading-instructions"><h3>Takeoffs</h3>
+   <div className="qqt-heading-instructions"><h3>Areas &amp; Takeoffs</h3>
     <span className="qqt-desktop-hint">Click, type or paste to edit · Tab/Enter to move · pencil for more</span>
     <span className="qqt-mobile-hint">Tap a cell to edit · ⋯ for options</span></div>
 
@@ -784,7 +795,11 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
    <div className="qqt-hierarchy-tools" role="group" aria-label="Layout and CAD import tools">
     <button type="button" disabled={!cadEditable} onClick={()=>{if(cadScope&&cadEditable)setCadImport({quoteId:quote.id,scope:cadScope});}}>Import CAD Lite</button>
     <button type="button" disabled={!cadEditable} onClick={()=>openLayoutDialog({kind:'new'})}>+ Layout</button>
+    <span className="qqt-hierarchy-spacer"/>
+    <button type="button" disabled={!areas.length&&!generalLines.length} onClick={collapseAll}>Collapse all</button>
+    <button type="button" disabled={!collapsed.size&&!generalCollapsed} onClick={expandAll}>Expand all</button>
    </div>
+  {!areas.length&&!generalLines.length&&<div className="qqt-empty-project"><strong>Start your quote</strong><p>Add an Area for a quick SF estimate, create a repeating Layout, or import measured CAD Lite work. You can edit the project structure anytime.</p></div>}
   <QuoteBulkActionPopover count={selected.length}
    onClear={()=>{setSelected([]);setTarget('');setMoveOpen(false);}}
    actions={[
@@ -848,11 +863,39 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
     const primary=summary.primary;
     const otherLines=[...summary.specialty,...summary.sinkLines.filter(l=>!l.takeoffSinkId)];
     const pieceTotal=summary.measuredSf;
-    return <div className="qqt-area-block" key={section.id} data-area-id={section.id}>
-     <div className="qqt-group">
-      <div className="qqt-area-identity"><strong>{section.title}</strong>
-       <span>{sf.format(summary.measuredSf)} SF</span></div>
-      <div className="qqt-area-actions">
+    const isCollapsed=collapsed.has(section.id);
+    const contentId='qqt-area-work-'+section.id;
+    return <div className={'qqt-area-block'+(isCollapsed?' is-collapsed':'')} key={section.id} data-area-id={section.id}>
+     <div className="qqt-group qqt-unified-area-heading">
+      <div className="qqt-area-identity">
+       <button type="button" className="qqt-area-collapse" aria-label={(isCollapsed?'Expand ':'Collapse ')+section.title} aria-expanded={!isCollapsed} aria-controls={contentId} onClick={()=>toggleArea(section.id)}>{isCollapsed?'▸':'▾'}</button>
+       <button type="button" className="qqt-area-name" aria-label={'Area settings for '+section.title} onClick={()=>onAreaDetails(section.id)}>{section.title||'New Area'}</button>
+       <span>{pieces.length} piece{pieces.length===1?'':'s'} · {sf.format(summary.billedSf)} SF</span>
+      </div>
+      <div className="qqt-area-summary-values">
+       <button type="button" className="qqt-area-stone" aria-label={'Material for '+section.title} onClick={()=>onAreaDetails(section.id,'material')}>
+        <small>Material</small><strong>{section.scope?.takeoffMaterial||'Select material'}</strong>
+        {section.scope?.takeoffMaterialReference&&!materialColumns&&<MaterialBuyingEvidence reference={section.scope.takeoffMaterialReference} compact/>}
+       </button>
+       <div className="qqt-area-summary-field"><small>Billable SF</small>
+        {summary.hasMeasuredPieces?<button type="button" aria-label={'Billable SF for '+section.title} onClick={()=>onAreaDetails(section.id,'sf')}>{sf.format(summary.billedSf)}</button>:
+         <SmallInput label={'Manual square feet for '+section.title} value={section.scope?.countertopSf??summary.billedSf} disabled={!editable} commit={v=>writeManualSf(quote,section,v)}/>}
+       </div>
+       <div className="qqt-area-summary-field"><small>Material sell</small>
+        {primary&&primary.includeInTotal&&primary.pricingMode!=='none'&&primary.pricingMode!=='slab-multiplier'?<SmallInput label={'Material selling total for '+section.title} value={primary.pricingMode==='quantity-rate'&&primary.rate===undefined||primary.pricingMode==='direct'&&primary.amount===undefined?undefined:summary.materialPrice} disabled={!editable} commit={v=>writeStoneTotal(quote,section,v)}/>:
+         <button type="button" aria-label={'Selling price for '+section.title} onClick={()=>onAreaDetails(section.id,'price')}>{primary?money.format(summary.materialPrice):'Set price'}</button>}
+       </div>
+      </div>
+      <strong className="qqt-area-price" title="Area total, including all included charges">{money.format(summary.total)}</strong>
+     </div>
+     {!isGeneralTakeoffSection(section)&&Object.values(columns).some(Boolean)&&<div className="qqt-unified-area-facts"
+      aria-label={'Additional columns for '+section.title}>
+      {areaColumnFacts(quote,section,columns).map(f=><button type="button" key={f.label}
+       className={f.warning?'is-attention':''} onClick={()=>onAreaDetails(section.id,f.destination)}>
+       <small>{f.label}</small><strong>{f.value}</strong></button>)}
+     </div>}
+     <div id={contentId} hidden={isCollapsed} className="qqt-area-work">
+      <div className="qqt-unified-area-actions qqt-area-actions">
        <button type="button" onClick={()=>onAreaDetails(section.id)} title="Edit Area settings, material, costs and charges">Area details</button>
        <button type="button" aria-expanded={defaultsArea===section.id} onClick={()=>setDefaultsArea(old=>old===section.id?null:section.id)}>Defaults</button>
        <button disabled={!editable} type="button" onClick={()=>addPiece(section)}>+ Piece</button>
@@ -861,13 +904,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
        <QuoteChargeMenu quote={quote} section={section} onAdded={id=>setDetail({areaId:section.id,id,kind:'line'})}/>
        <button disabled={!editable} type="button" title="Duplicate this Area"
         onClick={()=>store.duplicateArea(quote.id,section.id)}>⧉ Area</button>
-      </div><strong className="qqt-area-price">{money.format(summary.total)}</strong></div>
-     {!isGeneralTakeoffSection(section)&&Object.values(columns).some(Boolean)&&<div className="qqt-mobile-area-facts"
-      aria-label={'Additional columns for '+section.title}>
-      {areaColumnFacts(quote,section,columns).map(f=><button type="button" key={f.label}
-       className={f.warning?'is-attention':''} onClick={()=>onAreaDetails(section.id,f.destination)}>
-       <small>{f.label}</small><strong>{f.value}</strong></button>)}
-     </div>}
+      </div>
      {defaultsArea===section.id&&<QuoteAreaFabricationDefaults key={section.id} quote={quote} section={section}
       selectedIds={selected.filter(r=>r.kind==='piece'&&r.sectionId===section.id).map(r=>r.id)}/>}
      {mobileColumnHeader(section.title)}
@@ -949,15 +986,17 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
       })}
      {!pieces.length&&!sinks.length&&!otherLines.length&&
       <div className="qqt-empty">No takeoffs yet. Add a piece, sink or charge.</div>}
+     </div>
     </div>;
    })}</div>)}
    <div className="qqt-area-block"><div className="qqt-group qqt-general-group">
-    <strong>General</strong><span>Project-wide charges and adjustments</span>
-    <div><QuoteChargeMenu quote={quote} onAdded={id=>setDetail({areaId:null,id,kind:'line'})}/></div></div>
-    {mobileColumnHeader('General')}
-    {quote.lines.filter(line=>!line.sectionId||
-     !quote.sections.some(s=>s.id===line.sectionId)||quote.sections.some(s=>s.id===line.sectionId&&isGeneralTakeoffSection(s)&&!generalMeasured.some(a=>a.id===s.id)))
-     .map(line=>{
+    <div className="qqt-area-identity"><button type="button" className="qqt-area-collapse" aria-expanded={!generalCollapsed} aria-controls="qqt-general-work" aria-label={(generalCollapsed?'Expand':'Collapse')+' General'} onClick={()=>setGeneralCollapsed(v=>!v)}>{generalCollapsed?'▸':'▾'}</button><strong>General</strong></div>
+    <span>Project-wide charges and adjustments</span>
+    <strong className="qqt-area-price">{money.format(quoteLinesTotal(generalLines))}</strong></div>
+    <div id="qqt-general-work" hidden={generalCollapsed}>
+     <div className="qqt-unified-area-actions"><QuoteChargeMenu quote={quote} onAdded={id=>setDetail({areaId:null,id,kind:'line'})}/>{onGeneralTakeoff&&!generalMeasured.length&&<button type="button" disabled={!editable} onClick={onGeneralTakeoff}>+ General measured takeoff</button>}</div>
+     {mobileColumnHeader('General')}
+     {generalLines     .map(line=>{
       const ref:QuoteScopeRowRef={kind:'line',id:line.id,sectionId:line.sectionId};
       return row(ref,'General',
        <SmallText label={'General charge description '+line.id} value={line.description} disabled={!editable}
@@ -975,6 +1014,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
        ()=>deleteRow(ref),line.quantitySource?.syncMode==='live'||line.takeoffSinkId
          ?undefined:()=>duplicateRows([ref]));
      })}
+    </div>
    </div>
   </div>
   {detail&&<DetailPopup quote={quote} section={quote.sections.find(s=>s.id===detail.areaId)??null}

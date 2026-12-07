@@ -2030,10 +2030,8 @@ test('Customer Preview owns document columns, Area detail and optional quote-she
   await rail.getByRole('button',{name:'Add Area from navigator'}).click();
   await beta.getByRole('textbox',{name:'Area name'}).fill('Kitchen');
   await rail.getByRole('button',{name:'Customer preview'}).click();
-  const opts=beta.getByRole('group',{name:'Customer viewing options'});
-  // Details summary is also a group in some browser engines; scope by CSS for stability.
   const panel=beta.locator('.qmb-preview-customer-options');
-  await panel.locator('summary').click();
+  await beta.getByRole('button',{name:'Customer viewing options',exact:true}).click();
   await expect(panel.getByRole('checkbox',{name:'Quantity'})).not.toBeChecked();
   await panel.getByRole('checkbox',{name:'Quantity'}).check();
   await panel.getByRole('checkbox',{name:'Rate per unit'}).check();

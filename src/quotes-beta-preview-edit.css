@@ -153,3 +153,29 @@
  .qmb .qmb-preview-seller-toolbar>.qmb-preview-action-group{
    justify-content:flex-start;width:100%;flex-wrap:wrap}
 }
+
+/* Customer document remains at its own scroll position; viewing controls
+   never insert content above the paper. Wide screens dock them alongside it. */
+.sales-app .qmb .qmb-preview-workspace{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:10px}
+.sales-app .qmb .qmb-preview-document-pane{min-width:0;min-height:0}
+.sales-app .qmb .qmb-preview-options-toggle[aria-expanded=true]{background:var(--qmb-tint);border-color:var(--qmb-accent)}
+.sales-app .qmb .qmb-preview-options-toggle{display:inline-flex;align-items:center;gap:5px}
+.sales-app .qmb .qmb-preview-options-backdrop{display:none}
+@media screen and (min-width:1120px) and (min-height:550px){
+ .sales-app .qmb .qmb-preview-seller-toolbar{margin-block:0 8px;padding:8px 11px}
+ .sales-app .qmb .qmb-preview-workspace.has-viewing-options{height:clamp(320px,calc(100dvh - 220px),900px);grid-template-columns:minmax(0,1fr) minmax(300px,350px);grid-template-rows:minmax(0,1fr);align-items:stretch}
+ .sales-app .qmb .qmb-preview-workspace.has-viewing-options .qmb-preview-document-pane{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ .sales-app .qmb .qmb-preview-workspace .qmb-preview-customer-options{height:100%}
+ .sales-app .qmb .qmb-preview-workspace .qmb-preview-options-body{flex:1 1 auto}
+}
+@media screen and (max-width:1119px), screen and (max-height:549px){
+ .sales-app .qmb .qmb-preview-options-backdrop{display:block;position:fixed;inset:0;z-index:91;border:0;background:rgba(7,16,10,.25)}
+ .sales-app .qmb .qmb-preview-workspace .qmb-preview-customer-options{position:fixed;z-index:92;top:12px;right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-shadow:0 10px 35px #0003}
+}
+@media screen and (max-width:700px){
+ .sales-app .qmb .qmb-preview-workspace .qmb-preview-customer-options{top:auto;bottom:0;right:0;width:100%;max-height:85dvh;padding-bottom:env(safe-area-inset-bottom);border-radius:14px 14px 0 0}
+}
+@media print{
+ .sales-app .qmb .qmb-preview-options-backdrop,.sales-app .qmb .qmb-preview-customer-options{display:none!important}
+ .sales-app .qmb .qmb-preview-workspace,.sales-app .qmb .qmb-preview-document-pane{display:block!important;height:auto!important;overflow:visible!important;max-height:none!important}
+}

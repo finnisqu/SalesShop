@@ -23,11 +23,28 @@ const printPreview=source('src/components/QuotePrintPreview.tsx');
 const printCss=source('src/components/quote-print-preview.css');
 
 describe('Quick Quote guided workflow and compact table contract',()=>{
- it('uses Areas by default and does not stack the detailed table underneath',()=>{
-  expect(builder).toContain("useState<'areas'|'takeoffs'>('areas')");
-  expect(builder).toContain("subtab==='areas'&&<QuoteQuickAreaSummary");
-  expect(builder).toContain("subtab==='takeoffs'&&!legacyTechnical&&<QuoteCompactTakeoffs");
-  expect(builder).toContain("subtab==='takeoffs'&&legacyTechnical&&");
+ it('uses one unified workspace and opens the Area overview only on demand',()=>{
+  expect(builder).toContain('const [overviewOpen,setOverviewOpen]=useState(false)');
+  expect(builder).toContain('!reordering&&!legacyTechnical&&<QuoteCompactTakeoffs');
+  expect(builder).toContain('overviewOpen&&createPortal');
+  expect(builder).toContain('aria-label="Areas overview"');
+  expect(builder).toContain('<QuoteQuickAreaSummary');
+  expect(builder).toContain('!reordering&&legacyTechnical&&');
+  expect(takeoffs).toContain('hidden={isCollapsed}');
+  expect(takeoffs).toContain('Collapse all');
+  expect(takeoffs).toContain('writeManualSf(quote,section,v)');
+  expect(takeoffs).toContain('writeStoneTotal(quote,section,v)');
+ });
+ it('opens customer settings without inserting an accordion above the customer paper',()=>{
+  const options=source('src/components/QuoteBetaCustomerOptions.tsx');
+  const css=source('src/quotes-beta-preview-edit.css');
+  expect(editablePreview).toContain('aria-expanded={optionsOpen}');
+  expect(editablePreview).toContain('qmb-preview-document-pane');
+  expect(editablePreview).toContain('optionsOpen&&<>');
+  expect(options).toContain('<aside className="qmb-preview-customer-options"');
+  expect(options).not.toContain('<details className="qmb-preview-customer-options"');
+  expect(css).toContain('grid-template-columns:minmax(0,1fr) minmax(300px,350px)');
+  expect(css).toContain('qmb-preview-options-backdrop');
  });
  it('keeps the compact seven-value-column summary with only checkbox and Area frozen',()=>{
   expect(areas).toContain("'Stone selection','Square feet','Material price'");

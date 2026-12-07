@@ -5,7 +5,7 @@ import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
 import {QUOTE_STANDARD_TERMS,termsEnabled,toggleCustomerTerm,
   withCustomerTerms,freeCustomerNotes} from '../services/quoteCustomerTerms';
 
-export function QuoteBetaCustomerOptions({quote}:{quote:Quote}){
+export function QuoteBetaCustomerOptions({quote,id,onClose}:{quote:Quote;id:string;onClose:()=>void}){
   const updateQuote=useQuoteStore(s=>s.updateQuote);
   const setColumns=useQuoteStore(s=>s.setCustomerColumns);
   const setAllCustomerDisplayModes=useQuoteStore(s=>s.setAllCustomerDisplayModes);
@@ -29,10 +29,11 @@ export function QuoteBetaCustomerOptions({quote}:{quote:Quote}){
   const termsCount=QUOTE_STANDARD_TERMS.filter(t=>termsEnabled(quote.customerNotes,t.id)).length;
   const setTerm=(id:typeof QUOTE_STANDARD_TERMS[number]['id'],on:boolean)=>
     updateQuote(quote.id,{customerNotes:toggleCustomerTerm(quote.customerNotes,id,on)});
-  return <details className="qmb-preview-customer-options" aria-label="Customer viewing options">
-    <summary><strong>Customer viewing options</strong>
-      <span>{visible}/{quote.sections.length} Areas shown · {lumpSum} lump sum · {termsCount} terms</span>
-      <small>Choose what the customer sees</small></summary>
+  return <aside className="qmb-preview-customer-options" id={id} role="region" aria-label="Customer viewing options">
+    <header className="qmb-preview-options-header">
+      <div><strong>Viewing options</strong><small>{visible}/{quote.sections.length} Areas shown · {lumpSum} lump sum · {termsCount} terms</small></div>
+      <button type="button" aria-label="Close customer viewing options" onClick={onClose}>×</button>
+    </header>
     <div className="qmb-preview-options-body">
       <section><h3>Price table columns</h3>
         <small className="qmb-preview-options-hint">Line amounts controls individual prices, including lump-sum Area prices. The final quote total stays visible.</small>
@@ -130,5 +131,5 @@ export function QuoteBetaCustomerOptions({quote}:{quote:Quote}){
           Include customer-facing Job Selections sheet</label>
       </section>
     </div>
-  </details>;
+  </aside>;
 }

@@ -51,9 +51,8 @@ test('Takeoffs can add Areas without changing tabs and the draft toolbar aligns'
  const beta=page.getByRole('main',{name:'Quotes mobile beta'});
  const worksheet=beta.getByRole('navigation',{name:'Build Quote views'});
  if(!await worksheet.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
- await worksheet.getByRole('button',{name:/^Takeoffs/}).click();
  await worksheet.getByRole('button',{name:'+ Area',exact:true}).click();
- await expect(worksheet.getByRole('button',{name:/^Takeoffs/})).toHaveAttribute('aria-current','page');
+ await expect(beta.getByRole('region',{name:'Takeoff detail rows'}).locator('.qqt-area-block[data-area-id]')).toHaveCount(1);
  await expect(worksheet.getByRole('button',{name:/^Areas/})).toContainText('1');
  if(info.project.name==='desktop-1280'){
   const more=await worksheet.getByRole('button',{name:'More Build Quote tools'}).boundingBox();
@@ -85,5 +84,5 @@ test('Material buying evidence is visible from the Area summary',async({page},in
  await expect(beta.locator('.ss-material-buying-evidence.is-compact')).toBeVisible();
  await expect(beta.locator('.ss-material-buying-evidence.is-compact')).toContainText('$12.50/SF buy');
  await expect(beta.locator('.ss-material-buying-evidence.is-compact')).toContainText('2025-05-01 · Verify');
- expect(await beta.locator('.ss-material-buying-evidence.is-compact').evaluate(el=>{const b=el.getBoundingClientRect(),c=el.closest('.qqs-cell')!.getBoundingClientRect();return b.bottom<=c.bottom+1;})).toBe(true);
+ expect(await beta.locator('.ss-material-buying-evidence.is-compact').evaluate(el=>{const b=el.getBoundingClientRect(),c=el.closest('.qqt-area-stone')!.getBoundingClientRect();return b.bottom<=c.bottom+1;})).toBe(true);
 });

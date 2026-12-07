@@ -27,7 +27,6 @@ async function openQuote(page:Page,origin:string){
  const beta=page.getByRole('main',{name:'Quotes mobile beta'});
  const worksheet=beta.getByRole('navigation',{name:'Build Quote views'});
  if(!await worksheet.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
- await worksheet.getByRole('button',{name:/^Takeoffs/}).click();
  return {beta,id};
 }
 test('CAD Project JSON preserves layouts, areas and groups, with atomic undo and repeat count',async({page,baseURL},info)=>{
@@ -79,7 +78,6 @@ test('CAD Project JSON preserves layouts, areas and groups, with atomic undo and
  await page.reload();
  const worksheet=beta.getByRole('navigation',{name:'Build Quote views'});
  if(!await worksheet.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
- await worksheet.getByRole('button',{name:/^Takeoffs/}).click();
  await expect(unitA.locator('.qqt-layout-heading')).toContainText('×4 units');
  expect(await page.evaluate(async id=>{
   const path='/src/store/quoteStore.ts';const {useQuoteStore}=await import(path);

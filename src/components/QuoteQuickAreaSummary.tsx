@@ -43,7 +43,7 @@ const detailName:Record<DetailKind,string>={
  price:'Material pricing',sinks:'Sinks',specialty:'Specialty charges',total:'Price breakdown',cost:'Private costs & margin',
 };
 /** Manual SF stays independent from measured pieces; customer quantity follows rounding. */
-function writeManualSf(quote:Quote,section:QuoteSection,value:number|undefined){
+export function writeManualSf(quote:Quote,section:QuoteSection,value:number|undefined){
  if((section.scope?.takeoffPieces?.length??0)>0)return;
  const store=useQuoteStore.getState();
  const billed=value===undefined?undefined:quickRoundedSf(value,section.scope?.billableSfRounding);
@@ -59,7 +59,7 @@ function writeManualSf(quote:Quote,section:QuoteSection,value:number|undefined){
   });
 }
 /** Edit the *selling total* while respecting the existing SF rate when possible. */
-function writeStoneTotal(quote:Quote,section:QuoteSection,total:number|undefined){
+export function writeStoneTotal(quote:Quote,section:QuoteSection,total:number|undefined){
  const store=useQuoteStore.getState(),primary=quickAreaPrimary(quote,section.id);
  if(!primary)return;
  const billed=primary.quantity??quickAreaSummary(quote,section).billedSf;
@@ -293,7 +293,7 @@ export function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdva
       </div>}
      </>}
      {section&&detail.kind==='material'&&<>
-       <p>Choose a Catalog variant or enter a custom stone name. The choice flows through both worksheets.</p>
+       <p>Choose a Catalog variant or enter a custom stone name. The choice flows through the estimating workspace.</p>
        <TakeoffMaterialCatalog disabled={!editable} value={section.scope?.takeoffMaterial??''}
         pinned={quote.projectMaterials??[]} selected={section.scope?.takeoffMaterialReference}
         onTextChange={name=>store.selectTakeoffMaterial(quote.id,section.id,name)}
@@ -310,14 +310,14 @@ export function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdva
         onClick={()=>onNext('price')}>Continue to selling price &amp; method ›</button>
      </>}
      {section&&detail.kind==='sf'&&<>
-       <p>Billable square feet drives SF-rate selling. Enter known SF directly, or measure your pieces in Takeoffs.</p>
+       <p>Billable square feet drives SF-rate selling. Enter known SF directly, or measure your pieces in the workspace.</p>
        <div className="qqs-metrics">
         <div><span>Measured SF</span><strong>{sf.format(data?.measuredSf??0)}</strong></div>
         <div><span>Billable SF</span><strong>{sf.format(data?.billedSf??0)}</strong></div>
        </div>
        {data?.hasMeasuredPieces
         ?<><p>Square feet is linked to {section.scope?.takeoffPieces?.length} measured piece(s).
-         Edit their geometry in the Takeoffs tab to preserve calculation accuracy.</p>
+         Edit their geometry in the takeoff table to preserve calculation accuracy.</p>
          <button className="qqs-secondary" type="button"
           onClick={()=>{onTakeoffs(section.id);onClose();}}>Edit measured pieces ↗</button>
           <button className="qqs-secondary" type="button" disabled={!editable} onClick={()=>{

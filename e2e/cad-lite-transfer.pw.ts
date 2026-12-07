@@ -50,7 +50,6 @@ test('trusted-origin CAD handoff reviews before writing, rejects unsupported, pr
  await expect(page.getByRole('textbox',{name:'Quote title',exact:true})).toHaveValue('Transferred apartment');
  const beta=page.getByRole('main',{name:'Quotes mobile beta'}), views=beta.getByRole('navigation',{name:'Build Quote views'});
  if(!await views.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
- await views.getByRole('button',{name:/^Takeoffs/}).click();
  await expect(beta.locator('.qqt-layout-block')).toHaveCount(2);
  await expect(beta.locator('.qqt-piece-group-heading')).toContainText('Island');
 });

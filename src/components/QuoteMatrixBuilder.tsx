@@ -251,14 +251,22 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
  quote:Quote;onAddArea:()=>void;onLayouts:()=>void;onCopyArea:()=>void;onAdvanced:(id:string)=>void;onGeneralTakeoff:()=>void;
 }){
  const store=useQuoteStore.getState(),editable=quoteIsCommerciallyEditable(quote);
- const [subtab,setSubtab]=useState<'areas'|'takeoffs'>('areas');
- const [focusArea,setFocusArea]=useState<string|null>(null);
+ const [overviewOpen,setOverviewOpen]=useState(false);
+ const [focusArea,setFocusArea]=useState<{id:string}|null>(null);
+ const overviewTrigger=useRef<HTMLButtonElement>(null);
+ const overviewPanel=useRef<HTMLElement>(null);
+ const closeOverview=()=>{setOverviewOpen(false);overviewTrigger.current?.focus({preventScroll:true});};
+ const focusTakeoffs=(id:string)=>{setOverviewOpen(false);setLegacyTechnical(false);setFocusArea({id});};
+ useEffect(()=>{
+  if(!overviewOpen)return;
+  overviewPanel.current?.querySelector<HTMLButtonElement>('.qmx-overview-close')?.focus();
+ },[overviewOpen]);
  const views=useQuoteColumnViews();
  const advanced=views.columns.technical;
  const [legacyTechnical,setLegacyTechnical]=useState(false);
  const [takeoffAreaDetail,setTakeoffAreaDetail]=useState<Detail|null>(null);
  const [moreOpen,setMoreOpen]=useState(false);
- const [reordering,setReordering]=useState(false);
+ const [reordering,setReordering]=useState<'areas'|'takeoffs'|null>(null);
  const moreRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{
   if(!moreOpen)return;
@@ -282,7 +290,7 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
  const [destination,setDestination]=useState('');
  const areas=quote.sections.filter(s=>!isGeneralTakeoffSection(s));
  const general=quote.sections.find(isGeneralTakeoffSection)??null;
- useEffect(()=>{setSelected([]);setSubtab('areas');setLegacyTechnical(false);setTakeoffAreaDetail(null);setFocusArea(null);setReordering(false);},[quote.id]);
+ useEffect(()=>{setSelected([]);setOverviewOpen(false);setLegacyTechnical(false);setTakeoffAreaDetail(null);setFocusArea(null);setReordering(null);},[quote.id]);
  const selectedKeys=new Set(selected.map(keyOf));
  const choose=(ref:QuoteScopeRowRef,checked:boolean)=>setSelected(old=>checked?
   [...old.filter(x=>keyOf(x)!==keyOf(ref)),ref]:old.filter(x=>keyOf(x)!==keyOf(ref)));
@@ -340,35 +348,34 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
  };
  return <div className="qmx-workspace">
   <nav className="qmx-subtabs" aria-label="Build Quote views">
-   <div role="group" aria-label="Quote worksheets">
-    <button type="button" className={subtab==='areas'?'is-active':''}
-     aria-current={subtab==='areas'?'page':undefined} disabled={reordering} onClick={()=>setSubtab('areas')}>
-      Areas <small>{areas.length}</small></button>
-    <button type="button" className={subtab==='takeoffs'?'is-active':''}
-     aria-current={subtab==='takeoffs'?'page':undefined} disabled={reordering} onClick={()=>setSubtab('takeoffs')}>
-      Takeoffs <small>{areas.reduce((n,a)=>n+(a.scope?.takeoffPieces?.length??0),0)}</small></button>
+   <div role="group" aria-label="Quote workspace tools">
+    <button ref={overviewTrigger} type="button" className="qmx-overview-trigger"
+     aria-haspopup="dialog" aria-expanded={overviewOpen} disabled={!!reordering} onClick={()=>setOverviewOpen(true)}>
+      Areas overview <small>{areas.length}</small></button>
    </div>
-   {subtab==='takeoffs'&&!reordering&&<button type="button" className="qmx-add-area"
-    disabled={!editable} onClick={onAddArea}>+ Area</button>}
+   {!reordering&&<button type="button" className="qmx-add-area"
+    disabled={!editable} onClick={()=>{setLegacyTechnical(false);onAddArea();}}>+ Area</button>}
    <div className="qmx-mobile-overflow" ref={moreRef}>
-    <button type="button" className="qmx-mobile-overflow-trigger" disabled={reordering}
+    <button type="button" className="qmx-mobile-overflow-trigger" disabled={!!reordering}
      aria-label="More Build Quote tools" aria-expanded={moreOpen}
      aria-haspopup="true" onClick={()=>setMoreOpen(open=>!open)}>⋯</button>
     {moreOpen&&!reordering&&<div className="qmx-mobile-overflow-menu" role="group" aria-label="Build Quote tools">
-     <button type="button" disabled={!editable} onClick={()=>{setMoreOpen(false);setReordering(true);}}>☷ Reorder rows</button>
+     <button type="button" disabled={!editable} onClick={()=>{setMoreOpen(false);setReordering('takeoffs');}}>☷ Reorder takeoff rows</button>
+     <button type="button" disabled={!editable} onClick={()=>{setMoreOpen(false);setReordering('areas');}}>☷ Reorder Areas</button>
+     <button type="button" disabled={!editable} onClick={()=>{setMoreOpen(false);onCopyArea();}}>Copy Area</button>
+     <button type="button" disabled={!editable} onClick={()=>{setMoreOpen(false);onLayouts();}}>Saved layouts</button>
      <button type="button" aria-pressed={advanced} onClick={()=>{
        setLegacyTechnical(false);
-       if(subtab==='areas')setSubtab('takeoffs');
-       if(subtab==='areas'&&!advanced||subtab==='takeoffs')views.toggle('technical');
+       views.toggle('technical');
        setMoreOpen(false);
      }}>{advanced?'✓ Standard Takeoffs':'Technical columns'}</button>
      <button type="button" disabled={!areas.length} onClick={()=>{
        setMoreOpen(false);if(areas[0])onAdvanced(areas[0].id);
      }}>Advanced fabrication</button>
      <button type="button" disabled={!editable} onClick={()=>{
-       setSubtab('takeoffs');setLegacyTechnical(false);setMoreOpen(false);
+       setLegacyTechnical(false);setMoreOpen(false);
      }}>Specialty charges &amp; adjustments</button>
-     <button type="button" onClick={()=>{setSubtab('takeoffs');setLegacyTechnical(v=>!v);setMoreOpen(false);}}>{legacyTechnical?'Return to compact Takeoffs':'Legacy technical worksheet'}</button>
+     <button type="button" onClick={()=>{setLegacyTechnical(v=>!v);setMoreOpen(false);}}>{legacyTechnical?'Return to compact Takeoffs':'Legacy technical worksheet'}</button>
     </div>}
    </div>
    {!reordering&&<button type="button" className="qmx-advanced-switch"
@@ -377,15 +384,24 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
    <strong>Quote {cash.format(quoteTotal(quote))}</strong>
   </nav>
   {!reordering&&!legacyTechnical&&<QuoteColumnControls columns={views.columns} onToggle={views.toggle} onPreset={views.preset}/>}
-  {reordering&&<QuoteReorderWorkspace key={quote.id+'-'+subtab} quote={quote} kind={subtab}
-    onDone={()=>setReordering(false)} onCancel={()=>setReordering(false)}/>}
-  {!reordering&&subtab==='areas'&&<QuoteQuickAreaSummary quote={quote} columns={views.columns} onAddArea={onAddArea}
-    onLayouts={onLayouts} onCopyArea={onCopyArea} onAdvanced={onAdvanced} onTakeoffs={id=>{
-     setFocusArea(id);setSubtab('takeoffs');setLegacyTechnical(false);
-    }}/>}
-  {!reordering&&subtab==='takeoffs'&&!legacyTechnical&&<QuoteCompactTakeoffs quote={quote} columns={views.columns} focusArea={focusArea} onAreaDetails={(areaId,kind)=>setTakeoffAreaDetail({areaId,kind:kind??'area'})} onGeneralTakeoff={onGeneralTakeoff}/>}
+  {reordering&&<QuoteReorderWorkspace key={quote.id+'-'+reordering} quote={quote} kind={reordering}
+    onDone={()=>setReordering(null)} onCancel={()=>setReordering(null)}/>}
+  {!reordering&&!legacyTechnical&&<QuoteCompactTakeoffs key={quote.id} quote={quote} columns={views.columns} focusArea={focusArea} onAreaDetails={(areaId,kind)=>setTakeoffAreaDetail({areaId,kind:kind??'area'})} onGeneralTakeoff={onGeneralTakeoff}/>}
+  {overviewOpen&&createPortal(<div className="qmb qmx-overview-overlay"
+    onPointerDown={event=>{if(event.target===event.currentTarget)closeOverview();}}>
+    <section ref={overviewPanel} role="dialog" aria-modal="true" aria-label="Areas overview" className="qmx-overview-panel"
+      onKeyDown={event=>{if(event.key==='Escape'&&!event.defaultPrevented&&overviewPanel.current?.contains(event.target as Node)){
+       event.stopPropagation();closeOverview();
+      }}}>
+     <header><div><strong>Areas overview</strong><small>Compare and bulk-edit Area settings without leaving takeoffs.</small></div>
+      <button type="button" className="qmx-overview-close" aria-label="Close Areas overview" onClick={closeOverview}>×</button></header>
+     <div className="qmx-overview-body"><QuoteQuickAreaSummary quote={quote} columns={views.columns} onAddArea={onAddArea}
+      onLayouts={()=>{closeOverview();onLayouts();}} onCopyArea={()=>{closeOverview();onCopyArea();}}
+      onAdvanced={id=>{closeOverview();onAdvanced(id);}} onTakeoffs={focusTakeoffs}/></div>
+    </section>
+   </div>,document.querySelector('.sales-app')??document.body)}
   {!reordering&&!legacyTechnical&&(views.columns.cost||views.columns.review)&&<QuoteEstimateSummary key={quote.id} quote={quote} show={true} onArea={(areaId,kind)=>setTakeoffAreaDetail({areaId,kind})}/>}
-  {!reordering&&subtab==='takeoffs'&&legacyTechnical&&
+  {!reordering&&legacyTechnical&&
   <section className="qmx-panel" aria-label="Takeoffs selections and pricing spreadsheet">
    <header className="qmx-panel-head"><div><h3>2 · Takeoffs, Selections &amp; Pricing</h3>
     <p>One measured piece, sink or charge per editable row. Exclusions preserve every measurement.</p></div>
@@ -580,7 +596,7 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
      <strong>Quote total {cash.format(quoteTotal(quote))}</strong></footer>
   </section>}
   {takeoffAreaDetail&&<DetailPanel quote={quote} detail={takeoffAreaDetail} onClose={()=>setTakeoffAreaDetail(null)}
-    onTakeoffs={id=>{setFocusArea(id);setSubtab('takeoffs');}} onAdvanced={onAdvanced}
+    onTakeoffs={focusTakeoffs} onAdvanced={onAdvanced}
     onNext={kind=>setTakeoffAreaDetail(current=>current?{...current,kind}:null)}
     onCalculator={id=>{setTakeoffAreaDetail(null);setCalculator(id??'general');}}/>}
   {calculator!==null&&<CalculatorDrawer quote={quote}

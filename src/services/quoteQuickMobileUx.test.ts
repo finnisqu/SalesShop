@@ -190,7 +190,8 @@ describe('Quick Quote dedicated phone usability contract',()=>{
   expect(popover).toContain('role="toolbar"');
   expect(popover).toContain('<ActionIcon name={action.icon}/>');
   expect(actionCss).toContain('position:absolute;top:52px;left:39px;');
-  expect(matrix).toContain('Reorder rows');
+  expect(matrix).toContain('Reorder takeoff rows');
+  expect(matrix).toContain('Reorder Areas');
   expect(matrix).toContain('<QuoteReorderWorkspace');
   expect(reorder).toContain('commitQuoteTableOrder(quote.id,draft)');
   expect(reorder).toContain('onPointerMove={pointerMove}');

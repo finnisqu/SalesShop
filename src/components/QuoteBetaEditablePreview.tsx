@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useId,useRef,useState} from 'react';
 import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
 import {slabReferencePatch} from './QuoteMaterialLineFields';
 import {QuoteSfRateChoices} from './QuoteSfRateChoices';
@@ -122,18 +122,34 @@ export function QuoteBetaEditablePreview({quote,onReturnToReview}:{quote:Quote;o
   const editable=quoteIsCommerciallyEditable(quote)&&quote.documentType!=='pricing-schedule';
   const updateSection=useQuoteStore(s=>s.updateSection);
   const [editing,setEditing]=useState(false);
+  const [optionsOpen,setOptionsOpen]=useState(false);
+  const optionsId=useId();
+  const optionsTrigger=useRef<HTMLButtonElement>(null);
+  const closeOptions=()=>{setOptionsOpen(false);optionsTrigger.current?.focus({preventScroll:true});};
+
   const [device,setDevice]=useState<'desktop'|'phone'>('desktop');
   const [printMode,setPrintMode]=useState<'preview'|'print'|null>(null);
   const [nameId,setNameId]=useState<string|null>(null);
   const [target,setTarget]=useState<PriceTarget|null>(null);
   const [selectedLineId,setSelectedLineId]=useState('');
-  useEffect(()=>{setEditing(false);setNameId(null);setTarget(null);setPrintMode(null);},[quote.id]);
+  useEffect(()=>{setEditing(false);setNameId(null);setTarget(null);setPrintMode(null);setOptionsOpen(false);},[quote.id]);
   useEffect(()=>{
     if(!target)return;
     const key=(event:KeyboardEvent)=>{if(event.key==='Escape'){setTarget(null);setNameId(null);}};
     document.addEventListener('keydown',key);
     return ()=>document.removeEventListener('keydown',key);
   },[target]);
+  useEffect(()=>{
+    if(!optionsOpen||target||printMode)return;
+    const key=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();closeOptions();}
+    };
+    document.addEventListener('keydown',key);
+    return()=>document.removeEventListener('keydown',key);
+  },[optionsOpen,target,printMode]);
+  useEffect(()=>{
+    if(optionsOpen)document.getElementById(optionsId)?.querySelector<HTMLButtonElement>('button')?.focus({preventScroll:true});
+  },[optionsOpen,optionsId]);
   const changeTarget=(next:PriceTarget)=>{
     setTarget(current=>current?.kind===next.kind&&current.id===next.id?null:next);
     const first=quote.lines.find(line=>
@@ -186,6 +202,10 @@ export function QuoteBetaEditablePreview({quote,onReturnToReview}:{quote:Quote;o
           <button type="button" aria-label="Phone quote preview" aria-pressed={device==='phone'}
             onClick={()=>setDevice('phone')}>▯ Phone</button>
         </div>
+        <button ref={optionsTrigger} type="button" className="qmb-preview-options-toggle" aria-expanded={optionsOpen}
+          aria-controls={optionsOpen?optionsId:undefined} onClick={()=>optionsOpen?closeOptions():setOptionsOpen(true)}>
+          <span aria-hidden="true">☷</span> Customer viewing options
+        </button>
         <button type="button" className="qmb-preview-print-preview" aria-label="Print preview"
           onClick={()=>setPrintMode('preview')}>Print preview</button>
         <button type="button" className="qmb-preview-print" aria-label="Print customer quote"
@@ -195,9 +215,16 @@ export function QuoteBetaEditablePreview({quote,onReturnToReview}:{quote:Quote;o
         }}>{editing?'✓ Done editing':'✎ Make edits'}</button>}
       </div>
     </div>
-    <QuoteBetaCustomerOptions quote={quote}/>
-    <div className={'qmb-preview'+(editing?' is-live-editing':'')+(device==='phone'?' is-phone-view':'')}>
-      <CustomerPreview quote={quote} editing={paperEditing}/>
+    <div className={'qmb-preview-workspace'+(optionsOpen?' has-viewing-options':'')}>
+      <div className="qmb-preview-document-pane" role="region" aria-label="Customer document preview" tabIndex={0}>
+        <div className={'qmb-preview'+(editing?' is-live-editing':'')+(device==='phone'?' is-phone-view':'')}>
+          <CustomerPreview quote={quote} editing={paperEditing}/>
+        </div>
+      </div>
+      {optionsOpen&&<>
+        <button type="button" className="qmb-preview-options-backdrop" tabIndex={-1} aria-label="Dismiss viewing options" onClick={closeOptions}/>
+        <QuoteBetaCustomerOptions quote={quote} id={optionsId} onClose={closeOptions}/>
+      </>}
     </div>
     {printMode&&<QuotePrintPreview quote={quote} autoPrint={printMode==='print'}
       onClose={()=>setPrintMode(null)}/>}
