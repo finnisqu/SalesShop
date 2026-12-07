@@ -62,6 +62,7 @@ import { canEditTeamArea } from './services/teamDepartments';
 import { CompanySettings } from './components/CompanySettings';
 import { Connections } from './components/Connections';
 import {ToolsWorkspace} from './components/ToolsWorkspace';
+import {CadLiteWorkspace} from './components/CadLiteWorkspace';
 import {HomeWorkspace} from './components/HomeWorkspace';
 import {taskScope,usePersonalTaskStore} from './store/personalTaskStore';
 import {confirmedBidSubmissionDealIds} from './services/confirmedBidSubmissions';
@@ -124,6 +125,7 @@ function App() {
   const teamQuotesOverview = view === 'quotes' && quoteLibraryMode === 'team' && mode === 'cloud' && (teamRole === 'owner' || teamRole === 'admin') && !inRolePreview;
   const viewer = mode === 'cloud' && effectiveRole === 'viewer';
   const scopedMember = mode === 'cloud' && effectiveRole === 'member' && effectiveDepartment !== 'general';
+  const canUseCadLite=!inRolePreview&&!viewer&&(!scopedMember||canEditTeamArea(effectiveRole,effectiveDepartment,'quotes'));
   const readOnlyArea = viewer || (scopedMember && (
     ((view === 'board' || view === 'dashboard' || view === 'tools') && !canEditTeamArea(effectiveRole, effectiveDepartment, 'crm')) ||
     (view === 'quotes' && !canEditTeamArea(effectiveRole, effectiveDepartment, 'quotes')) ||
@@ -333,6 +335,8 @@ function App() {
           <button className={`app-tab ${view === 'catalog' ? 'active' : ''}`} onClick={() => setView('catalog')} title="Shift+3">Catalog</button>
           <button className={`app-tab ${view === 'notebook' ? 'active' : ''}`} onClick={() => setView('notebook')} title="Shift+4">Notebook</button>
           <button className={`app-tab ${view === 'tools' ? 'active' : ''}`} onClick={() => setView('tools')} title="Shift+5">Tools</button>
+          {canUseCadLite&&<button type="button" className={`app-tab ${view==='cad-lite'?'active':''}`}
+            aria-current={view==='cad-lite'?'page':undefined} onClick={()=>setView('cad-lite')}>CAD Lite</button>}
           {!inRolePreview&&workingQuote&&<button type="button"
             className={'app-tab ss-working-quote-tab'+(view==='quotes'&&routeQuoteId===workingQuote.id?' active':'')}
             title={'Return to draft: '+(workingQuote.title||'Untitled quote')}
@@ -359,7 +363,9 @@ function App() {
       {!inRolePreview && <GlobalPostItLayer />}
 
       <WorkspaceViewport mode="legacy" className="role-perspective-content" inert={inRolePreview && !readOnlyArea && view !== 'settings'}>
-      {inRolePreview && view === 'settings' ? (
+      {canUseCadLite&&<CadLiteWorkspace active={view==='cad-lite'}/>}
+      {view==='cad-lite' ? (!canUseCadLite&&<main className="loading-screen">CAD Lite is unavailable in this SalesShop view.</main>) :
+      inRolePreview && view === 'settings' ? (
         <RolePerspectiveSettings />
       ) : readOnlyArea && view !== 'notebook' && view !== 'settings' && view !== 'tasks' ? (
         <ViewerWorkspace section={view} previewRole={effectiveRole} previewDepartment={effectiveDepartment} />

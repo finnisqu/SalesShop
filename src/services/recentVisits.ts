@@ -6,7 +6,7 @@ export type RecentVisit =
  | {kind:'catalog';id:CatalogSection}
  | {kind:'deal'|'company'|'person'|'quote'|'notebook';id:string};
 
-const VIEW_IDS:readonly string[]=['home','notebook','board','quotes','tasks','catalog','dashboard','tools','settings'];
+const VIEW_IDS:readonly string[]=['home','notebook','board','quotes','tasks','catalog','dashboard','tools','cad-lite','settings'];
 const CATALOG_IDS:readonly string[]=['materials','sinks','other','rates','suppliers','tags'];
 const RECORD_KINDS:readonly string[]=['deal','company','person','quote','notebook'];
 export const RECENT_VISIT_LIMIT=12;

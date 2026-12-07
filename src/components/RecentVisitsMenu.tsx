@@ -10,7 +10,7 @@ import './recent-visits.css';
 
 const VIEW_TITLES:Record<AppView,string>={
  home:'Home',notebook:'Notebook',board:'Records',quotes:'Quotes',tasks:'Tasks',
- catalog:'Catalog',dashboard:'Records',tools:'Tools',settings:'Settings',
+ catalog:'Catalog',dashboard:'Records',tools:'Tools','cad-lite':'CAD Lite',settings:'Settings',
 };
 const CATALOG_TITLES:Record<string,string>={
  materials:'Materials',sinks:'Sinks',other:'Other',rates:'Rates',

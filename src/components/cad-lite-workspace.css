@@ -1,0 +1,36 @@
+.ss-cad-lite-workspace {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  background: var(--panel);
+}
+.ss-cad-lite-workspace[hidden] { display: none; }
+.ss-cad-lite-header, .ss-cad-lite-access {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .45rem 1rem;
+  padding: .55rem clamp(.65rem, 2vw, 1.2rem);
+  border-bottom: 1px solid var(--border);
+}
+.ss-cad-lite-header > div { display: flex; gap: .55rem; flex-wrap: wrap; align-items: baseline; }
+.ss-cad-lite-header h1 { margin: 0; font-size: 1.15rem; }
+.ss-cad-lite-header span, .ss-cad-lite-access p { font-size: .85rem; }
+.ss-cad-lite-access p { margin: 0; line-height: 1.4; flex: 1 1 16rem; }
+.ss-cad-lite-launch, .ss-cad-lite-access button {
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: .4rem;
+  padding: .44rem .66rem;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: .85rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ss-cad-lite-launch:hover, .ss-cad-lite-access button:hover { background: var(--panel-soft, var(--panel)); }
+.ss-cad-lite-frame { flex: 1 1 0; min-height: 0; width: 100%; border: 0; }
