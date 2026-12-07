@@ -56,7 +56,7 @@ export function applyQuoteScopeRowBatch(quote:Quote,rows:QuoteScopeRowRef[],
       next={...next,lines:next.lines.map(item=>item.id===row.id
         ?operation==='move'?{...item,sectionId}
           :{...item,includeInTotal:operation==='restore',
-            customerVisible:operation==='restore'}:item)};
+            customerVisible:operation==='restore'&&!item.internalOnlyCost}:item)};
       continue;
     }
     const sectionId=row.sectionId;

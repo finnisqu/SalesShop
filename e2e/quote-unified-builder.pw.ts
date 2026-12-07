@@ -1,0 +1,70 @@
+import {expect,test} from '@playwright/test';
+test('compact quote exposes fabrication and charge details without changing existing work',async({page,baseURL},info)=>{
+ test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
+ const origin=new URL(baseURL!).origin;
+ await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await page.goto('/home');
+ await expect(page.locator('.sales-app.view-home')).toBeVisible();
+ const {id,area,manual}=await page.evaluate(async()=>{
+  const p='/src/store/quoteStore.ts',n='/src/store/navigationStore.ts';
+  const {useQuoteStore}=await import(p),{useNavigationStore}=await import(n);
+  const store=useQuoteStore.getState(),id=store.createQuote({title:'Unified Quote QC'});
+  const area=store.addSection(id);store.updateSection(id,area,{title:'Kitchen'});
+  store.updateTakeoffPieces(id,area,[{id:'top',name:'Island',lengthIn:72,widthIn:24,count:1,backsplash:true,splashHeightIn:4}]);
+  store.updateTakeoffSinks(id,area,[{id:'sink',name:'QC sink',category:'kitchen',count:1,includeInPricing:true,unitPrice:100}]);
+  const manual=store.addSection(id);store.updateSection(id,manual,{title:'Manual Bath',scope:{countertopSf:30}});
+  useNavigationStore.getState().openQuote(id);return {id,area,manual};
+ });
+ const state=()=>page.evaluate(async id=>{const p='/src/store/quoteStore.ts',t='/src/types/quote.ts';const {useQuoteStore}=await import(p),{quoteTotal}=await import(t);const q=useQuoteStore.getState().quotes.find((x:any)=>x.id===id);return {sections:q.sections,lines:q.lines,total:quoteTotal(q)};},id);
+ const before=await state();
+ const beta=page.getByRole('main',{name:'Quotes mobile beta'});
+ const nav=beta.getByRole('navigation',{name:'Build Quote views'});
+ if(!await nav.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
+ if(info.project.name==='desktop-1280'){
+  await beta.getByRole('button',{name:'Cost columns',exact:true}).click();
+  await expect(beta.getByText('Known cost',{exact:true})).toBeVisible();
+ }
+ await nav.getByRole('button',{name:/^Takeoffs/}).click();
+ const sheet=beta.getByRole('region',{name:'Takeoff detail rows'});
+ const kitchen=sheet.locator('[data-area-id="'+area+'"]');
+ const bath=sheet.locator('[data-area-id="'+manual+'"]');
+ if(info.project.name==='desktop-1280'){
+  await nav.getByRole('button',{name:/Technical columns/}).click();
+  await expect(sheet.getByText('Edge profile',{exact:true})).toBeVisible();
+  await expect(kitchen.getByRole('button',{name:'Import CAD Lite'})).toBeVisible();
+ }
+ expect(await state()).toEqual(before);
+ await kitchen.getByRole('button',{name:'Defaults',exact:true}).click();
+ await kitchen.getByLabel('Default splash height (in)').fill('6');
+ await kitchen.getByLabel('Default edge profile').fill('Ogee');
+ await kitchen.getByRole('button',{name:'Set defaults',exact:true}).click();
+ await kitchen.getByRole('button',{name:'Defaults',exact:true}).click();
+ await kitchen.getByRole('button',{name:/More options for Kitchen sink sink/}).click();
+ const detail=page.locator('.qqt-overlay').getByRole('dialog');
+ await detail.getByRole('button',{name:'4″ spread'}).click();
+ await detail.getByRole('button',{name:'Close line details'}).click();
+ expect((await state()).sections.find((s:any)=>s.id===area).scope.takeoffSinks[0].faucetHoleOffsetsIn).toEqual([-2,0,2]);
+ await kitchen.getByRole('button',{name:/More options for Kitchen piece top/}).click();
+ await detail.getByRole('checkbox',{name:'Front',exact:true}).check();
+ await detail.getByRole('button',{name:'Close line details'}).click();
+ await kitchen.getByRole('button',{name:'More charge types for Kitchen'}).click();
+ await page.getByRole('dialog',{name:'Add charge to Kitchen'}).getByRole('button',{name:'Mitered edge · IN'}).click();
+ await expect(detail.getByText('Quantity follows measured miter inches.')).toBeVisible();
+ expect((await state()).lines.find((l:any)=>l.quantitySource?.field==='miterInches')).toMatchObject({quantity:72,unitLabel:'IN'});
+ await detail.getByRole('button',{name:'Close line details'}).click();
+ await kitchen.getByRole('button',{name:'More charge types for Kitchen'}).click();
+ await page.getByRole('dialog',{name:'Add charge to Kitchen'}).getByRole('button',{name:'Absorbed internal cost'}).click();
+ await expect(detail).toBeVisible();
+ await detail.getByLabel('Private charge cost',{exact:true}).fill('80');
+ await detail.getByLabel('Private charge cost',{exact:true}).press('Tab');
+ await detail.getByRole('button',{name:'Close line details'}).click();
+ const after=await state();
+ expect(after.total).toBe(before.total);
+ expect(after.lines.find((l:any)=>l.internalOnlyCost)).toMatchObject({customerVisible:false,pricingMode:'none',internalCost:80,includeInTotal:true});
+ page.once('dialog',d=>d.dismiss());
+ await bath.getByRole('button',{name:'+ Piece',exact:true}).click();
+ expect((await state()).sections.find((s:any)=>s.id===manual).scope.countertopSf).toBe(30);
+ expect((await state()).sections.find((s:any)=>s.id===manual).scope.takeoffPieces??[]).toHaveLength(0);
+ await kitchen.getByRole('button',{name:'+ Piece',exact:true}).click();
+ expect((await state()).sections.find((s:any)=>s.id===area).scope.takeoffPieces.at(-1)).toMatchObject({splashHeightIn:6,edgeProfile:'Ogee'});
+});

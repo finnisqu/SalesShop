@@ -189,3 +189,22 @@
   .sales-app .qmb .qqt-group-field-new input { width:100%;box-sizing:border-box }
   .sales-app .qmb .qqt-group-field-new button { min-height:40px;white-space:nowrap }
 }
+.sales-app .qmb .qqt-area-defaults{padding:10px 13px;display:grid;gap:8px;background:var(--qmb-card);border-bottom:1px solid var(--qmb-border)}
+.sales-app .qmb .qqt-area-defaults small,.sales-app .qmb .qqt-faucet-fields small{color:var(--qmb-muted);font-size:11px}
+.sales-app .qmb .qqt-area-defaults label{display:grid;gap:4px;font-size:12px}
+.sales-app .qmb .qqt-area-defaults input{min-width:0;width:100%;color:inherit;background:var(--qmb-card);border:1px solid var(--qmb-border);border-radius:5px;padding:6px}
+.sales-app .qmb .qqt-area-defaults button,.sales-app .qmb .qqt-faucet-fields button{padding:6px 9px;border:1px solid var(--qmb-border);background:var(--qmb-card);color:inherit;border-radius:5px}
+.sales-app .qmb .qqt-faucet-fields{display:grid;gap:7px;padding:9px 0}
+.sales-app .qmb .qqt-faucet-positions{display:grid;grid-template-columns:repeat(9,minmax(24px,1fr));gap:3px}
+.sales-app .qmb .qqt-faucet-positions label{display:grid;justify-items:center;gap:5px}
+.sales-app .qmb .qqt-faucet-positions input{accent-color:var(--qmb-accent);width:18px;height:18px}
+.sales-app .qmb .qqt-column-choices{display:flex;align-items:center;gap:4px}
+.sales-app .qmb .qqt-column-choices button[aria-pressed="true"]{background:var(--qmb-tint);border-color:var(--qmb-accent)}
+.sales-app .qmb .qqt-column-detail{border:0;background:transparent;color:inherit;font-size:11px;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;padding:5px 0}
+.sales-app .qmb .qqt-column-detail:hover{text-decoration:underline}
+@media(min-width:701px){
+ .sales-app .qmb .qqt-workspace.qqt-has-optional .qqt-grid{grid-template-columns:34px minmax(125px,1fr) minmax(220px,2fr) minmax(65px,.5fr) minmax(87px,.75fr) minmax(87px,.75fr) minmax(92px,.8fr) minmax(115px,.95fr) minmax(95px,.85fr) 112px repeat(var(--qqt-extra-count),minmax(112px,.9fr));min-width:calc(1090px + 112px * var(--qqt-extra-count))}
+}
+@media(max-width:700px){
+ .sales-app .qmb .qqt-workspace .qqt-grid>.qqt-optional-cell,.sales-app .qmb .qqt-column-choices{display:none!important}
+}

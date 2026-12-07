@@ -136,9 +136,11 @@ function SplashMenu({piece,index,editable,onPatch}:{
   </FloatingRowMenu>;
 }
 
-export function QuoteBetaMeasureGrid({pieces,editable,onSave,onAdvanced,defaults,onSetDefaults}:{
+export function QuoteBetaMeasureGrid({pieces,editable,onSave,onAdvanced,defaults,onSetDefaults,layoutQuantity=1,confirmAdd=()=>true}:{
   pieces:QuoteTakeoffPiece[];
   editable:boolean;
+  layoutQuantity?:number;
+  confirmAdd?:()=>boolean;
   onSave:(pieces:QuoteTakeoffPiece[])=>void;
   onAdvanced:()=>void;
   defaults:{splashHeightIn:number;edgeProfile:string};
@@ -230,8 +232,7 @@ export function QuoteBetaMeasureGrid({pieces,editable,onSave,onAdvanced,defaults
       </div>)}
       {!pieces.length&&<p className="qmb-grid-empty">Add a piece, or leave this Area blank for now.</p>}
       <button type="button" className="qmb-grid-add" disabled={!editable||pieces.length>=500}
-        onClick={()=>onSave([...pieces,{...newTakeoffPiece(pieces.length+1),
-          splashHeightIn:defaults.splashHeightIn,edgeProfile:defaults.edgeProfile}])}>+ Add piece</button>
+        onClick={()=>{if(confirmAdd())onSave([...pieces,newTakeoffPiece(pieces.length+1,layoutQuantity,defaults)]);}}>+ Add piece</button>
     </div>
     <div className="qmb-grid-summary">
       <div><span>Top</span><strong>{number.format(totalTakeoffSf(pieces))} SF</strong></div>

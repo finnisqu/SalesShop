@@ -1,4 +1,8 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useQuoteColumnPreference} from '../lib/useQuoteColumnPreference';
+import {QuoteAreaFabricationDefaults} from './QuoteAreaFabricationDefaults';
+import {QuoteSinkFaucetFields} from './QuoteSinkFaucetFields';
+import {QuoteChargeMenu} from './QuoteChargeMenu';
+import {Fragment,useEffect,useRef,useState,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import type {Quote,QuoteLine,QuoteSection,QuoteTakeoffSink} from '../types/quote';
 import {quoteLineAmount,quoteTotal} from '../types/quote';
@@ -22,17 +26,20 @@ import {CalculatorDrawer} from './QuoteWorkTables';
 import {QuoteBulkActionPopover} from './QuoteBulkActionPopover';
 import {QuoteBulkAreaMaterials} from './QuoteBulkAreaMaterials';
 import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
-import {takeoffLayout} from '../services/quoteTakeoffHierarchy';
+import {takeoffLayout,takeoffLayoutBlocks} from '../services/quoteTakeoffHierarchy';
+import {projectAreaCost} from '../services/quoteAreaCost';
+import {QuoteReviewAreaCosts} from './QuoteReviewAreaCosts';
+import {summarizeQuoteInternalPricing} from '../services/quoteInternalPricing';
 import './quote-quick-areas.css';
 
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const amount=(v:number)=>currency.format(v);
 const sf=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
-type DetailKind='area'|'material'|'sf'|'price'|'sinks'|'specialty'|'total';
-type Detail={areaId:string|null;kind:DetailKind};
+export type DetailKind='area'|'material'|'sf'|'price'|'sinks'|'specialty'|'total'|'cost';
+export type Detail={areaId:string|null;kind:DetailKind};
 const detailName:Record<DetailKind,string>={
  area:'Area settings',material:'Stone selection',sf:'Square feet',
- price:'Material pricing',sinks:'Sinks',specialty:'Specialty charges',total:'Price breakdown',
+ price:'Material pricing',sinks:'Sinks',specialty:'Specialty charges',total:'Price breakdown',cost:'Private costs & margin',
 };
 /** Manual SF stays independent from measured pieces; customer quantity follows rounding. */
 function writeManualSf(quote:Quote,section:QuoteSection,value:number|undefined){
@@ -70,7 +77,7 @@ function writeStoneTotal(quote:Quote,section:QuoteSection,total:number|undefined
 }
 /** A single editable fee stays one existing quote line, never a duplicate charge. */
 function writeSingleChargeTotal(quote:Quote,line:QuoteLine,total:number|undefined){
- if(line.quantitySource?.syncMode==='live')return;
+ if(line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return;
  const store=useQuoteStore.getState();
  if(line.pricingMode==='quantity-rate'&&(line.quantity??0)>0){
   store.updateLine(quote.id,line.id,{
@@ -170,7 +177,7 @@ function AreaTitleCell({quote,area,onSelect,onEdit,onDuplicate,editable}:{
    onClick={()=>{setEditing(false);onEdit();}}>⋯</button>
  </div>;
 }
-function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,onNext}:{
+export function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,onNext}:{
  quote:Quote;detail:Detail;onClose:()=>void;onCalculator:(id:string|null)=>void;
  onNext:(kind:DetailKind)=>void;
  onTakeoffs:(id:string)=>void;onAdvanced:(id:string)=>void;
@@ -201,7 +208,7 @@ function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,on
  const addSink=()=>{
   if(!section)return;
   store.updateTakeoffSinks(quote.id,section.id,
-   [...(section.scope?.takeoffSinks??[]),newTakeoffSink()]);
+   [...(section.scope?.takeoffSinks??[]),newTakeoffSink(section.scope?.takeoffLayout?.quantity)]);
  };
  const patchSink=(sink:QuoteTakeoffSink,patch:Partial<QuoteTakeoffSink>)=>{
   if(!section)return;
@@ -245,7 +252,12 @@ function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,on
      }} onTouchCancel={()=>{sheetSwipeStart.current=null;}}><div><small>QUICK QUOTE · {title}</small><h2>{detailName[detail.kind]}</h2></div>
      <button type="button" className="qqs-panel-close" onClick={onClose}
       aria-label="Close editor">×</button></header>
+    {section&&<nav className="qqs-detail-nav" aria-label="Area editor sections">
+     {(['area','material','sf','price','sinks','specialty','cost'] as const).map(kind=><button type="button" key={kind} aria-pressed={detail.kind===kind}
+      onClick={()=>onNext(kind)}>{({area:'Area',material:'Stone',sf:'SF',price:'Selling',sinks:'Sinks',specialty:'Charges',cost:'Costs'})[kind]}</button>)}
+    </nav>}
     <div className="qqs-panel-body">
+     {detail.kind==='cost'&&<QuoteReviewAreaCosts quote={quote} areaId={section?.id??null}/>}
      {section&&detail.kind==='area'&&<>
       <label>Area name<QuoteInlineAreaName quote={quote} section={section}/></label>
       <label>Customer presentation
@@ -258,7 +270,8 @@ function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,on
         <option value="hidden">Hidden from customer</option>
        </select>
       </label>
-      <button type="button" className="qqs-secondary" onClick={()=>{onAdvanced(section.id);onClose();}}>
+      <QuoteAreaFabricationDefaults key={section.id} quote={quote} section={section}/>
+       <button type="button" className="qqs-secondary" onClick={()=>{onAdvanced(section.id);onClose();}}>
        Advanced Area settings ↗</button>
       <button type="button" className="qqs-secondary" disabled={!editable}
        onClick={()=>{if(store.duplicateArea(quote.id,section.id))onClose();}}>
@@ -305,7 +318,12 @@ function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,on
         ?<><p>Square feet is linked to {section.scope?.takeoffPieces?.length} measured piece(s).
          Edit their geometry in the Takeoffs tab to preserve calculation accuracy.</p>
          <button className="qqs-secondary" type="button"
-          onClick={()=>{onTakeoffs(section.id);onClose();}}>Edit measured pieces ↗</button></>
+          onClick={()=>{onTakeoffs(section.id);onClose();}}>Edit measured pieces ↗</button>
+          <button className="qqs-secondary" type="button" disabled={!editable} onClick={()=>{
+           if(window.confirm('Switch to manual square feet? Measured pieces will be removed; linked SF becomes a captured quantity. Undo is available.')){
+            store.detachTakeoff(quote.id,section.id);onClose();
+           }
+          }}>Switch to manual SF</button></>
         :<label>Manual billable SF
           <CommitNumber label={'Manual square feet for '+section.title}
            value={section.scope?.countertopSf??data?.billedSf} disabled={!editable}
@@ -371,6 +389,7 @@ function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,on
           disabled={!editable} onCommit={v=>patchSink(sink,{internalCostOverride:v})}/>
         </label>
        </div>
+       <QuoteSinkFaucetFields offsets={sink.faucetHoleOffsetsIn} disabled={!editable} onChange={offsets=>patchSink(sink,{faucetHoleOffsetsIn:offsets})}/>
        <div className="qqs-item-total">
         <label><input type="checkbox" disabled={!editable} checked={!!sink.includeInPricing&&!sink.excludedFromContract}
          onChange={e=>store.setTakeoffSinkCharge(quote.id,section.id,sink.id,e.target.checked)}/>
@@ -391,7 +410,7 @@ function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,on
      {(detail.kind==='specialty'||!section&&detail.kind==='total')&&<>
       <p>Specialty charges, products, freight and discounts. Each line remains independently editable.</p>
       {extras.map(line=><section key={line.id} className="qqs-item-card">
-       {line.otherReference&&<QuoteOtherLineFields
+       {line.otherReference&&!line.internalOnlyCost&&line.quantitySource?.syncMode!=='live'&&<QuoteOtherLineFields
         quoteId={quote.id} line={line} disabled={!editable}/>}
        {line.otherReference&&line.internalCost!==undefined&&
         <small className="qqs-catalog-source">Private total cost manually overridden</small>}
@@ -401,7 +420,7 @@ function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,on
        </label>
        <div className="qqs-two">
         <label>Pricing
-         <select disabled={!editable} value={line.pricingMode}
+         <select disabled={!editable||line.quantitySource?.syncMode==='live'||line.internalOnlyCost} value={line.pricingMode}
           onChange={e=>changeLine(line,{pricingMode:e.target.value as QuoteLine['pricingMode']})}>
           <option value="direct">Fixed total</option><option value="quantity-rate">Qty × rate</option>
           <option value="none">Notes only</option>
@@ -411,11 +430,11 @@ function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,on
         {line.pricingMode==='quantity-rate'&&<label>Quantity
          <CommitNumber label={'Quantity '+line.description} disabled={!editable||line.quantitySource?.syncMode==='live'}
           value={line.quantity} onCommit={v=>changeLine(line,{quantity:v})}/></label>}
-        <label>{line.pricingMode==='quantity-rate'?'Unit rate':'Amount'}
+        {line.pricingMode!=='none'&&<label>{line.pricingMode==='quantity-rate'?'Unit rate':'Amount'}
          <CommitNumber label={'Selling price '+line.description}
           value={line.pricingMode==='quantity-rate'?line.rate:line.amount} disabled={!editable}
-          onCommit={v=>changeLine(line,line.pricingMode==='quantity-rate'?{rate:v}:{amount:v})}/>
-        </label>
+          allowNegative={line.kind==='discount'} onCommit={v=>changeLine(line,line.pricingMode==='quantity-rate'?{rate:v}:{amount:v})}/>
+        </label>}
         <label>Private total cost
          <CommitNumber label={'Private total cost '+line.description} value={line.internalCost}
           disabled={!editable} onCommit={v=>changeLine(line,{internalCost:v})}/>
@@ -426,9 +445,10 @@ function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,on
             (line.unitCost??line.otherReference?.snapshot?.internalCost??0)*line.quantity)}</small>}
         </label>
        </div>
+       <label><input type="checkbox" checked={line.customerVisible&&!line.internalOnlyCost} disabled={!editable||line.internalOnlyCost} onChange={e=>changeLine(line,{customerVisible:e.target.checked})}/> Show on customer document</label>
        <div className="qqs-item-total">
         <label><input type="checkbox" checked={line.includeInTotal} disabled={!editable}
-         onChange={e=>changeLine(line,{includeInTotal:e.target.checked})}/> Include in price</label>
+         onChange={e=>changeLine(line,{includeInTotal:e.target.checked})}/> {line.internalOnlyCost?'Include in private estimate':'Include in price'}</label>
         <strong>{amount(line.includeInTotal?quoteLineAmount(line):0)}</strong>
        </div>
        {editable&&line.quantitySource?.syncMode!=='live'&&!line.takeoffSinkId&&<button type="button" className="qqs-remove-action"
@@ -438,7 +458,7 @@ function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdvanced,on
         }}>Delete line</button>}
       </section>)}
       <div className="qqs-inline-actions">
-       <button disabled={!editable} type="button" onClick={()=>addCharge()}>+ Charge</button>
+       <QuoteChargeMenu quote={quote} section={section}/>
        <button disabled={!editable} type="button" onClick={()=>addCharge('discount')}>+ Discount</button>
       </div>
      </>}
@@ -467,6 +487,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
  const [focus,setFocus]=useState('');
  const table=useRef<HTMLDivElement>(null);
  const [selected,setSelected]=useState<string[]>([]);
+ const [costColumns,setCostColumns]=useQuoteColumnPreference('areas-cost');
  const [bulkMaterialOpen,setBulkMaterialOpen]=useState(false);
  const [materialStatus,setMaterialStatus]=useState<{message:string;after?:Quote;undoEntry?:Quote}|null>(null);
  const [bulkRateOpen,setBulkRateOpen]=useState(false);
@@ -497,7 +518,9 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
   return()=>{document.removeEventListener('pointerdown',outside);
    document.removeEventListener('keydown',esc);};
  },[]);
- const areas=quote.sections.filter(section=>!isGeneralTakeoffSection(section));
+ const blocks=takeoffLayoutBlocks(quote.sections);
+ const areas=blocks.flatMap(b=>b.areas);
+ const layoutStarts=new Map(blocks.filter(b=>b.layout).map(b=>[b.areas[0].id,b]));
  const general=quickGeneralSummary(quote);
  const choose=(id:string,on:boolean)=>{
   setMaterialStatus(null);
@@ -529,7 +552,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
    mode==='hidden'?{customerVisible:false}:{customerVisible:true});
   if(count===selected.length)setSelected([]);
  };
- return <section className={'qqs-summary'+(!editable?' is-readonly':'')} aria-label="Quick Quote compact Area summary">
+ return <section className={'qqs-summary'+(!editable?' is-readonly':'')+(costColumns?' qqs-show-costs':'')} aria-label="Quick Quote compact Area summary">
    <QuoteMobileCellToolbar grid={table}/>
    <header className="qqs-summary-head">
     <div><h3>Areas</h3>
@@ -537,6 +560,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
      <span className="qqs-desktop-hint">{areas.length} {areas.length===1?'room':'rooms'} · click or type to edit · Tab/Enter to move</span>
      <span className="qqs-mobile-hint">{areas.length} {areas.length===1?'Area':'Areas'} · tap a cell to edit</span></div>
     <div className="qqs-inline-actions">
+     <button type="button" className="qqs-desktop-action" aria-pressed={costColumns} onClick={()=>setCostColumns(v=>!v)}>Cost columns</button>
      <button type="button" className="qqs-desktop-action" disabled={!editable} onClick={onCopyArea}>Copy Area</button>
      <button type="button" className="qqs-desktop-action" disabled={!editable} onClick={onLayouts}>Saved layouts</button>
      <button type="button" className="qqs-accent" disabled={!editable} onClick={onAddArea}>+ Area</button>
@@ -619,11 +643,13 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
       {['Area','Stone selection','Square feet','Material price',
        'Sinks price','Specialty price','Total price'].map((name,index)=>
        <div className={'qqs-cell'+(index===0?' qqs-pin-area':'')} key={name}>{name}</div>)}
+      {costColumns&&['Known cost','Margin'].map(name=><div className="qqs-cell qqs-cost-cell" key={name}>{name}</div>)}
     </div>
     {areas.map(area=>{
      const data=quickAreaSummary(quote,area);
      const expanded=expandedAreas.includes(area.id);
-     return <div className={'qqs-grid qqs-row'+(expanded?' is-expanded':'')} key={area.id}
+     const block=layoutStarts.get(area.id),cost=costColumns?projectAreaCost(quote,area):undefined;
+     return <Fragment key={area.id}>{block?.layout&&<div className="qqs-layout-heading"><strong>{block.layout.name} × {block.layout.quantity} units</strong><span>{amount(block.areas.reduce((sum,a)=>sum+quickAreaSummary(quote,a).total,0))}</span></div>}<div className={'qqs-grid qqs-row'+(expanded?' is-expanded':'')} key={area.id}
       id={'qqs-area-row-'+area.id} data-quick-grid-row={area.id} role="row">
       <div className="qqs-cell qqs-pin-check"><input type="checkbox" aria-label={'Select '+area.title}
        checked={selected.includes(area.id)} onChange={event=>choose(area.id,event.target.checked)}/></div>
@@ -664,7 +690,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
       {cell(area.id,'specialty','Specialty price for '+area.title,amount(data.specialtyPrice),
        !data.specialtyQuantity,false,(()=>{
         const line=data.specialty.length===1?data.specialty[0]:undefined;
-        if(!line||!line.includeInTotal||line.quantitySource?.syncMode==='live')return undefined;
+        if(!line||!line.includeInTotal||line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return undefined;
         return {value:data.specialtyPrice,disabled:!editable,allowNegative:line.kind==='discount',
          onCommit:(v:number|undefined)=>writeSingleChargeTotal(quote,line,v)};
        })())}
@@ -684,7 +710,9 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
         <path d="m9 18 6-6-6-6"/>
        </svg>
       </button>
-     </div>;
+      {cost&&<><div className="qqs-cell qqs-cost-cell"><button onClick={()=>open(area.id,'cost')} type="button">{amount(cost.totalKnownCost)}{!cost.complete?' · partial':''}</button></div>
+      <div className="qqs-cell qqs-cost-cell"><button onClick={()=>open(area.id,'cost')} type="button">{cost.marginPercent===undefined?'Incomplete':cost.marginPercent.toFixed(1)+'%'}</button></div></>}
+     </div></Fragment>;
     })}
     <div className={'qqs-grid qqs-row qqs-general'+(generalExpanded?' is-expanded':'')}
      id="qqs-general-row" data-quick-grid-row="general" role="row">
@@ -697,7 +725,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
      {cell('general','specialty','General charges',amount(general.total),!general.lines.length,
        false,(()=>{
         const line=general.lines.length===1?general.lines[0]:undefined;
-        if(!line||!line.includeInTotal||line.quantitySource?.syncMode==='live')return undefined;
+        if(!line||!line.includeInTotal||line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return undefined;
         return {value:general.total,disabled:!editable,allowNegative:line.kind==='discount',
          onCommit:(v:number|undefined)=>writeSingleChargeTotal(quote,line,v)};
        })())}
@@ -711,6 +739,7 @@ export function QuoteQuickAreaSummary({quote,onAddArea,onLayouts,onCopyArea,onTa
        <path d="m9 18 6-6-6-6"/>
       </svg>
      </button>
+     {costColumns&&<><div className="qqs-cell qqs-cost-cell"><button type="button" onClick={()=>open(null,'cost')}>{amount(summarizeQuoteInternalPricing(general.lines).knownInternalCost)}</button></div><div className="qqs-cell qqs-cost-cell">—</div></>}
     </div>
    </div>
    <footer className="qqs-summary-total"><span>Quote total</span><strong>{amount(quoteTotal(quote))}</strong></footer>

@@ -27,7 +27,7 @@ export function QuoteBetaMaterials({quote,section,editable,part='all',separateSi
   const materialSfCost=catalogCost.quotedCostPerSf??catalogCost.currentCatalogCostPerSf;
   const patchSink=(id:string,patch:Partial<QuoteTakeoffSink>)=>
     updateSinks(quote.id,section.id,sinks.map(s=>s.id===id?{...s,...patch}:s));
-  const addSink=()=>updateSinks(quote.id,section.id,[...sinks,newTakeoffSink()]);
+  const addSink=()=>updateSinks(quote.id,section.id,[...sinks,newTakeoffSink(section.scope?.takeoffLayout?.quantity)]);
   return <div className={'qmb-materials-sheet'+(separateSinkPricing?' qmb-sink-selling-separated':'')+(scopeOnly?' qmb-sink-scope-only':'')}>
     {part!=='sinks'&&<>
     {showHeading&&<div className="qmb-grid-toolbar">

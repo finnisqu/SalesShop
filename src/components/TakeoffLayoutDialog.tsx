@@ -38,7 +38,7 @@ export function TakeoffLayoutDialog({mode,onClose,onSave}:{
      {mode.kind==='quantity'?<div className="cad-lite-import-warning">
       <p>Rescales countertop piece totals and live-linked measured quantities in every Area of this layout. Sinks, fixed charges, manually priced quantities and slab overrides do not change. Review those separately.</p>
       <label className="cad-lite-import-match"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I will review unlinked quantities and charges.</label>
-     </div>:<p>New pieces default to the layout's repeat count. Takeoff row quantities represent the total for the job, not a second multiplier.</p>}
+     </div>:<p>New pieces and sinks default to the layout's repeat count. Takeoff row quantities represent the total for the job, not a second multiplier.</p>}
      {error&&<p role="alert" className="cad-lite-import-error">{error}</p>}
     </div>
     <footer><button type="button" onClick={onClose}>Cancel</button>

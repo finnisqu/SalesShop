@@ -6,7 +6,8 @@ import {useQuoteStore} from '../store/quoteStore';
 import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
 import {auditQuoteDraft} from '../services/quoteDraftAudit';
 import {isGeneralTakeoffSection} from '../services/quoteCustomerPresentation';
-import {newTakeoffPiece,newTakeoffSink,parseInches,takeoffPieceSf,takeoffPieceSplashSf,
+import {confirmMeasuredTakeoff} from '../services/quoteTakeoffEntry';
+import {newAreaTakeoffPiece,newTakeoffSink,parseInches,takeoffPieceSf,takeoffPieceSplashSf,
  totalBillableTakeoffSf,totalBillableMiterInches,roundedBillableTakeoffSf,takeoffPieceMiterInches} from '../services/quoteTakeoffsLite';
 import {calculateAreaCustomerPrice,projectAreaCost} from '../services/quoteAreaCost';
 import {savedAreaMultiplier} from '../services/quotePriceInput';
@@ -114,9 +115,9 @@ function ScopeRows({quote,section,general=false,view,showColumns=false,selected,
   {excluded?'↶ Restore':'Strike out'}</button>;
  const category=(label:string,count:number)=><div className="qwt-kind-head" role="row">
    <strong>{label}</strong><span>{count} {count===1?'item':'items'}</span></div>;
- const addPiece=()=>{if(id&&pieces.length<500)store.updateTakeoffPieces(quote.id,id,
-  [...pieces,newTakeoffPiece(pieces.length+1,section?.scope?.takeoffLayout?.quantity)]);};
- const addSink=()=>{if(id&&sinks.length<100)store.updateTakeoffSinks(quote.id,id,[...sinks,newTakeoffSink()]);};
+ const addPiece=()=>{if(id&&section&&editable&&pieces.length<500&&confirmMeasuredTakeoff(quote,section))store.updateTakeoffPieces(quote.id,id,
+  [...pieces,newAreaTakeoffPiece(section)]);};
+ const addSink=()=>{if(id&&section&&editable&&sinks.length<100)store.updateTakeoffSinks(quote.id,id,[...sinks,newTakeoffSink(section.scope?.takeoffLayout?.quantity)]);};
  const addCharge=(kind:'item'|'discount'|'material'|'sink'='item')=>store.addLine(quote.id,kind,id);
  const addSpecial=(type:NonNullable<QuoteLine['costCategory']>)=>{
   const lineId=store.addLine(quote.id,type==='tax'?'tax':type==='miter'?'rate':'item',id);

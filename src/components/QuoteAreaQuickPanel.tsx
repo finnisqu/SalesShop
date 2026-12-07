@@ -1,3 +1,4 @@
+import {confirmMeasuredTakeoff} from '../services/quoteTakeoffEntry';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {Quote} from '../types/quote';
@@ -118,15 +119,11 @@ export function QuoteAreaQuickPanel({quote,areaId,initialTab,onTab,onSelect,onCl
        </>}
        {initialTab==='measure'&&<QuoteBetaMeasureGrid
          pieces={section.scope?.takeoffPieces??[]} editable={editable}
+          layoutQuantity={section.scope?.takeoffLayout?.quantity} confirmAdd={()=>confirmMeasuredTakeoff(quote,section)}
          onSave={pieces=>updatePieces(quote.id,section.id,pieces)}
          onAdvanced={()=>onFull('measure')} defaults={defaults}
-         onSetDefaults={(next,applyAll)=>{
-           updateSection(quote.id,section.id,{scope:{...section.scope,
-             takeoffDefaultSplashHeightIn:next.splashHeightIn,
-             takeoffDefaultEdgeProfile:next.edgeProfile}});
-           if(applyAll)updatePieces(quote.id,section.id,(section.scope?.takeoffPieces??[])
-             .map(piece=>({...piece,splashHeightIn:next.splashHeightIn,edgeProfile:next.edgeProfile})));
-         }}/>}
+         onSetDefaults={(next,applyAll)=>{useQuoteStore.getState().setAreaFabricationDefaults(quote.id,section.id,next,
+           applyAll?(section.scope?.takeoffPieces??[]).map(p=>p.id):undefined);}}/>}
        {initialTab==='material'&&<QuoteBetaMaterials quote={quote} section={section}
          editable={editable} part="all" />}
        {initialTab==='pricing'&&<QuoteBetaDesktopPricing quote={quote}

@@ -13,17 +13,17 @@ type Editing={areaId:string|null;before:Quote;values:Record<string,string>};
 type Saved={after:Quote;entry:Quote};
 const groups:ReviewCostField['group'][]=['Core costs','Slab & production overrides','Charged sinks','Other priced work'];
 
-export function QuoteReviewAreaCosts({quote}:{quote:Quote}){
- return <ReviewAreaCosts quote={quote} key={quote.id}/>;
+export function QuoteReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
+ return <ReviewAreaCosts quote={quote} areaId={areaId} key={quote.id+':'+String(areaId)}/>;
 }
-function ReviewAreaCosts({quote}:{quote:Quote}){
+function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
  const [editing,setEditing]=useState<Editing|null>(null);
  const [saved,setSaved]=useState<Saved|null>(null);
  const [message,setMessage]=useState('');
  const [error,setError]=useState('');
  const undoEntry=useQuoteStore(s=>s.undoStacks[quote.id]?.at(-1));
  const editable=quoteIsCommerciallyEditable(quote)&&quote.documentType!=='pricing-schedule';
- const areas=quote.sections.filter(area=>!isGeneralTakeoffSection(area));
+ const areas=quote.sections.filter(area=>!isGeneralTakeoffSection(area)&&(areaId===undefined||area.id===areaId));
  const generalIds=new Set(quote.sections.filter(isGeneralTakeoffSection).map(s=>s.id));
  const general=summarizeQuoteInternalPricing(quote.lines.filter(line=>!line.sectionId||generalIds.has(line.sectionId)));
  const filedGeneral=reviewCostFields(quote,null);
@@ -99,6 +99,6 @@ function ReviewAreaCosts({quote}:{quote:Quote}){
     }
    }}>Undo cost edit</button>}</div>}
   {areas.map(row)}
-  {!!filedGeneral.length&&row(null)}
+  {(areaId===undefined||areaId===null)&&!!filedGeneral.length&&row(null)}
  </section>;
 }

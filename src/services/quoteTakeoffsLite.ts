@@ -117,8 +117,8 @@ export function roundedBillableTakeoffSf(pieces:QuoteTakeoffPiece[],
 export function totalBillableSplashLf(pieces:QuoteTakeoffPiece[]):number {
   return roundSf(pieces.reduce((acc,piece)=>acc+splashEdgeInches(piece,true),0)/12);
 }
-export function newTakeoffSink():QuoteTakeoffSink {
-  return {id:`sinktakeoff_${crypto.randomUUID()}`,category:'kitchen',name:'',count:1,
+export function newTakeoffSink(layoutQuantity=1):QuoteTakeoffSink {
+  return {id:`sinktakeoff_${crypto.randomUUID()}`,category:'kitchen',name:'',count:Number.isInteger(layoutQuantity)&&layoutQuantity>=1&&layoutQuantity<=maxPieceCount?layoutQuantity:1,
     includeInPricing:true,faucetHoleOffsetsIn:[0]};
 }
 /** Customer-facing material and fixture selections only. Never expose internal
@@ -275,11 +275,38 @@ export function patchQuoteTakeoffMaterial(
   };
 }
 
-export function newTakeoffPiece(index:number,layoutQuantity=1):QuoteTakeoffPiece {
+export function newTakeoffPiece(index:number,layoutQuantity=1,defaults?:{splashHeightIn?:number;edgeProfile?:string}):QuoteTakeoffPiece {
   void index;
   return {id:`takeoff_${crypto.randomUUID()}`,name:'',
     count:Number.isInteger(layoutQuantity)&&layoutQuantity>=1&&layoutQuantity<=maxPieceCount?layoutQuantity:1,
-    splashHeightIn:DEFAULT_SPLASH_HEIGHT_IN,edgeProfile:DEFAULT_EDGE_PROFILE};
+    splashHeightIn:defaults?.splashHeightIn??DEFAULT_SPLASH_HEIGHT_IN,edgeProfile:defaults?.edgeProfile??DEFAULT_EDGE_PROFILE};
+}
+/** All manual Add Piece entry points inherit the same Area defaults and total job quantity. */
+export function newAreaTakeoffPiece(section:QuoteSection):QuoteTakeoffPiece {
+ return newTakeoffPiece((section.scope?.takeoffPieces?.length??0)+1,section.scope?.takeoffLayout?.quantity,{
+  splashHeightIn:section.scope?.takeoffDefaultSplashHeightIn,edgeProfile:section.scope?.takeoffDefaultEdgeProfile,
+ });
+}
+/** Adding geometry intentionally replaces a handwritten SF source. Opening a view must not. */
+export function needsManualTakeoffConfirmation(quote:Quote,section:QuoteSection):boolean {
+ if(section.scope?.takeoffPieces?.length)return false;
+ return (section.scope?.countertopSf??0)>0||quote.lines.some(l=>l.sectionId===section.id&&
+  (l.quantitySource?.field==='countertopSf'&&l.quantitySource.syncMode!=='live'||l.kind==='material'&&l.pricingMode==='quantity-rate'&&l.unitLabel?.toUpperCase()==='SF')&&(l.quantity??0)>0);
+}
+/** Defaults and optional selected-piece updates are a single quote transaction.
+ * Independent splash edge heights and existing inclusion flags remain untouched. */
+export function patchAreaFabricationDefaults(quote:Quote,sectionId:string,
+ defaults:{splashHeightIn:number;edgeProfile:string},pieceIds?:readonly string[]):Quote {
+ const section=quote.sections.find(s=>s.id===sectionId);
+ const height=defaults.splashHeightIn,profile=defaults.edgeProfile.trim();
+ if(!section||!Number.isFinite(height)||height<0||height>120||!profile||profile.length>100)return quote;
+ const pieces=section.scope?.takeoffPieces;
+ const ids=new Set(pieceIds??[]);
+ if(ids.size&&(!pieces||[...ids].some(id=>!pieces.some(p=>p.id===id))))return quote;
+ const next={...quote,sections:quote.sections.map(s=>s.id===sectionId?{...s,scope:{...s.scope,
+  takeoffDefaultSplashHeightIn:height,takeoffDefaultEdgeProfile:profile}}:s)};
+ return ids.size&&pieces?patchQuoteTakeoff(next,sectionId,pieces.map(p=>ids.has(p.id)?
+  {...p,splashHeightIn:height,edgeProfile:profile}:p)):next;
 }
 export function takeoffOwnedScope(scope:QuoteAreaScope|undefined):boolean {
   return Array.isArray(scope?.takeoffPieces);

@@ -1,3 +1,5 @@
+import {confirmMeasuredTakeoff} from '../services/quoteTakeoffEntry';
+import {newAreaTakeoffPiece} from '../services/quoteTakeoffsLite';
 import { useEffect,useRef,useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuoteStore } from '../store/quoteStore';
@@ -7,7 +9,7 @@ import { SINK_CATEGORIES,SINK_CATEGORY_LABELS } from '../types/sink';
 import { quoteIsCommerciallyEditable } from '../services/quoteIntegrity';
 import {
   isValidTakeoffPiece,newTakeoffPiece,newTakeoffSink,parseInches,takeoffPieceTotalSf,
-  totalSplashLf,totalTakeoffSf,totalSplashSf,totalBillableTakeoffSf,takeoffOwnedScope,takeoffCustomerSpecs,
+  totalSplashLf,totalTakeoffSf,totalSplashSf,totalBillableTakeoffSf,roundedBillableTakeoffSf,takeoffOwnedScope,takeoffCustomerSpecs,
 } from '../services/quoteTakeoffsLite';
 import { quoteLinesTotal,type Quote, type QuoteSection, type QuoteTakeoffPiece, type QuoteTakeoffSink } from '../types/quote';
 
@@ -63,7 +65,7 @@ export function QuoteTakeoffsLite({quote,section,onClose}:{
   const splashLf=totalSplashLf(pieces);
   /** Existing Areas from the LF-only release must be explicitly recalculated. */
   const needsSplashMigration=owned && splashSf>0
-    && (section.scope?.takeoffSplashSf!==splashSf||section.scope?.countertopSf!==totalSf);
+    && (section.scope?.takeoffSplashSf!==splashSf||section.scope?.countertopSf!==roundedBillableTakeoffSf(pieces,section.scope?.billableSfRounding));
   const validCount=pieces.filter(isValidTakeoffPiece).length;
   const customerMode=section.customerDisplayMode==='summary'?'summary':'detail';
   const linkedSf=quote.lines.filter(l=>l.sectionId===section.id&&l.quantitySource?.field==='countertopSf'&&l.quantitySource.syncMode==='live');
@@ -76,9 +78,6 @@ export function QuoteTakeoffsLite({quote,section,onClose}:{
   useEffect(()=>{
     returnFocus.current=document.activeElement;
     dialog.current?.focus();
-    if(!section.scope?.takeoffPieces&&editable){
-      updatePieces(quote.id,section.id,[newTakeoffPiece(1,section.scope?.takeoffLayout?.quantity)]);
-    }
     const handle=(event:KeyboardEvent)=>{
       if(event.key==='Escape'){event.preventDefault();onClose();return;}
       if(event.key!=='Tab'||!dialog.current)return;
@@ -101,8 +100,8 @@ export function QuoteTakeoffsLite({quote,section,onClose}:{
   const patchPiece=(id:string,patch:Partial<QuoteTakeoffPiece>)=>
     savePieces(pieces.map(p=>p.id===id?{...p,...patch}:p));
   const addPiece=()=>{
-    if(pieces.length>=500)return;
-    savePieces([...pieces,newTakeoffPiece(pieces.length+1,section.scope?.takeoffLayout?.quantity)]);
+    if(!editable||pieces.length>=500||!confirmMeasuredTakeoff(quote,section))return;
+    savePieces([...pieces,newAreaTakeoffPiece(section)]);
     window.requestAnimationFrame(()=>dialog.current?.querySelector<HTMLInputElement>(
       '.qtl-pieces .qtl-piece:last-child .qtl-name input')?.focus());
   };
@@ -134,7 +133,7 @@ export function QuoteTakeoffsLite({quote,section,onClose}:{
         </div>}
         <section className="qtl-summary-strip" aria-label="Area measurements">
           <div><small>Countertops</small><strong>{sfFmt.format(topSf)} <em>SF</em></strong></div>
-          <div><small>4″ Splash</small><strong>{sfFmt.format(splashSf)} <em>SF</em></strong></div>
+          <div><small>Splash</small><strong>{sfFmt.format(splashSf)} <em>SF</em></strong></div>
           <div><small>Combined takeoff</small><strong>{sfFmt.format(totalSf)} <em>SF</em></strong></div>
           <div><small>Sinks</small><strong>{sinks.reduce((n,s)=>n+s.count,0)}</strong></div>
           <div><small>Area quote total</small><strong>{cash.format(areaPrice)}</strong></div>
@@ -143,7 +142,7 @@ export function QuoteTakeoffsLite({quote,section,onClose}:{
         <section className="qtl-panel qtl-pieces">
           <div className="qtl-section-title"><div><h3>Pieces</h3><p>Inches · optional name · check the exposed splash edges</p></div>
             <button type="button" onClick={()=>setHelp(p=>!p)} aria-expanded={help}>? Tips</button></div>
-          {help&&<p className="qtl-help">Top SF = length × width × count ÷ 144. Each checked 4″ splash adds (4 × the chosen edge length × count) ÷ 144 SF, included in the combined SF and linked quote quantity. Back uses length; left/right use width. Check only edges needing splash. Enter 25½, 25 1/2, or 25.5. Incomplete pieces count as zero.</p>}
+          {help&&<p className="qtl-help">Top SF = length × width × count ÷ 144. Each checked splash adds (height × the chosen edge length × count) ÷ 144 SF, included in the combined SF and linked quote quantity. Back uses length; left/right use width. Check only edges needing splash. Enter 25½, 25 1/2, or 25.5. Incomplete pieces count as zero.</p>}
           <div className="qtl-table-wrap" onKeyDown={event=>{
             // Spreadsheet-style entry: Enter moves to the next text/number cell.
             // Checkboxes and buttons retain their native Enter/Space behavior.
@@ -241,7 +240,7 @@ export function QuoteTakeoffsLite({quote,section,onClose}:{
           </div>
           {pendingPrice&&<p className="qtl-unpriced" role="status">A sink is marked for separate pricing but has no sell price yet.</p>}
           <button type="button" className="qtl-add" disabled={!editable||sinks.length>=100}
-            onClick={()=>updateSinks(quote.id,section.id,[...sinks,newTakeoffSink()])}>+ Add sink</button>
+            onClick={()=>updateSinks(quote.id,section.id,[...sinks,newTakeoffSink(section.scope?.takeoffLayout?.quantity)])}>+ Add sink</button>
           <p className="qtl-note">Sinks always appear in the area's scope. Checking <strong>Price separately</strong> adds a managed, priced quote row. Unchecked sinks add no extra charge—useful when your lump-sum price already includes them.</p>
         </section>
 
@@ -257,7 +256,7 @@ export function QuoteTakeoffsLite({quote,section,onClose}:{
           </div>}
           <div className="qtl-price-layout"><div>
             <strong className="qtl-price-measurement">{sfFmt.format(totalSf)} SF</strong>
-            <small>Countertops + 4″ splashes</small>
+            <small>Countertops + splashes</small>
           </div><TakeoffRatePicker quote={quote} rate={smartLine?.rate} disabled={!editable||validCount===0||!smartLine}
             onSelect={(value,reference)=>setRate(quote.id,section.id,value,reference)}/>
             <div><strong className="qtl-price-measurement">{cash.format(smartLine?.rate===undefined?0:totalSf*smartLine.rate)}</strong>

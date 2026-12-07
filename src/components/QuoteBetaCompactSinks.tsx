@@ -88,6 +88,6 @@ export function QuoteBetaCompactSinks({quote,section,editable,stage}:{
     })}
     {!sinks.length&&<p className="qmb-grid-empty">No sinks yet.</p>}
     <button type="button" className="qmb-grid-add" disabled={!editable||sinks.length>=100}
-      onClick={()=>update(quote.id,section.id,[...sinks,newTakeoffSink()])}>+ Add sink</button>
+      onClick={()=>update(quote.id,section.id,[...sinks,newTakeoffSink(section.scope?.takeoffLayout?.quantity)])}>+ Add sink</button>
   </div>;
 }

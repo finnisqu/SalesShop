@@ -1,3 +1,5 @@
+import {confirmMeasuredTakeoff} from '../services/quoteTakeoffEntry';
+import {newAreaTakeoffPiece} from '../services/quoteTakeoffsLite';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {createPortal} from 'react-dom';
 import {WorkspaceHeader} from './WorkspaceHeader';
@@ -333,10 +335,8 @@ function AreaWorkspace({quote,section,tab,setTab,goBack,onPricingOverview,onNext
     if(scroll&&tabs)scroll.scrollTo({top:tabs.offsetTop,behavior:'auto'});
   };
   const addFirstPiece=()=>{
-    if(!editable||pieces.length>=500)return;
-    savePieces([...pieces,{...newTakeoffPiece(pieces.length+1),
-      splashHeightIn:section.scope?.takeoffDefaultSplashHeightIn??4,
-      edgeProfile:section.scope?.takeoffDefaultEdgeProfile??'Flat'}]);
+    if(!editable||pieces.length>=500||!confirmMeasuredTakeoff(quote,section))return;
+    savePieces([...pieces,newAreaTakeoffPiece(section)]);
     chooseTab('measure');
   };
   return <div className="qmb-editor qmb-area-editor">
@@ -391,15 +391,12 @@ function AreaWorkspace({quote,section,tab,setTab,goBack,onPricingOverview,onNext
           <p>Set dimensions, sink models and additional work first. Set customer selling prices in Materials.</p></header>}
         <section className={desktopLab?'qmb-commerce-segment qmb-scope-pieces-container':''}>
         <QuoteBetaMeasureGrid pieces={pieces} editable={editable}
+        layoutQuantity={section.scope?.takeoffLayout?.quantity} confirmAdd={()=>confirmMeasuredTakeoff(quote,section)}
         onSave={savePieces} onAdvanced={()=>setAdvanced(true)}
         defaults={{splashHeightIn:section.scope?.takeoffDefaultSplashHeightIn??4,
           edgeProfile:section.scope?.takeoffDefaultEdgeProfile??'Flat'}}
-        onSetDefaults={(next,applyAll)=>{
-          updateSection(quote.id,section.id,{scope:{...section.scope,
-            takeoffDefaultSplashHeightIn:next.splashHeightIn,takeoffDefaultEdgeProfile:next.edgeProfile}});
-          if(applyAll)savePieces(pieces.map(piece=>({...piece,splashHeightIn:next.splashHeightIn,
-            edgeProfile:next.edgeProfile})));
-        }}/>
+        onSetDefaults={(next,applyAll)=>{useQuoteStore.getState().setAreaFabricationDefaults(quote.id,section.id,next,
+           applyAll?(section.scope?.takeoffPieces??[]).map(p=>p.id):undefined);}}/>
         </section>
         {desktopLab&&<>
           <InitialOpenDetails key={section.id+'-scope-sinks'} className="qmb-optional-commerce" aria-label="Scope sinks"

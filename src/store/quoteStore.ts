@@ -1,3 +1,4 @@
+import {patchAreaFabricationDefaults} from '../services/quoteTakeoffsLite';
 import {applyReviewCostEdits,type ReviewCostEdit} from '../services/quoteReviewCostEditing';
 import {planQuoteProductionBaseline,type ProductionBaselineRates} from '../services/quoteProductionBaseline';
 import {applyQuoteAreaMaterials,type AreaMaterialEdit} from '../services/quoteBulkAreaMaterials';
@@ -128,6 +129,7 @@ interface QuoteState {
   addTakeoffLayoutArea:(quoteId:string,layout:QuoteTakeoffLayout,areaName:string)=>boolean;
   changeTakeoffLayoutQuantity:(quoteId:string,layoutId:string,quantity:number)=>string|undefined;
   updateTakeoffPieces: (quoteId: string, sectionId: string, pieces: QuoteTakeoffPiece[]) => void;
+  setAreaFabricationDefaults:(quoteId:string,sectionId:string,defaults:{splashHeightIn:number;edgeProfile:string},pieceIds?:string[])=>void;
   updateTakeoffSinks: (quoteId: string, sectionId: string, sinks: QuoteTakeoffSink[]) => void;
   setTakeoffSinkCharge: (quoteId:string,sectionId:string,sinkId:string,include:boolean)=>void;
   selectTakeoffMaterial: (quoteId: string, sectionId: string, label: string, reference?: QuoteLineMaterialReference) => void;
@@ -668,6 +670,8 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
     // Live SF is owned by Takeoffs: a generic line editor cannot desynchronize
     // the measured square feet and the quote amount.
     const sourceLine=current.lines.find(l=>l.id===lineId);
+    if((patch.internalOnlyCost??sourceLine?.internalOnlyCost)===true)
+      patch={...patch,internalOnlyCost:true,pricingMode:'none',customerVisible:false};
     if(sourceLine?.quantitySource?.syncMode==='live'
       &&Object.prototype.hasOwnProperty.call(patch,'quantity'))return;
     const history = historyPatch(get(), quoteId, current);
@@ -1102,6 +1106,15 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
     if(result.quote===current)return;
     const history=historyPatch(get(),quoteId,current);
     const quotes=get().quotes.map(q=>q.id===quoteId?{...result.quote,updatedAt:now()}:q);
+    persist(quotes,get().activeQuoteId);set({quotes,...history});
+  },
+  setAreaFabricationDefaults:(quoteId,sectionId,defaults,pieceIds)=>{
+    const current=get().quotes.find(q=>q.id===quoteId);
+    if(!current||!quoteIsCommerciallyEditable(current))return;
+    const next=patchAreaFabricationDefaults(current,sectionId,defaults,pieceIds);
+    if(next===current)return;
+    const history=historyPatch(get(),quoteId,current);
+    const quotes=get().quotes.map(q=>q.id===quoteId?{...next,updatedAt:now()}:q);
     persist(quotes,get().activeQuoteId);set({quotes,...history});
   },
   updateTakeoffPieces: (quoteId, sectionId, pieces) => {

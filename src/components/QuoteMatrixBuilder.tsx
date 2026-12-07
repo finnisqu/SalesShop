@@ -1,3 +1,6 @@
+import {useQuoteColumnPreference} from '../lib/useQuoteColumnPreference';
+import {confirmMeasuredTakeoff} from '../services/quoteTakeoffEntry';
+import {newAreaTakeoffPiece} from '../services/quoteTakeoffsLite';
 import {useEffect,useRef,useState,type ReactNode,type KeyboardEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {PHONE_LAYOUT_QUERY} from '../lib/mobileViewport';
@@ -13,7 +16,7 @@ import {SINK_CATEGORIES,SINK_CATEGORY_LABELS} from '../types/sink';
 import {TakeoffMaterialCatalog,TakeoffSinkCatalog} from './TakeoffCatalogPickers';
 import {CalculatorDrawer} from './QuoteWorkTables';
 import type {QuoteScopeRowRef,QuoteScopeBulkOperation} from '../services/quoteScopeRowBatch';
-import {QuoteQuickAreaSummary} from './QuoteQuickAreaSummary';
+import {QuoteQuickAreaSummary,DetailPanel,type Detail} from './QuoteQuickAreaSummary';
 import {QuoteCompactTakeoffs} from './QuoteCompactTakeoffs';
 import {takeoffLayout,takeoffGroup} from '../services/quoteTakeoffHierarchy';
 import {QuoteReorderWorkspace} from './QuoteReorderWorkspace';
@@ -168,7 +171,7 @@ function SinkSummary({quote,section,kind,editable}:{quote:Quote;section:QuoteSec
   store.updateTakeoffSinks(quote.id,id,(section.scope?.takeoffSinks??[]).map(s=>s.id===first.id?{...s,...changes}:s));
  };
  const add=()=>store.updateTakeoffSinks(quote.id,id,[...(section.scope?.takeoffSinks??[]),
-  {...newTakeoffSink(),category:kind}]);
+  {...newTakeoffSink(section.scope?.takeoffLayout?.quantity),category:kind}]);
  return <>
   <div className="qmx-cell">{first?<SinkModel quote={quote} section={section} sink={first} editable={editable}/>:
    <button type="button" className="qmx-add-small" disabled={!editable} onClick={add}>+ Sink</button>}
@@ -248,7 +251,9 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
  const store=useQuoteStore.getState(),editable=quoteIsCommerciallyEditable(quote);
  const [subtab,setSubtab]=useState<'areas'|'takeoffs'>('areas');
  const [focusArea,setFocusArea]=useState<string|null>(null);
- const [advanced,setAdvanced]=useState(false);
+ const [advanced,setAdvanced]=useQuoteColumnPreference('takeoffs-technical');
+ const [legacyTechnical,setLegacyTechnical]=useState(false);
+ const [takeoffAreaDetail,setTakeoffAreaDetail]=useState<Detail|null>(null);
  const [moreOpen,setMoreOpen]=useState(false);
  const [reordering,setReordering]=useState(false);
  const moreRef=useRef<HTMLDivElement>(null);
@@ -274,7 +279,7 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
  const [destination,setDestination]=useState('');
  const areas=quote.sections.filter(s=>!isGeneralTakeoffSection(s));
  const general=quote.sections.find(isGeneralTakeoffSection)??null;
- useEffect(()=>{setSelected([]);setSubtab('areas');setAdvanced(false);setFocusArea(null);setReordering(false);},[quote.id]);
+ useEffect(()=>{setSelected([]);setSubtab('areas');setLegacyTechnical(false);setTakeoffAreaDetail(null);setFocusArea(null);setReordering(false);},[quote.id]);
  const selectedKeys=new Set(selected.map(keyOf));
  const choose=(ref:QuoteScopeRowRef,checked:boolean)=>setSelected(old=>checked?
   [...old.filter(x=>keyOf(x)!==keyOf(ref)),ref]:old.filter(x=>keyOf(x)!==keyOf(ref)));
@@ -285,15 +290,15 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
   {excluded?'Restore':'Strike out'}</button>;
  const addPiece=(id:string)=>{
   const section=quote.sections.find(s=>s.id===id);
-  if(!section)return;
+  if(!section||!editable||!confirmMeasuredTakeoff(quote,section))return;
   const existing=section.scope?.takeoffPieces??[];
-  store.updateTakeoffPieces(quote.id,id,[...existing,newTakeoffPiece(existing.length+1,quote.sections.find(s=>s.id===id)?.scope?.takeoffLayout?.quantity)]);
+  store.updateTakeoffPieces(quote.id,id,[...existing,newAreaTakeoffPiece(section)]);
  };
  const addSink=(id:string,kind:'kitchen'|'vanity'='kitchen')=>{
   const section=quote.sections.find(s=>s.id===id);
   if(!section)return;
   store.updateTakeoffSinks(quote.id,id,[...(section.scope?.takeoffSinks??[]),
-   {...newTakeoffSink(),category:kind}]);
+   {...newTakeoffSink(section.scope?.takeoffLayout?.quantity),category:kind}]);
  };
  const addCharge=(id:string|undefined,kind:'item'|'discount'='item')=>store.addLine(quote.id,kind,id);
  const addMiter=(id:string)=>{
@@ -349,6 +354,7 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
     {moreOpen&&!reordering&&<div className="qmx-mobile-overflow-menu" role="group" aria-label="Build Quote tools">
      <button type="button" disabled={!editable} onClick={()=>{setMoreOpen(false);setReordering(true);}}>☷ Reorder rows</button>
      <button type="button" aria-pressed={advanced} onClick={()=>{
+       setLegacyTechnical(false);
        if(subtab==='areas'){setSubtab('takeoffs');setAdvanced(true);}
        else setAdvanced(value=>!value);
        setMoreOpen(false);
@@ -357,12 +363,13 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
        setMoreOpen(false);if(areas[0])onAdvanced(areas[0].id);
      }}>Advanced fabrication</button>
      <button type="button" disabled={!editable} onClick={()=>{
-       setSubtab('takeoffs');setAdvanced(true);setMoreOpen(false);
+       setSubtab('takeoffs');setLegacyTechnical(false);setMoreOpen(false);
      }}>Specialty charges &amp; adjustments</button>
+     <button type="button" onClick={()=>{setSubtab('takeoffs');setLegacyTechnical(v=>!v);setMoreOpen(false);}}>{legacyTechnical?'Return to compact Takeoffs':'Legacy technical worksheet'}</button>
     </div>}
    </div>
    {subtab==='takeoffs'&&!reordering&&<button type="button" className="qmx-advanced-switch"
-    onClick={()=>setAdvanced(v=>!v)} aria-pressed={advanced}>
+    onClick={()=>{setLegacyTechnical(false);setAdvanced(v=>!v);}} aria-pressed={advanced&&!legacyTechnical}>
     {advanced?'✓ Technical columns':'Technical columns ›'}</button>}
    <strong>Quote {cash.format(quoteTotal(quote))}</strong>
   </nav>
@@ -370,10 +377,10 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
     onDone={()=>setReordering(false)} onCancel={()=>setReordering(false)}/>}
   {!reordering&&subtab==='areas'&&<QuoteQuickAreaSummary quote={quote} onAddArea={onAddArea}
     onLayouts={onLayouts} onCopyArea={onCopyArea} onAdvanced={onAdvanced} onTakeoffs={id=>{
-     setFocusArea(id);setSubtab('takeoffs');
+     setFocusArea(id);setSubtab('takeoffs');setLegacyTechnical(false);
     }}/>}
-  {!reordering&&subtab==='takeoffs'&&!advanced&&<QuoteCompactTakeoffs quote={quote} focusArea={focusArea} onAdvanced={onAdvanced}/>}
-  {!reordering&&subtab==='takeoffs'&&advanced&&
+  {!reordering&&subtab==='takeoffs'&&!legacyTechnical&&<QuoteCompactTakeoffs quote={quote} focusArea={focusArea} onAreaDetails={(areaId,kind)=>setTakeoffAreaDetail({areaId,kind:kind??'area'})} technical={advanced} onGeneralTakeoff={onGeneralTakeoff}/>}
+  {!reordering&&subtab==='takeoffs'&&legacyTechnical&&
   <section className="qmx-panel" aria-label="Takeoffs selections and pricing spreadsheet">
    <header className="qmx-panel-head"><div><h3>2 · Takeoffs, Selections &amp; Pricing</h3>
     <p>One measured piece, sink or charge per editable row. Exclusions preserve every measurement.</p></div>
@@ -567,6 +574,10 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
    <footer className="qmx-table-foot"><span>All geometry is kept when you strike out a row. Customer totals exclude struck-out lines.</span>
      <strong>Quote total {cash.format(quoteTotal(quote))}</strong></footer>
   </section>}
+  {takeoffAreaDetail&&<DetailPanel quote={quote} detail={takeoffAreaDetail} onClose={()=>setTakeoffAreaDetail(null)}
+    onTakeoffs={id=>{setFocusArea(id);setSubtab('takeoffs');}} onAdvanced={onAdvanced}
+    onNext={kind=>setTakeoffAreaDetail(current=>current?{...current,kind}:null)}
+    onCalculator={id=>{setTakeoffAreaDetail(null);setCalculator(id??'general');}}/>}
   {calculator!==null&&<CalculatorDrawer quote={quote}
    section={calculator==='general'?null:quote.sections.find(s=>s.id===calculator)??null}
    onClose={()=>setCalculator(null)} onAdvanced={onAdvanced}/>}

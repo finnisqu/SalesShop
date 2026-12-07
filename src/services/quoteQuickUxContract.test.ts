@@ -26,8 +26,8 @@ describe('Quick Quote guided workflow and compact table contract',()=>{
  it('uses Areas by default and does not stack the detailed table underneath',()=>{
   expect(builder).toContain("useState<'areas'|'takeoffs'>('areas')");
   expect(builder).toContain("subtab==='areas'&&<QuoteQuickAreaSummary");
-  expect(builder).toContain("subtab==='takeoffs'&&!advanced&&<QuoteCompactTakeoffs");
-  expect(builder).toContain("subtab==='takeoffs'&&advanced&&");
+  expect(builder).toContain("subtab==='takeoffs'&&!legacyTechnical&&<QuoteCompactTakeoffs");
+  expect(builder).toContain("subtab==='takeoffs'&&legacyTechnical&&");
  });
  it('keeps the compact seven-value-column summary with only checkbox and Area frozen',()=>{
   expect(areas).toContain("'Stone selection','Square feet','Material price'");

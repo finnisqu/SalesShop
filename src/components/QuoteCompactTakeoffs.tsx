@@ -1,9 +1,18 @@
+import {useQuoteColumnPreference} from '../lib/useQuoteColumnPreference';
+import type {DetailKind} from './QuoteQuickAreaSummary';
+import {QuoteChargeMenu} from './QuoteChargeMenu';
+import {QuoteSinkFaucetFields} from './QuoteSinkFaucetFields';
+import {QuoteAreaFabricationDefaults} from './QuoteAreaFabricationDefaults';
+import {QuoteRateLineFields} from './QuoteRateLineFields';
+import {QuoteOtherLineFields} from './QuoteOtherLineFields';
+import {confirmMeasuredTakeoff} from '../services/quoteTakeoffEntry';
+import {newAreaTakeoffPiece} from '../services/quoteTakeoffsLite';
 import {cadTakeoffSeamLabel} from '../services/cadTakeoffSeams';
 import {cadTakeoffEditScope,countMatchingCadLiteRows,type CadLiteTakeoffGroup} from '../services/cadLiteTakeoffImport';
 import {CadLiteTakeoffImportDialog} from './CadLiteTakeoffImportDialog';
 import {takeoffLayout,takeoffLayoutBlocks,takeoffGroup,takeoffPieceBlocks} from '../services/quoteTakeoffHierarchy';
 import {TakeoffLayoutDialog,type LayoutDialogMode} from './TakeoffLayoutDialog';
-import {useEffect,useRef,useState,type ReactNode,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from 'react';
+import {useEffect,useRef,useState,type ReactNode,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {createPortal} from 'react-dom';
 import type {Quote,QuoteSection,QuoteTakeoffPiece,QuoteTakeoffSink,QuoteLine,QuoteSplashEdge} from '../types/quote';
 import {quoteLineAmount,quoteLinesTotal} from '../types/quote';
@@ -250,6 +259,7 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
   .reduce((sum,item)=>sum+quoteLineAmount(item),0):0;
  const priceLabel=rowRef.kind==='splash'?(excluded?'Excluded':'Included with stone'):
   money.format(piece?allocatedPiecePrice:sink?sinkSellingPrice:line&&line.includeInTotal?quoteLineAmount(line):0);
+ const canDeleteLinked=editable&&line?.quantitySource?.syncMode==='live'&&['miterInches','splashLf'].includes(line.quantitySource.field)&&!line.takeoffSinkId;
  const canMove=canChangeRow&&(eligibleAreas.length>0||rowRef.kind==='line'&&!!currentAreaId);
  const toggleContract=()=>{
   if(!canChangeRow)return;
@@ -368,7 +378,9 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
          onChange={e=>patchPiece({name:e.target.value})}/></label>
         {section&&<PieceGroupField key={piece.id} piece={piece} pieces={section.scope?.takeoffPieces??[]}
          disabled={!editable||!currentCadScope(quote)} onSave={group=>patchPiece({takeoffGroup:group})}/>}
-        <label>Edge profile<input type="text" disabled={!editable} value={piece.edgeProfile??'Flat'}
+        <label>Length (in)<SmallInput alwaysInput label="Piece length" inches disabled={!editable} value={piece.lengthIn} commit={v=>patchPiece({lengthIn:v})}/></label>
+         <label>Width (in)<SmallInput alwaysInput label="Piece width" inches disabled={!editable} value={piece.widthIn} commit={v=>patchPiece({widthIn:v})}/></label>
+         <label>Edge profile<input type="text" disabled={!editable} value={piece.edgeProfile??'Flat'}
          onChange={e=>patchPiece({edgeProfile:e.target.value})}/></label>
         <label>Quantity<SmallInput alwaysInput label="Piece quantity" integer disabled={!editable}
          value={piece.count} commit={v=>{if(v!==undefined&&v>=1)patchPiece({count:v});}}/></label>
@@ -418,6 +430,7 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
         <label>Private unit cost<SmallInput alwaysInput label="Sink private unit cost" value={sink.internalCostOverride}
           disabled={!editable} commit={v=>patchSink({internalCostOverride:v})}/></label>
        </div>
+       <QuoteSinkFaucetFields offsets={sink.faucetHoleOffsetsIn} disabled={!editable} onChange={offsets=>patchSink({faucetHoleOffsetsIn:offsets})}/>
        <label className="qqt-check-label"><input type="checkbox" disabled={!editable}
          checked={sink.includeInPricing&&!sink.excludedFromContract}
          onChange={e=>store.setTakeoffSinkCharge(quote.id,section.id,sink.id,e.target.checked)}/>
@@ -426,23 +439,39 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
      {line&&<>
        <label>Description<input type="text" disabled={!editable} value={line.description}
         onChange={e=>patchLine({description:e.target.value})}/></label>
-       <label>Pricing method<select disabled={!editable} value={line.pricingMode}
-        onChange={e=>patchLine({pricingMode:e.target.value as QuoteLine['pricingMode']})}>
+       {editable&&line.rateReference&&line.quantitySource?.syncMode!=='live'&&!line.internalOnlyCost&&<QuoteRateLineFields quote={quote} line={line}/>}
+       {line.otherReference&&!line.internalOnlyCost&&line.quantitySource?.syncMode!=='live'&&<QuoteOtherLineFields quoteId={quote.id} line={line} disabled={!editable}/>}
+       <label>Pricing method<select disabled={!editable||line.quantitySource?.syncMode==='live'} value={line.internalOnlyCost?'internal-only':line.pricingMode}
+        onChange={e=>{
+         const mode=e.target.value;
+         if(mode==='internal-only'){
+          if(window.confirm('Absorb this cost privately? It will no longer add to the customer selling price.'))patchLine({internalOnlyCost:true,pricingMode:'none',customerVisible:false,includeInTotal:true});
+         }else patchLine({internalOnlyCost:false,pricingMode:mode as QuoteLine['pricingMode']});
+        }}>
         <option value="direct">Fixed price</option><option value="quantity-rate">Quantity × rate</option>
         <option value="none">Notes only</option>
+        <option value="internal-only">Absorbed cost (private)</option>
         {line.pricingMode==='slab-multiplier'&&<option value="slab-multiplier">Slab multiplier</option>}
        </select></label>
        <div className="qqt-two">
-        {line.pricingMode==='quantity-rate'&&<label>Quantity
+        {line.pricingMode==='quantity-rate'&&<><label>Quantity
          <SmallInput alwaysInput label="Charge quantity" disabled={!editable||line.quantitySource?.syncMode==='live'}
-          value={line.quantity} commit={v=>patchLine({quantity:v})}/></label>}
-        <label>{line.pricingMode==='quantity-rate'?'Unit rate':'Customer price'}
+          value={line.quantity} commit={v=>patchLine({quantity:v})}/></label>
+         <label>Unit<input value={line.unitLabel??''} disabled={!editable||line.quantitySource?.syncMode==='live'} onChange={e=>patchLine({unitLabel:e.target.value})}/></label></>}
+        {line.pricingMode!=='none'&&<label>{line.pricingMode==='quantity-rate'?'Unit rate':'Customer price'}
          <SmallInput alwaysInput label="Customer charge price" disabled={!editable}
           value={line.pricingMode==='quantity-rate'?line.rate:line.amount}
-          commit={v=>patchLine(line.pricingMode==='quantity-rate'?{rate:v}:{amount:v})}/></label>
-        <label>Private cost<SmallInput alwaysInput label="Private charge cost" disabled={!editable}
+          allowNegative={line.kind==='discount'} commit={v=>patchLine(line.pricingMode==='quantity-rate'?{rate:v}:{amount:v})}/></label>}
+        <label>Private unit cost<SmallInput alwaysInput label="Private charge unit cost" disabled={!editable}
+         value={line.unitCost} commit={v=>patchLine({unitCost:v})}/></label>
+        <label>Private total cost (override)<SmallInput alwaysInput label="Private charge cost" disabled={!editable}
          value={line.internalCost} commit={v=>patchLine({internalCost:v})}/></label>
        </div>
+       {line.quantitySource?.syncMode==='live'&&<small>Quantity follows measured {line.quantitySource.field==='miterInches'?'miter inches':line.quantitySource.field==='splashLf'?'splash length':'takeoff SF'}.</small>}
+       <label className="qqt-check-label"><input type="checkbox" checked={line.customerVisible&&!line.internalOnlyCost} disabled={!editable||line.internalOnlyCost}
+        onChange={e=>patchLine({customerVisible:e.target.checked})}/> Show on customer document</label>
+       <label className="qqt-check-label"><input type="checkbox" checked={line.includeInTotal} disabled={!editable}
+        onChange={e=>patchLine({includeInTotal:e.target.checked})}/> {line.internalOnlyCost?'Include in private estimate':'Include in selling total'}</label>
        {line.costCategory==='product'&&<div className="qqt-two">
         <label>Supplier<input type="text" disabled={!editable} value={line.supplierName??''}
          onChange={e=>patchLine({supplierName:e.target.value})}/></label>
@@ -459,7 +488,7 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
        <button type="button" disabled={!canChangeRow} onClick={()=>{
         onDuplicate();onClose();
        }}>⧉ {rowRef.kind==='splash'?'Duplicate parent':'Duplicate'}</button>
-       <button type="button" className="is-danger" disabled={!canChangeRow}
+       <button type="button" className="is-danger" disabled={!canChangeRow&&!canDeleteLinked}
         onClick={onDelete}>{rowRef.kind==='splash'?'Remove splash':'Delete row'}</button>
       </div>
       {canMove&&<div className="qqt-sheet-move">
@@ -479,8 +508,8 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
    </div>
   </div>,document.querySelector('.sales-app')??document.body);
 }
-export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
- quote:Quote;onAdvanced:(areaId:string)=>void;focusArea?:string|null;
+export function QuoteCompactTakeoffs({quote,onAreaDetails,focusArea,technical=false,onGeneralTakeoff}:{
+ quote:Quote;onAreaDetails:(areaId:string,kind?:DetailKind)=>void;focusArea?:string|null;technical?:boolean;onGeneralTakeoff?:()=>void;
 }){
  const store=useQuoteStore.getState(),editable=quoteIsCommerciallyEditable(quote);
  const list=useRef<HTMLDivElement>(null);
@@ -494,9 +523,12 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
  const [selected,setSelected]=useState<QuoteScopeRowRef[]>([]);
  const [target,setTarget]=useState('');
  const [moveOpen,setMoveOpen]=useState(false);
- const layoutBlocks=takeoffLayoutBlocks(quote.sections);
+ const [defaultsArea,setDefaultsArea]=useState<string|null>(null);
+ const [sellingColumns,setSellingColumns]=useQuoteColumnPreference('takeoffs-selling'),[costColumns,setCostColumns]=useQuoteColumnPreference('takeoffs-cost');
+ const generalMeasured=quote.sections.filter(isGeneralTakeoffSection);
+ const layoutBlocks=[...takeoffLayoutBlocks(quote.sections),...generalMeasured.map(area=>({layout:undefined,areas:[area],inconsistent:false}))];
  const areas=layoutBlocks.flatMap(block=>block.areas);
- useEffect(()=>{setSelected([]);setDetail(null);setMoveOpen(false);},[quote.id]);
+ useEffect(()=>{setSelected([]);setDetail(null);setMoveOpen(false);setDefaultsArea(null);},[quote.id]);
  const selectedKeys=new Set(selected.map(key));
  const canDuplicateSelection=selected.every(ref=>ref.kind!=='line'||(()=>{
   const line=quote.lines.find(item=>item.id===ref.id);
@@ -516,8 +548,10 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
     store.bulkScopeRows(quote.id,refs,isExcluded?'restore':'exclude');
    }}>
    {isExcluded?'Restore':'Include ✓'}</button>;
- const addPiece=(section:QuoteSection)=>store.updateTakeoffPieces(quote.id,section.id,
-  [...(section.scope?.takeoffPieces??[]),newTakeoffPiece((section.scope?.takeoffPieces?.length??0)+1,takeoffLayout(section)?.quantity)]);
+ const addPiece=(section:QuoteSection)=>{
+  if(!editable||!confirmMeasuredTakeoff(quote,section))return;
+  store.updateTakeoffPieces(quote.id,section.id,[...(section.scope?.takeoffPieces??[]),newAreaTakeoffPiece(section)]);
+ };
  const cadScope=useAuthStore(auth=>cadScopeFor(auth,quote.ownerUserId));
  const cadPerspective=useRolePerspectiveStore(state=>Boolean(state.activePerspective));
  const cadEditable=editable&&!!cadScope&&!cadPerspective;
@@ -541,10 +575,11 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
    if(appendFlat){
     if(!destination||isGeneralTakeoffSection(destination)||groups.length!==1||groups[0].layout)
      return 'The target Area is unavailable. Import the file as new Areas instead.';
+    if(!confirmMeasuredTakeoff(live,destination))return 'Import cancelled; manual measurements retained.';
     const existing=destination.scope?.takeoffPieces??[],group=groups[0];
     if(countMatchingCadLiteRows(group.rows,existing)>0&&!acknowledgeMatches)
      return 'Matching pieces now exist. Review them before adding.';
-    const rows=group.rows.map((row,index)=>({...newTakeoffPiece(existing.length+index+1),...row}));
+    const rows=group.rows.map((row,index)=>({...newTakeoffPiece(existing.length+index+1,1,{splashHeightIn:destination.scope?.takeoffDefaultSplashHeightIn,edgeProfile:destination.scope?.takeoffDefaultEdgeProfile}),...row}));
     store.updateTakeoffPieces(live.id,destination.id,[...existing,...rows]);
     const saved=useQuoteStore.getState().quotes.find(q=>q.id===live.id)?.sections
      .find(s=>s.id===destination.id)?.scope?.takeoffPieces??[];
@@ -574,7 +609,7 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
    setImportStatus({quoteId:live.id,message:'CAD Lite import undone.'});
  };
  const addSink=(section:QuoteSection)=>store.updateTakeoffSinks(quote.id,section.id,
-  [...(section.scope?.takeoffSinks??[]),newTakeoffSink()]);
+  [...(section.scope?.takeoffSinks??[]),newTakeoffSink(section.scope?.takeoffLayout?.quantity)]);
  const addLine=(section:QuoteSection|null)=>store.addLine(quote.id,'item',section?.id);
  const setPiece=(section:QuoteSection,piece:QuoteTakeoffPiece,changes:Partial<QuoteTakeoffPiece>)=>
   store.updateTakeoffPieces(quote.id,section.id,(section.scope?.takeoffPieces??[])
@@ -597,7 +632,7 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
   const section=quote.sections.find(s=>s.id===ref.sectionId);
   if(ref.kind==='line'){
    const line=quote.lines.find(l=>l.id===ref.id);
-   if(!line||line.quantitySource?.syncMode==='live'||line.takeoffSinkId)return;
+   if(!line||line.takeoffSinkId||line.quantitySource?.syncMode==='live'&&!['miterInches','splashLf'].includes(line.quantitySource.field))return;
    if(window.confirm('Delete this charge? You can Undo.'))store.deleteLine(quote.id,line.id);
    return;
   }
@@ -615,10 +650,10 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
   }
  };
  const setChargeTotal=(line:QuoteLine,total:number|undefined)=>{
-  if(line.quantitySource?.syncMode==='live')return;
+  if(line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return;
   if(line.pricingMode==='quantity-rate'&&(line.quantity??0)>0)
    store.updateLine(quote.id,line.id,{rate:total===undefined?undefined:
-    Math.round(total/(line.quantity??1)*10000)/10000,rateReference:undefined});
+    Math.round(total/(line.quantity??1)*10000)/10000});
   else store.updateLine(quote.id,line.id,{pricingMode:'direct',amount:total,rate:undefined});
  };
  const apply=(operation:QuoteScopeBulkOperation)=>{
@@ -629,10 +664,54 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
   const targetId=target==='general'?undefined:target;
   const valid=operation!=='move'||target==='general'
    ?operation!=='move'||selected.every(r=>r.kind==='line')
-   :areas.some(s=>s.id===target);
+   :areas.some(s=>s.id===target&&!isGeneralTakeoffSection(s));
   if(!valid)return;
   store.bulkScopeRows(quote.id,selected,operation,targetId);
   setSelected([]);
+ };
+ const areaById=new Map(quote.sections.map(a=>[a.id,a]));
+ const lineById=new Map(quote.lines.map(l=>[l.id,l]));
+ const pieceById=new Map(quote.sections.flatMap(a=>(a.scope?.takeoffPieces??[]).map(p=>[a.id+':'+p.id,p] as const)));
+ const sinkById=new Map(quote.sections.flatMap(a=>(a.scope?.takeoffSinks??[]).map(s=>[a.id+':'+s.id,s] as const)));
+ const optionalHeaders=[
+  ...(technical?['Edge profile','Splash edges','Miter (IN)','Seams / holes']:[]),
+  ...(sellingColumns?['Unit','Sell / unit']:[]),
+  ...(costColumns?['Private unit cost','Private total cost']:[]),
+ ];
+ const expandedColumns=(ref:QuoteScopeRowRef,edit:()=>void)=>{
+  const area=areaById.get(ref.sectionId??''),piece=pieceById.get(ref.sectionId+':'+ref.id),
+   sink=sinkById.get(ref.sectionId+':'+ref.id),line=lineById.get(ref.id);
+  const top=ref.kind==='piece'?piece:undefined;
+  const splashRow=ref.kind==='splash'&&ref.edge&&piece;
+  const detailButton=(label:string,value:string)=><button type="button" className="qqt-column-detail" aria-label={label} onClick={edit}>{value}</button>;
+  const miter=top?takeoffPieceMiterInches(top):undefined;
+  const splashEdges=top?(['backsplash','leftSplash','rightSplash'] as const).map((key,i)=>top[key]?['B','L','R'][i]:null).filter(Boolean).join(' · '):'';
+  const rate=sink?.unitPrice??line?.rate;
+  const unit=sink?'EA':line?.unitLabel??line?.rateReference?.snapshot?.unit;
+  const unitCost=sink?(sink.internalCostOverride??sink.sinkReference?.snapshot?.internalCost)
+   :line?.unitCost??line?.otherReference?.snapshot?.internalCost;
+  const totalCost=sink?(unitCost===undefined?undefined:unitCost*sink.count):
+   line?(line.internalCost??(unitCost===undefined||line.quantity===undefined?undefined:unitCost*line.quantity)):undefined;
+  const editRate=(value:number|undefined)=>{
+   if(!editable)return;
+   if(sink&&area)setSink(area,sink,{unitPrice:value});
+   else if(line)store.updateLine(quote.id,line.id,{rate:value});
+  };
+  const cells:ReactNode[]=[];
+  if(technical)cells.push(
+   top?detailButton('Edit edge profile for '+top.name,top.edgeProfile??'Flat'):'—',
+   top?detailButton('Edit splash edges for '+top.name,splashEdges||'Add edges'):splashRow?ref.edge:'—',
+   top?detailButton('Edit miter edges for '+top.name,miter?sf.format(miter)+' IN':'Add edges'):'—',
+   sink?detailButton('Edit faucet holes for '+sink.name,(sink.faucetHoleOffsetsIn??[0]).length+' holes'):
+    top?.cadSeams?detailButton('View CAD seams for '+top.name,top.cadSeams.seams.length+' seams'):'—',
+  );
+  if(sellingColumns)cells.push(unit??(piece?'SF':'—'),
+   sink||line?.pricingMode==='quantity-rate'?<SmallInput label={'Selling unit rate '+ref.id} value={rate}
+    disabled={!editable||!!line?.internalOnlyCost} commit={editRate} allowNegative={line?.kind==='discount'}/>:top&&area?<button type="button" className="qqt-column-detail" onClick={()=>onAreaDetails(area.id,'price')}>Area price</button>:'—');
+  if(costColumns)cells.push(
+   sink||line?detailButton('Edit unit cost '+ref.id,unitCost===undefined?'Unknown':money.format(unitCost)):top&&area?<button type="button" className="qqt-column-detail" onClick={()=>onAreaDetails(area.id,'cost')}>Area cost</button>:'—',
+   sink||line?detailButton('Edit total cost '+ref.id,totalCost===undefined?'Unknown':money.format(totalCost)):'—');
+  return cells.map((cell,i)=><div className="qqt-cell qqt-optional-cell" key={i}>{cell}</div>);
  };
  const row=(ref:QuoteScopeRowRef,area:string,description:ReactNode,qty:ReactNode,length:ReactNode,
   width:ReactNode,sfValue:ReactNode,price:ReactNode,excluded:boolean,edit:()=>void,issue=false,
@@ -662,6 +741,7 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
      aria-label={'Delete '+area+' '+ref.kind} title="Delete row (Undo available)"
      onClick={remove}>×</button>
    </div>
+   {expandedColumns(ref,edit)}
   </div>;
  const mobileColumnHeader=(groupLabel:string)=>
   <div className="qqt-mobile-header qqt-workbook-grid" role="row"
@@ -671,13 +751,16 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
      aria-label={heading||(index===0?'Select':'More options')}>{heading||(
       index===5?<span aria-hidden="true">⋯</span>:null)}</div>)}
   </div>;
- return <section className="qqt-workspace" aria-label="Takeoffs spreadsheet">
+ return <section className={'qqt-workspace'+(optionalHeaders.length?' qqt-has-optional':'')} style={{'--qqt-extra-count':optionalHeaders.length} as CSSProperties} aria-label="Takeoffs spreadsheet">
   <QuoteMobileCellToolbar grid={list}/>
   <header className="qqt-heading">
    <div className="qqt-heading-instructions"><h3>Takeoffs</h3>
     <span className="qqt-desktop-hint">Click, type or paste to edit · Tab/Enter to move · pencil for more</span>
     <span className="qqt-mobile-hint">Tap a cell to edit · ⋯ for options</span></div>
-   <button className="qqt-desktop-advanced" type="button" onClick={()=>areas[0]&&onAdvanced(areas[0].id)}>Advanced fabrication ↗</button>
+   <div className="qqt-column-choices" role="group" aria-label="Additional takeoff columns">
+    <button type="button" aria-pressed={sellingColumns} onClick={()=>setSellingColumns(v=>!v)}>Selling columns</button>
+    <button type="button" aria-pressed={costColumns} onClick={()=>setCostColumns(v=>!v)}>Cost columns</button>
+   </div>
   </header>
    <div className="qqt-hierarchy-tools" role="group" aria-label="Layout and CAD import tools">
     <button type="button" disabled={!cadEditable} onClick={()=>{if(cadScope&&cadEditable)setCadImport({quoteId:quote.id,scope:cadScope});}}>Import CAD Lite</button>
@@ -728,6 +811,7 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
    <div className="qqt-header qqt-grid">
     {['','Area','Piece / Item','Qty','Length (in)','Width (in)','Square feet','Selling price','Contract','Actions']
      .map((h,i)=><div key={i} className="qqt-cell">{h}</div>)}
+    {optionalHeaders.map(h=><div key={h} className="qqt-cell qqt-optional-cell">{h}</div>)}
    </div>
    {layoutBlocks.map(block=><div key={block.layout?.id??block.areas[0].id} className={block.layout?'qqt-layout-block':'qqt-standalone-area'}>
     {block.layout&&<div className="qqt-layout-heading">
@@ -743,20 +827,24 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
     const pieces=section.scope?.takeoffPieces??[],sinks=section.scope?.takeoffSinks??[];
     const summary=quickAreaSummary(quote,section);
     const primary=summary.primary;
-    const otherLines=summary.specialty;
+    const otherLines=[...summary.specialty,...summary.sinkLines.filter(l=>!l.takeoffSinkId)];
     const pieceTotal=summary.measuredSf;
     return <div className="qqt-area-block" key={section.id} data-area-id={section.id}>
      <div className="qqt-group">
       <div className="qqt-area-identity"><strong>{section.title}</strong>
        <span>{sf.format(summary.measuredSf)} SF</span></div>
       <div className="qqt-area-actions">
+       <button type="button" onClick={()=>onAreaDetails(section.id)} title="Edit Area settings, material, costs and charges">Area details</button>
+       <button type="button" aria-expanded={defaultsArea===section.id} onClick={()=>setDefaultsArea(old=>old===section.id?null:section.id)}>Defaults</button>
        <button disabled={!editable} type="button" onClick={()=>addPiece(section)}>+ Piece</button>
-       <button disabled={!cadEditable} type="button" onClick={()=>{if(cadScope&&cadEditable)setCadImport({quoteId:quote.id,sectionId:section.id,scope:cadScope});}}>Import CAD Lite</button>
+       {!isGeneralTakeoffSection(section)&&<button disabled={!cadEditable} type="button" onClick={()=>{if(cadScope&&cadEditable)setCadImport({quoteId:quote.id,sectionId:section.id,scope:cadScope});}}>Import CAD Lite</button>}
        <button disabled={!editable} type="button" onClick={()=>addSink(section)}>+ Sink</button>
-       <button disabled={!editable} type="button" onClick={()=>addLine(section)}>+ Charge</button>
+       <QuoteChargeMenu quote={quote} section={section} onAdded={id=>setDetail({areaId:section.id,id,kind:'line'})}/>
        <button disabled={!editable} type="button" title="Duplicate this Area"
         onClick={()=>store.duplicateArea(quote.id,section.id)}>⧉ Area</button>
       </div><strong className="qqt-area-price">{money.format(summary.total)}</strong></div>
+     {defaultsArea===section.id&&<QuoteAreaFabricationDefaults key={section.id} quote={quote} section={section}
+      selectedIds={selected.filter(r=>r.kind==='piece'&&r.sectionId===section.id).map(r=>r.id)}/>}
      {mobileColumnHeader(section.title)}
      {takeoffPieceBlocks(pieces).map((pieceBlock,index)=><div className="qqt-piece-block" key={pieceBlock.group?.id??'ungrouped'}>
       {pieceBlock.group?<div className="qqt-piece-group-heading"><small>GROUP</small><strong>{pieceBlock.group.name}</strong><span>{pieceBlock.pieces.length} piece(s)</span></div>:
@@ -827,7 +915,7 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
          :line.quantity??1,
         '—','—','—',
         <SmallInput label={'Charge selling total '+line.id} value={line.includeInTotal?quoteLineAmount(line):0}
-         disabled={!editable||line.quantitySource?.syncMode==='live'||!line.includeInTotal}
+         disabled={!editable||line.quantitySource?.syncMode==='live'||!line.includeInTotal||line.internalOnlyCost||line.pricingMode==='none'}
          allowNegative={line.kind==='discount'} commit={v=>setChargeTotal(line,v)}/>,
         !line.includeInTotal,
         ()=>setDetail({areaId:section.id,id:line.id,kind:'line'}),false,
@@ -840,10 +928,10 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
    })}</div>)}
    <div className="qqt-area-block"><div className="qqt-group qqt-general-group">
     <strong>General</strong><span>Project-wide charges and adjustments</span>
-    <div><button type="button" disabled={!editable} onClick={()=>addLine(null)}>+ Charge</button></div></div>
+    <div><QuoteChargeMenu quote={quote} onAdded={id=>setDetail({areaId:null,id,kind:'line'})}/></div></div>
     {mobileColumnHeader('General')}
     {quote.lines.filter(line=>!line.sectionId||
-     !quote.sections.some(s=>s.id===line.sectionId)||quote.sections.some(s=>s.id===line.sectionId&&isGeneralTakeoffSection(s)))
+     !quote.sections.some(s=>s.id===line.sectionId)||quote.sections.some(s=>s.id===line.sectionId&&isGeneralTakeoffSection(s)&&!generalMeasured.some(a=>a.id===s.id)))
      .map(line=>{
       const ref:QuoteScopeRowRef={kind:'line',id:line.id,sectionId:line.sectionId};
       return row(ref,'General',
@@ -856,7 +944,7 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
         :line.quantity??1,
        '—','—','—',
        <SmallInput label={'General charge selling total '+line.id} value={line.includeInTotal?quoteLineAmount(line):0}
-        disabled={!editable||line.quantitySource?.syncMode==='live'||!line.includeInTotal}
+        disabled={!editable||line.quantitySource?.syncMode==='live'||!line.includeInTotal||line.internalOnlyCost||line.pricingMode==='none'}
         allowNegative={line.kind==='discount'} commit={v=>setChargeTotal(line,v)}/>,
        !line.includeInTotal,()=>setDetail({areaId:null,id:line.id,kind:'line'}),false,
        ()=>deleteRow(ref),line.quantitySource?.syncMode==='live'||line.takeoffSinkId

@@ -93,7 +93,7 @@ describe('Catalog to Quote worktable and cloud parity',()=>{
   expect(beta).toContain('Preserve the frozen source snapshot when overriding selling.');
   expect(beta).toContain("line.otherReference&&<QuoteOtherLineFields");
   expect(audit).toContain('updateLine(quote.id,line.id,{rate:n})');
-  expect(summary).toContain('line.otherReference&&<QuoteOtherLineFields');
+  expect(summary).toContain("line.otherReference&&!line.internalOnlyCost&&line.quantitySource?.syncMode!=='live'&&<QuoteOtherLineFields");
   expect(summary).toContain("Calculated from Catalog");
   expect(summary).not.toContain("rateReference:undefined,");
   expect(ratePicker).toContain('quoteRateSourcePatch(line,nextSnapshot)');
