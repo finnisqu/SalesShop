@@ -39,12 +39,12 @@ test('compact quote exposes fabrication and charge details without changing exis
  await kitchen.getByLabel('Default edge profile').fill('Ogee');
  await kitchen.getByRole('button',{name:'Set defaults',exact:true}).click();
  await kitchen.getByRole('button',{name:'Defaults',exact:true}).click();
- await kitchen.getByRole('button',{name:/More options for Kitchen sink sink/}).click();
+ await kitchen.getByRole('button',{name:info.project.name==='desktop-1280'?'More settings for Kitchen sink':'More options for Kitchen sink sink',exact:true}).click();
  const detail=page.locator('.qqt-overlay').getByRole('dialog');
  await detail.getByRole('button',{name:'4″ spread'}).click();
  await detail.getByRole('button',{name:'Close line details'}).click();
  expect((await state()).sections.find((s:any)=>s.id===area).scope.takeoffSinks[0].faucetHoleOffsetsIn).toEqual([-2,0,2]);
- await kitchen.getByRole('button',{name:/More options for Kitchen piece top/}).click();
+ await kitchen.getByRole('button',{name:info.project.name==='desktop-1280'?'More settings for Kitchen piece':'More options for Kitchen piece top',exact:true}).click();
  await detail.getByRole('checkbox',{name:'Front',exact:true}).check();
  await detail.getByRole('button',{name:'Close line details'}).click();
  await kitchen.getByRole('button',{name:'More charge types for Kitchen'}).click();
