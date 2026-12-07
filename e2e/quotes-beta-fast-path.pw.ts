@@ -19,9 +19,20 @@ test('Quick Quote Details flows into unified Area tables, strike-through and cal
   // Details no longer creates Areas directly. Advance into the unified builder.
   await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
   await expect(beta.getByRole('navigation',{name:'Build Quote views'})).toBeVisible();
-  await expect(beta.locator('.qqs-mobile-empty')).toBeVisible();
-  await beta.getByRole('button',{name:/Add an Area/}).first().click();
-  await expect(beta.locator('.qqs-row:not(.qqs-general)')).toHaveCount(1);
+  await expect(beta.locator('.qqt-empty-project')).toBeVisible();
+  const nav=beta.getByRole('navigation',{name:'Build Quote views'});
+  await nav.getByRole('button',{name:'+ Area',exact:true}).click();
+  const area=beta.locator('.qqt-area-block[data-area-id]');
+  await expect(area).toHaveCount(1);
+  await area.getByRole('button',{name:/^Edit Manual square feet for /}).click();
+  const sf=area.getByRole('textbox',{name:/^Manual square feet for /});
+  await sf.fill('30');
+  await sf.press('Enter');
+  await area.getByRole('button',{name:/^Edit Material selling total for /}).click();
+  const sell=area.getByRole('textbox',{name:/^Material selling total for /});
+  await sell.fill('1800');
+  await sell.press('Enter');
+  await expect(area.locator('.qqt-area-price')).toHaveText('$1,800.00');
   await expect(beta.getByRole('button',{name:/Continue to Pricing Review/})).toBeVisible();
   // This stage is still internal; no send or issue dialog may open automatically.
   await expect(beta.getByRole('dialog',{name:'Review and issue quote'})).toHaveCount(0);
