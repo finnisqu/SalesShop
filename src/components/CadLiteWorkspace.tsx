@@ -1,7 +1,30 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {CAD_LITE_DEV_URL,cadLiteEmbedAllowed} from '../services/cadLiteWorkspace';
+import {CadLiteTransferDialog} from './CadLiteTransferDialog';
+import {CAD_DEV_ORIGIN,SALES_SHOP_ORIGINS,TAKEOFF_INIT,TAKEOFF_REQUEST,isCadTakeoffReady,
+ parseCadTakeoffTransfer,trustedCadSource,type CadTakeoffTransfer} from '../services/cadLiteTakeoffBridge';
+import {cadTakeoffEditScope} from '../services/cadLiteTakeoffImport';
+import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
+import {useAuthStore} from '../store/authStore';
+import {useRolePerspectiveStore} from '../store/rolePerspectiveStore';
+import {useQuoteStore} from '../store/quoteStore';
+import {useNavigationStore} from '../store/navigationStore';
+import type {Quote} from '../types/quote';
 import './cad-lite-workspace.css';
+
+function ownQuoteScope(auth:ReturnType<typeof useAuthStore.getState>,ownerUserId:string|undefined){
+ return cadTakeoffEditScope({mode:auth.mode,ready:auth.ready,userId:auth.user?.id,organizationId:auth.organizationId,
+  ownerUserId,teamRole:auth.teamRole,teamDepartment:auth.teamDepartment});
+}
+function destinationAllowed(quote:Quote,scope:string){
+ return quote.documentType!=='pricing-schedule'&&quoteIsCommerciallyEditable(quote)&&
+  ownQuoteScope(useAuthStore.getState(),quote.ownerUserId)===scope;
+}
+function currentScope(){
+ const auth=useAuthStore.getState();
+ return useRolePerspectiveStore.getState().activePerspective?null:ownQuoteScope(auth,auth.user?.id);
+}
 
 type CadLiteWorkspaceProps={
   active:boolean;
@@ -14,6 +37,71 @@ export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWo
   const canEmbed=typeof window!=='undefined'&&
     cadLiteEmbedAllowed(import.meta.env.VITE_CAD_LITE_EMBED_ORIGIN,window.location.origin);
   const embedded=canEmbed&&frameRevision>0;
+  const frame=useRef<HTMLIFrameElement|null>(null);
+  const rolePreview=useRolePerspectiveStore(s=>!!s.activePerspective);
+  const authScope=useAuthStore(auth=>ownQuoteScope(auth,auth.user?.id));
+  const scope=rolePreview?null:authScope;
+  const quotes=useQuoteStore(s=>s.quotes);
+  const hydrated=useQuoteStore(s=>s.hydrated);
+  const [pending,setPending]=useState<{transfer:CadTakeoffTransfer;scope:string}|null>(null);
+  const [transferError,setTransferError]=useState('');
+  const seen=useRef(new Set<string>());
+  const waiting=useRef(false);
+  const bridgeReady=!!(active&&embedded&&scope&&SALES_SHOP_ORIGINS.some(o=>o===window.location.origin));
+  function init(){
+    if(bridgeReady&&currentScope()===scope)frame.current?.contentWindow?.postMessage({type:TAKEOFF_INIT},CAD_DEV_ORIGIN);
+  }
+  function close(){
+    waiting.current=false;
+    setPending(null);
+  }
+  useEffect(()=>{
+    close();setTransferError('');seen.current.clear();
+    if(!bridgeReady||!scope)return;
+    // Both the real frame WindowProxy and exact origin must match. A ready
+    // message contains no project data. Nothing is added on receipt.
+    const receive=(event:MessageEvent)=>{
+      if(!trustedCadSource(event,frame.current?.contentWindow??null)||currentScope()!==scope)return;
+      if(isCadTakeoffReady(event.data)){init();return;}
+      if(!event.data||event.data.type!==TAKEOFF_REQUEST||waiting.current)return;
+      try{
+        const transfer=parseCadTakeoffTransfer(event.data);
+        if(seen.current.has(transfer.requestId))return;
+        if(seen.current.size>=1000){setTransferError('Reload CAD Lite before sending more drawings.');return;}
+        useQuoteStore.getState().hydrate();
+        if(!useQuoteStore.getState().hydrated||currentScope()!==scope)return;
+        seen.current.add(transfer.requestId);
+        waiting.current=true;
+        setTransferError('');
+        setPending({transfer,scope});
+      }catch(error){setTransferError(error instanceof Error?error.message:'Could not review CAD Lite drawing.');}
+    };
+    window.addEventListener('message',receive);
+    // Existing frame when returning from another SalesShop tab.
+    init();
+    return ()=>window.removeEventListener('message',receive);
+  },[bridgeReady,scope,frameRevision]);
+  const review=bridgeReady&&pending?.scope===scope?pending.transfer:null;
+  function applyTransfer(quoteId:string|null,acknowledgeMatches:boolean):string|undefined{
+    if(!review||!scope||currentScope()!==scope||review.unsupportedCount||!waiting.current)
+      return 'This SalesShop workspace is no longer editable.';
+    const state=useQuoteStore.getState();
+    if(!state.hydrated)return 'Your quotes have not loaded.';
+    const groups=review.preview.groups.filter(g=>!g.blocked);
+    if(!groups.length)return 'No supported Areas to import.';
+    let id=quoteId;
+    if(id){
+      const live=state.quotes.find(q=>q.id===id);
+      if(!live||!destinationAllowed(live,scope))return 'This quote is no longer editable.';
+      if(state.importCadTakeoffAreas(id,groups,acknowledgeMatches)!==groups.length)
+        return 'No Areas were added. Review the current quote.';
+    }else{
+      id=state.createCadTakeoffQuote(review.preview.projectName,groups);
+      if(!id)return 'Draft was not created. Review the current workspace.';
+    }
+    close();
+    useNavigationStore.getState().openQuote(id);
+  }
   // Keep a loaded CAD frame alive across normal SalesShop tab visits.
   // The app shell unmounts this workspace when its access boundary changes.
   if(!active&&!embedded)return null;
@@ -46,7 +134,11 @@ export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWo
         ?'Use the open-in-new-tab button in the header to sign in, then choose Load here. Drawings still use CAD Lite’s own saves.'
         :'Use the open-in-new-tab button in the header to sign in and draw. Drawings still use CAD Lite’s own saves.'}</p>
     </section>}
-    {embedded&&<iframe key={frameRevision} className="ss-cad-lite-frame"
+    {active&&transferError&&<p role="alert" className="cad-lite-import-error">{transferError}</p>}
+    {review&&hydrated&&scope&&<CadLiteTransferDialog key={review.requestId} transfer={review}
+      drafts={quotes.filter(q=>destinationAllowed(q,scope))}
+      onClose={close} onApply={applyTransfer}/>}
+    {embedded&&<iframe ref={frame} onLoad={init} key={frameRevision} className="ss-cad-lite-frame"
       title="CAD Lite Dev" src={CAD_LITE_DEV_URL} referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-same-origin allow-downloads" allowFullScreen/>}
   </main>;

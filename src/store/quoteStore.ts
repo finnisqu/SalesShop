@@ -70,6 +70,7 @@ interface QuoteState {
   hydrate: () => void;
   createQuote: (prefill?: Partial<Pick<Quote, 'documentType' | 'title' | 'projectId' | 'companyId' | 'companyName' | 'contactId' | 'contactName' | 'contactEmail'>>) => string;
   /** Atomic Catalog draft creation: no phantom placeholder line or empty draft. */
+  createCadTakeoffQuote: (title:string,groups:CadLiteTakeoffGroup[])=>string|null;
   createCatalogQuote: (title:string,kind:'material'|'sink'|'rate'|'item',patch:Partial<Omit<QuoteLine,'id'>>)=>string;
   createChangeOrder: (sourceQuoteId: string) => string | null;
   duplicateDocument: (sourceQuoteId: string, requestedTitle: string) => string | null;
@@ -359,6 +360,19 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
     set({ quotes, activeQuoteId: quote.id });
     recordQuoteCreated(quote);
     if (quote.projectId) recordQuoteLinked(quote);
+    return quote.id;
+  },
+
+  createCadTakeoffQuote:(title,groups)=>{
+    const quote=newQuote({documentType:'quote',title});
+    if(!get().hydrated||!canEditTakeoffHierarchy(quote))return null;
+    const result=appendCadHierarchy({...quote,lines:[]},groups,false);
+    if(!result)return null;
+    const updated={...result.quote,updatedAt:now()};
+    const quotes=[updated,...get().quotes];
+    persist(quotes,quote.id);
+    set({quotes,activeQuoteId:quote.id});
+    recordQuoteCreated(updated);
     return quote.id;
   },
 

@@ -130,11 +130,54 @@ making Layouts or Groups mandatory for a simple quote.
 - Production authenticated save, organization scoping, real device and
   Cloudflare acceptance still require owner-approved release and smoke test.
 
+## December 7 follow-up — cross-app handoff and drawing revisions (review)
+
+The paired review branch extends the earlier JSON import. CAD Lite App DEV
+stays an independent browser application. In the embedded CAD Lite workspace
+inside SalesShop, **Export → Send to SalesShop** is shown only after a direct
+parent/child handshake at the exact allowed SalesShop HTTPS origin. The
+receiver opens a review dialog with all Layouts/Areas/Groups/Pieces, dimensions,
+total counts, gross SF and the drawing revision label (or Working drawing).
+It can atomically create a new draft or append new Areas to a selected editable
+own quote. No quote is written on message receipt or sent to a customer; duplicate
+Area names require confirmation. Unsupported countertop geometry blocks the
+entire direct handoff; empty Areas require acknowledgment. The manual JSON
+import remains available.
+
+Protocol: salesShop:cadTakeoffHierarchy:{ready,init}:v2 and
+salesShop:cadTakeoffHierarchy:v2. Both sides check the exact source window
+and origin; CAD additionally requires a real user click; the receiver
+strictly allowlists all fields, caps layouts/areas/pieces at 1,000, rejects
+duplicate IDs/repeat count mismatches, guards account/organization/preview
+scope on review and commit, and never persists the message or native drawing
+IDs. A browser library saved entry ID and exact checkpoint number are sent
+only as request metadata; no durable linked drawing is established yet.
+No raw geometry, customer record, notes, photo, pricing, token or storage
+contents cross the boundary. The previous active-layout-only v1 sender patch
+is not a compatible receiver and should not be applied on top of this batch.
+
+CAD drawing revisions are browser-local: first named save is R0, autosave
+updates the working copy, explicit Create Revision records a numbered immutable
+snapshot plus optional notes; older revisions open as separately saved copies.
+For an existing legacy saved drawing, the last saved content is R0 (earlier
+history cannot be reconstructed). Quota/write conflicts preserve the prior
+saved entry. No cross-device storage or cloud authentication change.
+
+Both clients must be released as a matched pair. Production SalesShop main
+and CAD stable main/Classic are unchanged; no automatic enablement of
+embedding, Worker auth, RLS, or credentials. Validate the actual CAD DEV
+build and real authenticated disposable SalesShop quote before deployment.
+Local SalesShop build, 2,354 Vitest tests and synthetic phone/desktop frame
+receiver checks passed. CAD pure revision/sender tests (7) and focused
+strict TypeScript checks passed, and actual new DOM surfaces passed a
+synthetic Chromium harness with a lifecycle test double. Full CAD App
+checkout/build and real deployment were not available in this workspace.
+
 ## Next phases
 
 | Phase | Workflow | Gate |
 | --- | --- | --- |
-| 2 | **Send to SalesShop** from CAD App; **Open CAD Lite** from SalesShop; one-action transfer and optional multi-area mapping without manually saving files | Confirm user's daily CAD version. Preserve frozen Classic and App main cutover policy. Use exact origin and user-mediated transfer with strict version validation. Do not expose private quote IDs/data or session secrets in a URL; never weaken auth. |
+| 2 | **Send to SalesShop** from CAD App; review all areas in SalesShop and add to a new or existing draft | Matched v2 review candidate. Full CAD App build and authenticated staging acceptance remain required. Preserve frozen Classic and App main cutover policy. |
 | 3 | Persist a secure CAD project/revision association on the Deal/Quote, attach drawing PDF/thumbnail, **Review updated takeoffs** showing added/removed/changed rows | Identity-backed storage design, tenant authorization/RLS and negative-role tests; explicit owner review. Never silently modify sent or historical revisions. |
 | 4 | Map sinks, cutouts, splashes, miter/edge lengths, material references and slab estimates | Real fabrication/quantity fixtures, catalog mapping and manual commercial review. CAD remains authoritative for geometry; SalesShop remains authoritative for pricing. |
 
