@@ -8,17 +8,11 @@ charges, margins, customer ownership, revision, and delivery remain in
 SalesShop. The immediate solution must work without waiting for the CAD
 App parity cutover.
 
-SalesShop hierarchy candidate base: `5879f1faf1895d9bdac69e223eec3824d029f17e`.
-Classic read-only reference: `finnisqu/CAD-Lite` at frozen v1.5.99
-`77728eed327f144b0b1c5d4b9562747d8d62074e`.
-App serializer references: stable `main` `95e4c366d7bd60c339c6c8114837eb9676218b07`
-and `dev` `f611c9e3a9f03704a2bf4bdfcf7002a66019e087`.
-Neither CAD repository, its hosting nor its authentication is changed.
+- SalesShop review inputs: `cc2ef5f68ed3f00f85aacc2b627ba7e597a7f29c`, based on previously deployed `5879f1faf1895d9bdac69e223eec3824d029f17e` (Cloudflare Worker version `d7238957-02a7-449a-a37b-a27cbda0ea02`). The compact CAD header is retained.
+- CAD App review inputs: `f1a39ff682ed3c77753b8a2cd55f856d25f5f351`, based on previously deployed Dev `c17f7a22daa46a9acb6b73e6f1fb425b62186d75` (Dev Worker version `aa0dbd1f-6ce6-4759-9dec-3e15f38f9d34`). Project Builder Area rows and embedded confirmations are retained.
+- Frozen references: Classic `77728eed327f144b0b1c5d4b9562747d8d62074e`, CAD App stable `95e4c366d7bd60c339c6c8114837eb9676218b07`.
 
-**Status: hierarchy review candidate; not published to main.** This introduces a
-new commercial quote-editing workflow. Under SalesShop AGENTS.md, obtain
-the owner's explicit review before main/Cloudflare release and authenticated
-acceptance. Never use production customer data for automated testing.
+Track source, local build/test evidence, authenticated disposable acceptance, and exact Cloudflare runtime evidence separately. Never use existing customer quotes as automated fixtures. Keep the unauthenticated staging build separate from a real authenticated workspace.
 
 ## Phase 1 — usable takeoff import
 
@@ -130,7 +124,7 @@ making Layouts or Groups mandatory for a simple quote.
 - Production authenticated save, organization scoping, real device and
   Cloudflare acceptance still require owner-approved release and smoke test.
 
-## December 7 follow-up — cross-app handoff and drawing revisions (review)
+## Cross-app handoff and drawing revisions — matched protocol v2
 
 The paired review branch extends the earlier JSON import. CAD Lite App DEV
 stays an independent browser application. In the embedded CAD Lite workspace
@@ -163,15 +157,9 @@ For an existing legacy saved drawing, the last saved content is R0 (earlier
 history cannot be reconstructed). Quota/write conflicts preserve the prior
 saved entry. No cross-device storage or cloud authentication change.
 
-Both clients must be released as a matched pair. Production SalesShop main
-and CAD stable main/Classic are unchanged; no automatic enablement of
-embedding, Worker auth, RLS, or credentials. Validate the actual CAD DEV
-build and real authenticated disposable SalesShop quote before deployment.
-Local SalesShop build, 2,354 Vitest tests and synthetic phone/desktop frame
-receiver checks passed. CAD pure revision/sender tests (7) and focused
-strict TypeScript checks passed, and actual new DOM surfaces passed a
-synthetic Chromium harness with a lifecycle test double. Full CAD App
-checkout/build and real deployment were not available in this workspace.
+Only enable the sender through the compatible receiver handshake. Local exact-source SalesShop production-configured build and all 2,354 Vitest tests passed. The audit also fixed a narrow-phone Group editor overlap so the Create group control is tappable. CAD Dev passed full local architecture coverage (1,555 tests), React build, Worker gateway tests and standalone browser revision recovery. Paired browser tests use two real bundles with synthetic records and no external network: set CAD_V2_DIST to the exact CAD web dist and VITE_CAD_LITE_EMBED_ORIGIN to the private staging origin, then run e2e/cad-lite-v2-paired.pw.ts at phone-390 and desktop-1280. The tests verify R0 metadata, order and Groups, 81.997-inch precision, 53.04 gross SF, Cancel, and draft persistence on reload in the isolated browser.
+
+**Production hold:** the disposable authenticated quote-save/reload gate is not satisfied by the private fixture-only preview. The existing free Supabase staging project is a Gmail test fixture and has no quote schema. Do not reset this project, point automated acceptance at real customer data, or deploy SalesShop main until a separately approved authenticated acceptance gate is satisfied. Verify exact Cloudflare version and loaded SHA plus signed-in HOME/Quotes after release. Do not count source or a build as runtime evidence.
 
 ## Next phases
 

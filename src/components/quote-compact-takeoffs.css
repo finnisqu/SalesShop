@@ -180,3 +180,12 @@
 @media(max-width:760px){.qqt-heading{flex-wrap:wrap}.qqt-hierarchy-tools{width:100%}.qqt-layout-heading{padding:7px}.qqt-layout-heading>div:first-child{gap:5px}.qqt-layout-actions button{min-height:30px}}
 .sales-app .qmb .qqt-workspace>.qqt-hierarchy-tools{padding:6px 10px;border-bottom:1px solid var(--qmb-border);justify-content:flex-end}
 .sales-app .qmb .qqt-workspace>.qqt-hierarchy-tools button:disabled,.qqt-layout-actions button:disabled{opacity:.45;cursor:default}
+
+/* The group editor is a single field in the mobile two-column details sheet.
+ * Give its inline input/action room without overlapping the next field. */
+@media (max-width:760px) {
+  .sales-app .qmb .qqt-panel-fields > .qqt-group-field { grid-column:1/-1 }
+  .sales-app .qmb .qqt-group-field-new { display:grid;grid-template-columns:minmax(0,1fr) auto }
+  .sales-app .qmb .qqt-group-field-new input { width:100%;box-sizing:border-box }
+  .sales-app .qmb .qqt-group-field-new button { min-height:40px;white-space:nowrap }
+}

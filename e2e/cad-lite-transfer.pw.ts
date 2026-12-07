@@ -23,7 +23,7 @@ async function openCad(page:Page,phone:boolean){
  if(phone)await page.getByRole('button',{name:'Open SalesShop navigation'}).click();
  await page.getByRole('navigation',{name:'SalesShop sections'}).getByRole('button',{name:'CAD Lite',exact:true}).click();
 }
-test('authenticated-origin CAD handoff reviews before writing, rejects unsupported, preserves hierarchy',async({page,baseURL},info)=>{
+test('trusted-origin CAD handoff reviews before writing, rejects unsupported, preserves hierarchy',async({page,baseURL},info)=>{
  test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
  test.skip(parent!=='https://sales-staging.salesshop.work'&&parent!=='https://app.salesshop.work','Set synthetic bridge test origin.');
  await page.route('**/*',async route=>{

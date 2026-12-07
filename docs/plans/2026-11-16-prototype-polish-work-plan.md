@@ -61,7 +61,7 @@
 
 **User-prioritized design polish:** Screenshot-backed fix to Deal quick-preview buttons wrapping within viewport; remove redundant external-quote capture shortcut from quick preview (full Deal retains first-class external quote form). Introduce contextual working Quote draft tab on desktop plus mobile navigation shortcut; Draft status popover uses existing guarded delete confirmation, never deletes issued/revised Quotes. Reorganize Company/Deal/Person 3-column Record pages into tabbed resource and CRM Connections panels and move Quotes/Activities/History into right-column Recents. Restore Deal People row legibility, Tools selected tab feedback, default new Task due date Today (preserve explicit/recovered dates), and bordered global calendar popover squares. **Source staged for build #372; Cloudflare and device acceptance separately verified.**
 
-**Safety boundaries:** CAD-Lite remains paused. Do not change Quote integrity/persistence, priced lines, customer delivery, CRM RLS/Auth, file links, or existing Task associations. Use current Draft deletion eligibility and confirmation. No new server schema or external provider integration.
+- **December 7 P5 update:** CAD Lite and SalesShop handoff work is active under a single paired release plan; see the bridge continuation below.
 
 ## November 16 polish batches
 
@@ -89,7 +89,7 @@
 | P2 | Files v0.1 | Store/open/link real file URLs under Company/Deal/Quote, with editable labels; not a mock button | Browser-local per user/tenant and developer-playground namespace. No cloud sharing or provider access yet | Source committed / build pending (#357a) |
 | P3 | Automations v0.1 | Opt-in follow-up on confirmed quote delivery, inactive Deal reminder and won Deal handoff Task; auditable/no duplicate firing | User-scoped browser configuration + private Task source identity, manual Run and auto-run only while app is open. Server scheduler / atomic multi-device uniqueness deferred | Source committed / build pending (#358b) |
 | P4 | Email v0.1 | Connect Gmail read-only with explicit OAuth consent; search/list real threads, read plain text on demand, suggest related People/Deals and explicitly link them | Public Google OAuth Web client ID and restricted-scope verification needed; temporary in-memory token; thread reference only in scoped browser storage | Source committed / build pending (#359a–b) |
-| P5 | CAD-Lite bridge v0.1 | Preview and import multiple CAD layouts/areas and piece groups into an editable Quote; direct handoff and durable revision link next | Geometry owned by CAD-Lite; existing SalesShop rates recalculate only after explicit import confirmation | Hierarchy review candidate |
+| P5 | CAD Lite handoff | Matched v2 release: manual Classic/App import and embedded Send to SalesShop; see [bridge continuation](../product/cad-lite-salesshop-bridge-v1.md) for authenticated and deployment gates. |
 | P6 | Slack and QuickBooks | Real Slack notification or authenticated export flow; QuickBooks export first, API sync later | Explicit provider permissions and safe credentials | Queued |
 
 ### New BYO document-export idea (user proposed November 16)

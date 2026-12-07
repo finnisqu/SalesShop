@@ -136,6 +136,8 @@
 
 # SalesShop Roadmap
 
+> **December 7 coordination — CAD Lite handoff (P5):** Use the [matched v2 bridge and release gates](docs/product/cad-lite-salesshop-bridge-v1.md) as the current roadmap for CAD JSON import and direct drawing takeoffs. CAD drawing checkpoints remain browser-local; permanent Deal/Quote ↔ drawing links require a separate design review. The two apps are deployed independently from tested exact commits.
+
 > Living product and architecture roadmap for SalesShop.
 >
 > The goal is not to reproduce every feature of HubSpot or Salesforce. SalesShop should become a focused, low-friction sales operating system for relationship-driven project sales: capture naturally, structure quietly underneath, quote effectively, connect to the systems the team already uses, and hand won work downstream cleanly.
