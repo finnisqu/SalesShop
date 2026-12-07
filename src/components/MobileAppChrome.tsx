@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import { WorkspaceToolbar } from '../design-system/shell';
 import { useNavigationStore, type AppView, type CatalogSection } from '../store/navigationStore';
 import { useNotebookStore } from '../store/notebookStore';
@@ -56,7 +56,7 @@ function MobileDestinationIcon({view}:{view:AppView}){
  </svg>;
 }
 
-export function MobileAppChrome() {
+export function MobileAppChrome({cadActionsRef}:{cadActionsRef?:Ref<HTMLDivElement>}={}) {
   const view = useNavigationStore((state) => state.view);
   const mode = useAuthStore((state) => state.mode);
   const quickTheme = useAppearanceStore(state=>state.preferences.themeChoice);
@@ -216,6 +216,7 @@ export function MobileAppChrome() {
             <strong>{contextTitle}</strong>
           </div>
         </>}
+        {cadActionsRef&&<div className="ss-cad-lite-header-slot" ref={cadActionsRef}/>}
         {!isEditingQuote&&<div className="mobile-app-help">
           <WorkspaceHelp page={view==='dashboard'?'connections':view}
             section={view==='catalog'?catalogSection:undefined}/>

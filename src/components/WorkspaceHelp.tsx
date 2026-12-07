@@ -35,7 +35,8 @@ const pages:Record<WorkspaceHelpPage,Article>={
   {label:'Activity filters',text:'Combine Method, Relationship (Prospect/Customer/etc), Record type and When to find interactions such as recent phone calls with Prospects.'},
   {label:'Suppliers',text:'Suppliers now live in Connections, separate from customers. Their specialized profiles, pricing history, locations and importing rules are preserved.'}]},
  'cad-lite':{name:'CAD Lite',intro:'Open the separate CAD Lite Dev drawing workspace.',tips:[
-  {label:'Sign in and save',text:'Sign in on CAD Lite first. Drawing saves belong to CAD Lite and are not moved into SalesShop.'}]},
+  {label:'Sign in and save',text:'Sign in on CAD Lite first. Drawing saves belong to CAD Lite and are not moved into SalesShop.'},
+  {label:'If the drawing area is blank',text:'Use Open CAD in the SalesShop header to sign in in a new tab. Come back to SalesShop and use Reload to try again.'}]},
  tools:{name:'Tools',intro:'Connected tools, reporting, files and workflow helpers.',tips:[
   {label:'Analytics',text:'Read pipeline and customer activity metrics from existing CRM records.'},
   {label:'Files',text:'Attach file and folder links to an accessible Company, Deal or Quote. Originals stay with the provider.'},

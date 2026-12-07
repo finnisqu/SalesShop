@@ -1,8 +1,15 @@
 import {useState} from 'react';
+import {createPortal} from 'react-dom';
 import {CAD_LITE_DEV_URL,cadLiteEmbedAllowed} from '../services/cadLiteWorkspace';
 import './cad-lite-workspace.css';
 
-export function CadLiteWorkspace({active}:{active:boolean}){
+type CadLiteWorkspaceProps={
+  active:boolean;
+  desktopActions:HTMLDivElement|null;
+  mobileActions:HTMLDivElement|null;
+};
+
+export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWorkspaceProps){
   const [frameRevision,setFrameRevision]=useState(0);
   const canEmbed=typeof window!=='undefined'&&
     cadLiteEmbedAllowed(import.meta.env.VITE_CAD_LITE_EMBED_ORIGIN,window.location.origin);
@@ -10,23 +17,35 @@ export function CadLiteWorkspace({active}:{active:boolean}){
   // Keep a loaded CAD frame alive across normal SalesShop tab visits.
   // The app shell unmounts this workspace when its access boundary changes.
   if(!active&&!embedded)return null;
-  return <main className="ss-cad-lite-workspace" hidden={!active} aria-labelledby="ss-cad-lite-title">
-    <header className="ss-cad-lite-header">
-      <div><h1 id="ss-cad-lite-title">CAD Lite</h1><span>Dev workspace</span></div>
-      <a className="ss-cad-lite-launch" href={CAD_LITE_DEV_URL} target="_blank" rel="noopener noreferrer">
-        Open CAD Lite in new tab
-      </a>
-    </header>
-    <section className="ss-cad-lite-access" aria-label="CAD Lite access">
+
+  const embedLabel=embedded?'Reload CAD Lite here':'Load CAD Lite here';
+  const controls=<div className="ss-cad-lite-actions" role="group" aria-label="CAD Lite Dev controls">
+    <a href={CAD_LITE_DEV_URL} target="_blank" rel="noopener noreferrer"
+      aria-label="Open CAD Lite in new tab" title="Open CAD Lite in new tab">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9m7-1v6H5V7h6"/></svg>
+      <span>Open CAD</span>
+    </a>
+    {canEmbed&&<button type="button" aria-label={embedLabel} title={embedLabel} onClick={()=>{
+      if(!embedded||window.confirm('Reload CAD Lite here? Save any unsaved drawing changes first.')){
+        setFrameRevision(value=>value+1);
+      }
+    }}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">{embedded
+        ?<path d="M20 4v6h-6m5.5 0a8 8 0 1 0 0 5"/>
+        :<path d="M4 5h16v14H4zm4 7h8m-4-4v8"/>}</svg>
+      <span>{embedded?'Reload':'Load here'}</span>
+    </button>}
+  </div>;
+
+  return <main className="ss-cad-lite-workspace" hidden={!active} aria-label="CAD Lite">
+    {active&&desktopActions&&createPortal(controls,desktopActions)}
+    {active&&mobileActions&&createPortal(controls,mobileActions)}
+    {!embedded&&<section className="ss-cad-lite-intro" aria-label="CAD Lite access">
+      <h1>CAD Lite Dev</h1>
       <p>{canEmbed
-        ?'Sign in to CAD Lite in a new tab first, then load it here. Drawings still use CAD Lite’s own saves.'
-        :'CAD Lite opens in its own browser tab for sign-in and drawing. Drawings still use CAD Lite’s own saves.'}</p>
-      {canEmbed&&<button type="button" onClick={()=>{
-        if(!embedded||window.confirm('Reload CAD Lite here? Save any unsaved drawing changes first.')){
-          setFrameRevision(value=>value+1);
-        }
-      }}>{embedded?'Reload CAD Lite here':'Load CAD Lite here'}</button>}
-    </section>
+        ?'Use the open-in-new-tab button in the header to sign in, then choose Load here. Drawings still use CAD Lite’s own saves.'
+        :'Use the open-in-new-tab button in the header to sign in and draw. Drawings still use CAD Lite’s own saves.'}</p>
+    </section>}
     {embedded&&<iframe key={frameRevision} className="ss-cad-lite-frame"
       title="CAD Lite Dev" src={CAD_LITE_DEV_URL} referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-same-origin allow-downloads" allowFullScreen/>}

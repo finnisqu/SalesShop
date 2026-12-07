@@ -125,6 +125,8 @@ function App() {
   const teamQuotesOverview = view === 'quotes' && quoteLibraryMode === 'team' && mode === 'cloud' && (teamRole === 'owner' || teamRole === 'admin') && !inRolePreview;
   const viewer = mode === 'cloud' && effectiveRole === 'viewer';
   const scopedMember = mode === 'cloud' && effectiveRole === 'member' && effectiveDepartment !== 'general';
+  const [desktopCadActions,setDesktopCadActions]=useState<HTMLDivElement|null>(null);
+  const [mobileCadActions,setMobileCadActions]=useState<HTMLDivElement|null>(null);
   const canUseCadLite=!inRolePreview&&!viewer&&(!scopedMember||canEditTeamArea(effectiveRole,effectiveDepartment,'quotes'));
   const readOnlyArea = viewer || (scopedMember && (
     ((view === 'board' || view === 'dashboard' || view === 'tools') && !canEditTeamArea(effectiveRole, effectiveDepartment, 'crm')) ||
@@ -348,6 +350,7 @@ function App() {
           </button>}
         </nav>
         <div className="app-primary-actions" role="group" aria-label="Calendar, search, create and notebook tools">
+          {canUseCadLite&&view==='cad-lite'&&<div className="ss-cad-lite-header-slot" ref={setDesktopCadActions}/>}
           <WorkspaceHelp page={view==='dashboard'?'connections':view}/>
           {!inRolePreview&&<div className="sales-calendar-global"><SalesCalendarLauncher compact /></div>}
           {!viewer && !inRolePreview && <GlobalSearch />}
@@ -359,11 +362,11 @@ function App() {
           <AccountMenu />
         </div>
       </header>
-      <MobileAppChrome />
+      <MobileAppChrome cadActionsRef={canUseCadLite&&view==='cad-lite'?setMobileCadActions:undefined} />
       {!inRolePreview && <GlobalPostItLayer />}
 
       <WorkspaceViewport mode="legacy" className="role-perspective-content" inert={inRolePreview && !readOnlyArea && view !== 'settings'}>
-      {canUseCadLite&&<CadLiteWorkspace active={view==='cad-lite'}/>}
+      {canUseCadLite&&<CadLiteWorkspace active={view==='cad-lite'} desktopActions={desktopCadActions} mobileActions={mobileCadActions}/>}
       {view==='cad-lite' ? (!canUseCadLite&&<main className="loading-screen">CAD Lite is unavailable in this SalesShop view.</main>) :
       inRolePreview && view === 'settings' ? (
         <RolePerspectiveSettings />

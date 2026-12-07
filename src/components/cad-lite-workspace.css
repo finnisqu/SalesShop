@@ -8,29 +8,43 @@
   background: var(--panel);
 }
 .ss-cad-lite-workspace[hidden] { display: none; }
-.ss-cad-lite-header, .ss-cad-lite-access {
-  display: flex;
+.ss-cad-lite-intro { padding: clamp(1rem, 3vw, 2rem); }
+.ss-cad-lite-intro h1, .ss-cad-lite-intro p { margin: 0; }
+.ss-cad-lite-intro p { margin-top: .5rem; line-height: 1.5; }
+.ss-cad-lite-header-slot { flex: 0 0 auto; align-self: center; }
+.ss-cad-lite-header-slot:empty { display: none; }
+.ss-cad-lite-actions { display: flex; gap: 4px; align-items: center; }
+.ss-cad-lite-actions :is(a, button) {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .45rem 1rem;
-  padding: .55rem clamp(.65rem, 2vw, 1.2rem);
-  border-bottom: 1px solid var(--border);
-}
-.ss-cad-lite-header > div { display: flex; gap: .55rem; flex-wrap: wrap; align-items: baseline; }
-.ss-cad-lite-header h1 { margin: 0; font-size: 1.15rem; }
-.ss-cad-lite-header span, .ss-cad-lite-access p { font-size: .85rem; }
-.ss-cad-lite-access p { margin: 0; line-height: 1.4; flex: 1 1 16rem; }
-.ss-cad-lite-launch, .ss-cad-lite-access button {
-  border: 1px solid var(--border-strong, var(--border));
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 .5rem;
+  border: 1px solid var(--ss-theme-border, var(--border));
   border-radius: .4rem;
-  padding: .44rem .66rem;
-  background: var(--panel);
-  color: var(--ink);
+  background: var(--ss-theme-card, var(--panel));
+  color: var(--ss-theme-ink, var(--ink));
   font: inherit;
-  font-size: .85rem;
+  font-size: .78rem;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
-.ss-cad-lite-launch:hover, .ss-cad-lite-access button:hover { background: var(--panel-soft, var(--panel)); }
+.ss-cad-lite-actions :is(a, button):hover { background: var(--panel-soft, var(--panel)); }
+.ss-cad-lite-actions :is(a, button):focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: -2px; }
+.ss-cad-lite-actions svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+@media (max-width: 1050px) {
+  .app-header .ss-cad-lite-actions span { display: none; }
+}
+.mobile-app-commandbar .ss-cad-lite-actions :is(a, button) { width: 40px; min-height: 40px; padding: 0; }
+.mobile-app-commandbar .ss-cad-lite-actions span { display: none; }
 .ss-cad-lite-frame { flex: 1 1 0; min-height: 0; width: 100%; border: 0; }

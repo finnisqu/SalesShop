@@ -1,7 +1,8 @@
 import {expect,test,type Page} from '@playwright/test';
 
 const cadUrl='https://cadlitedev.salesshop.work/';
-const stagingOrigin='https://sales-staging.salesshop.work';
+const stagingOrigin=process.env.VITE_CAD_LITE_EMBED_ORIGIN==='https://app.salesshop.work'
+  ?'https://app.salesshop.work':'https://sales-staging.salesshop.work';
 const targeted=(project:string)=>['phone-390','desktop-1280'].includes(project);
 
 async function openCadTab(page:Page,mobile:boolean){
@@ -25,12 +26,15 @@ test('CAD Lite is a first-class destination even without iframe access',async({p
   await openCadTab(page,mobile);
   await expect(page).toHaveURL(/\/cad-lite$/);
   const main=page.getByRole('main',{name:'CAD Lite',exact:true});
-  const launch=main.getByRole('link',{name:'Open CAD Lite in new tab'});
+  const controls=page.getByRole('group',{name:'CAD Lite Dev controls'});
+  const header=page.locator(mobile?'.mobile-app-commandbar':'.app-header');
+  await expect(header.getByRole('group',{name:'CAD Lite Dev controls'})).toBeVisible();
+  const launch=controls.getByRole('link',{name:'Open CAD Lite in new tab'});
   await expect(launch).toHaveAttribute('href',cadUrl);
   await expect(launch).toHaveAttribute('target','_blank');
   await expect(launch).toHaveAttribute('rel','noopener noreferrer');
   await expect(main.locator('iframe')).toHaveCount(0);
-  await expect(main.getByRole('button',{name:'Load CAD Lite here'})).toHaveCount(0);
+  await expect(controls.getByRole('button',{name:'Load CAD Lite here'})).toHaveCount(0);
   await page.reload();
   await expect(main).toBeVisible();
   if(mobile){
@@ -56,19 +60,42 @@ test('configured same-site host mounts a sandboxed CAD frame only on demand and 
       headers:{'content-security-policy':"frame-ancestors "+stagingOrigin}});
     return route.abort();
   });
-  await page.goto(stagingOrigin+'/cad-lite');
+  const mobile=info.project.name==='phone-390';
+  await page.goto(stagingOrigin+'/home');
+  await openCadTab(page,mobile);
+  await expect(page).toHaveURL(stagingOrigin+'/cad-lite');
   const main=page.getByRole('main',{name:'CAD Lite',exact:true});
   const frame=page.frameLocator('iframe[title="CAD Lite Dev"]');
   await expect(main.locator('iframe')).toHaveCount(0);
-  await main.getByRole('button',{name:'Load CAD Lite here'}).click();
+  const header=page.locator(mobile?'.mobile-app-commandbar':'.app-header');
+  const controls=header.getByRole('group',{name:'CAD Lite Dev controls'});
+  const load=controls.getByRole('button',{name:'Load CAD Lite here'});
+  if(mobile)await page.setViewportSize({width:320,height:700});
+  await expect(load).toBeInViewport();
+  await expect(controls.getByRole('link',{name:'Open CAD Lite in new tab'})).toBeInViewport();
+  await load.click();
+  const [barBounds,frameBounds]=await Promise.all([header.boundingBox(),main.locator('iframe').boundingBox()]);
+  expect(barBounds).not.toBeNull();
+  expect(frameBounds).not.toBeNull();
+  expect(frameBounds!.y-(barBounds!.y+barBounds!.height)).toBeLessThanOrEqual(2);
   await expect(main.locator('iframe')).toHaveAttribute('sandbox','allow-scripts allow-same-origin allow-downloads');
   await expect(main.locator('iframe')).toHaveAttribute('referrerpolicy','no-referrer');
   await frame.getByRole('textbox',{name:'CAD draft name'}).fill('Live CAD frame state');
-  const mobile=info.project.name==='phone-390';
+  const reload=controls.getByRole('button',{name:'Reload CAD Lite here'});
+  page.once('dialog',async dialog=>{
+    expect(dialog.message()).toContain('unsaved drawing changes');
+    await dialog.dismiss();
+  });
+  await reload.click();
+  await expect(frame.getByRole('textbox',{name:'CAD draft name'})).toHaveValue('Live CAD frame state');
   if(mobile)await page.getByRole('button',{name:'Open SalesShop navigation'}).click();
   await page.getByRole('navigation',{name:'SalesShop sections'}).getByRole('button',{name:'Home',exact:true}).click();
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.locator('iframe[title="CAD Lite Dev"]')).toBeHidden();
+  await expect(controls).toHaveCount(0);
   await openCadTab(page,mobile);
   await expect(frame.getByRole('textbox',{name:'CAD draft name'})).toHaveValue('Live CAD frame state');
+  page.once('dialog',dialog=>dialog.accept());
+  await reload.click();
+  await expect(frame.getByRole('textbox',{name:'CAD draft name'})).toHaveValue('');
 });
