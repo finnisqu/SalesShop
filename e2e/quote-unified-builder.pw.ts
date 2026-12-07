@@ -126,7 +126,7 @@ test('shared estimating views remember choices and preview or save missing costs
  expect(await state()).toEqual(before);
  await preset.selectOption('Review');
  const summary=beta.locator('details.qq-estimate-summary');
- await summary.locator('summary').click();
+ await summary.locator(':scope > summary').click();
  await expect(summary.getByText('Older supplier price',{exact:false})).toBeVisible();
  await summary.getByRole('button',{name:'Preview baseline'}).click();
  await expect(summary.getByTestId('quote-project-margin')).toHaveText('36.7%');
