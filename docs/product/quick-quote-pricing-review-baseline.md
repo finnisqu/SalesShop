@@ -24,3 +24,7 @@ No schema, sharing, ownership rule, catalog default, customer pricing, or
 historical quote changes. Release gates: focused calculations, mobile and
 desktop reviews, disposable authenticated persistence and owner isolation,
 explicit production approval and exact Cloudflare verification.
+
+## Approved December 7 release
+
+The owner approved this SalesShop-only release. Local TypeScript and production bundle passed; the full suite passed and focused tests verified final material groups and slab sharing. Desktop and phone browser tests opened Pricing Review, previewed and saved missing production assumptions, edited area costs, checked one-step undo and verified material totals. Existing authenticated disposable fixture staging passed selected cost persistence, unchanged sold rates, fresh owner reopen and peer denial. No production data migration, customer edits, deployment configuration or CI changes. This promotion changes only this release note relative to reviewed code. Confirm the exact published Cloudflare Worker and signed-in behavior before reporting completion.
