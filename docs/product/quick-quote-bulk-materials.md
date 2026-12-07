@@ -22,3 +22,7 @@ unchecked Areas, and reload. For authenticated acceptance, use only a
 disposable staging quote. Confirm owner persistence after a fresh login and
 verify an independent user cannot read that quote's Areas. Confirm exact
 Cloudflare deployment and signed-in startup before declaring it live.
+
+## Approved release, December 7, 2026
+
+The owner approved this production-only batch after successful isolated signed-in staging. The staging owner saved and reopened the selected Area updates with unchanged selling rates and quantities; a second authenticated estimator could not read the quote's Areas. This was disposable fixture coverage, not a replay of production policies. The final desktop and phone regression covers Cancel, Catalog variants, one guarded Undo, copy, clear and reload. The final local production build and all 2,360 tests passed. No database or Cloudflare configuration changes and no GitHub Actions dispatch. This release commit changes only this document relative to the tested review source; actual Cloudflare publication is verified independently.
