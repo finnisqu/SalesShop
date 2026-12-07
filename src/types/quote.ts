@@ -87,9 +87,17 @@ export type QuoteAreaScopeField = (typeof QUOTE_AREA_SCOPE_FIELDS)[number];
 /** A splash edge belongs to a measured parent Piece but can be adjusted independently. */
 export type QuoteSplashEdge = 'back'|'left'|'right';
 
-/** A rectangular countertop piece measured in inches; future CAD Lite can map here. */
+/** Optional repeatable floor plan shared by the Areas that belong to it.
+ * Quantity is a repeat count, NOT an additional pricing multiplier: existing
+ * takeoff row counts always hold the total count for the job. */
+export interface QuoteTakeoffLayout { id:string; name:string; quantity:number }
+export interface QuoteTakeoffGroup { id:string; name:string }
+
+/** A rectangular countertop piece measured in inches. */
 export interface QuoteTakeoffPiece {
   id: string;
+  /** Optional organizational group within the containing Area. */
+  takeoffGroup?: QuoteTakeoffGroup;
   name: string;
   lengthIn?: number;
   widthIn?: number;
@@ -140,6 +148,8 @@ export interface QuoteProjectMaterial {
   reference?: QuoteLineMaterialReference;
 }
 export interface QuoteAreaScope {
+  /** Shared layout identity stored in the existing Area scope JSON. */
+  takeoffLayout?: QuoteTakeoffLayout;
   /** Optional Takeoffs Lite measurements. Presence means Takeoffs Lite owns countertopSf. */
   takeoffPieces?: QuoteTakeoffPiece[];
   /** Internal takeoff breakdown; countertopSf below is tops + 4-inch splash. */

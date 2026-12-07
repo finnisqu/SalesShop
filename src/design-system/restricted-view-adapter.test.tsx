@@ -70,7 +70,7 @@ describe('UI Foundation Batch 8 — role-aware shared shell',()=>{
     expect(chrome).toContain('useQuoteLibraryStore');
     expect(chrome).toContain('aria-label="Open SalesShop navigation"');
     expect(chrome).toContain('mobile-app-drawer-backdrop');
-    expect(chrome).toContain('APP_DESTINATIONS.map(item=>');
+    expect(chrome).toContain("APP_DESTINATIONS.filter(item=>item.view!=='cad-lite'||(!preview&&!quoteReadOnly)).map(item=>");
     expect(chrome).toContain('onClick={()=>chooseView(item.view)}');
     const mobile=load('../mobile-app-shell.css');
     expect(mobile).toContain('.sales-app.view-quotes:is(.sales-app-viewer, .owner-perspective-active) > .mobile-app-commandbar');

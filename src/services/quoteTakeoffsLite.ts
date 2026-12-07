@@ -275,9 +275,11 @@ export function patchQuoteTakeoffMaterial(
   };
 }
 
-export function newTakeoffPiece(index:number):QuoteTakeoffPiece {
+export function newTakeoffPiece(index:number,layoutQuantity=1):QuoteTakeoffPiece {
   void index;
-  return {id:`takeoff_${crypto.randomUUID()}`,name:'',count:1,splashHeightIn:DEFAULT_SPLASH_HEIGHT_IN,edgeProfile:DEFAULT_EDGE_PROFILE};
+  return {id:`takeoff_${crypto.randomUUID()}`,name:'',
+    count:Number.isInteger(layoutQuantity)&&layoutQuantity>=1&&layoutQuantity<=maxPieceCount?layoutQuantity:1,
+    splashHeightIn:DEFAULT_SPLASH_HEIGHT_IN,edgeProfile:DEFAULT_EDGE_PROFILE};
 }
 export function takeoffOwnedScope(scope:QuoteAreaScope|undefined):boolean {
   return Array.isArray(scope?.takeoffPieces);

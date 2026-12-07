@@ -123,7 +123,7 @@ describe('mobile shared navigation for restricted roles', () => {
   });
   it('keeps hamburger navigation shared with the fifth Tools page',()=>{
     const source=readFileSync(new URL('./MobileAppChrome.tsx',import.meta.url),'utf8');
-    expect(source).toContain('APP_DESTINATIONS.map(item=>');
+    expect(source).toContain("APP_DESTINATIONS.filter(item=>item.view!=='cad-lite'||(!preview&&!quoteReadOnly)).map(item=>");
     expect(source).toContain('<MobileDestinationIcon view={item.view}/>');
     expect(source).not.toContain('mobile-board-context-section');
     expect(source).not.toContain('mobile-notebook-page-list');

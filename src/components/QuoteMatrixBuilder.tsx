@@ -15,6 +15,7 @@ import {CalculatorDrawer} from './QuoteWorkTables';
 import type {QuoteScopeRowRef,QuoteScopeBulkOperation} from '../services/quoteScopeRowBatch';
 import {QuoteQuickAreaSummary} from './QuoteQuickAreaSummary';
 import {QuoteCompactTakeoffs} from './QuoteCompactTakeoffs';
+import {takeoffLayout,takeoffGroup} from '../services/quoteTakeoffHierarchy';
 import {QuoteReorderWorkspace} from './QuoteReorderWorkspace';
 import './quote-matrix-builder.css';
 
@@ -191,7 +192,7 @@ function AreaRow({quote,section,editable,onCalculator}:{quote:Quote;section:Quot
  const billMode=section.scope?.billableSfRounding??'exact';
  return <div className="qmx-grid qmx-area-row" role="row">
   <div className="qmx-cell qmx-sticky-area"><QuoteInlineAreaName quote={quote} section={section}/>
-   <small>Area ×1</small>
+   <small>{takeoffLayout(section)?'Layout ×'+takeoffLayout(section)!.quantity+' units':'Area ×1'}</small>
    <select disabled={!editable} aria-label={'Customer presentation '+section.title}
     value={!section.customerVisible?'hidden':section.customerDisplayMode==='summary'?'summary':'detail'}
     onChange={e=>store.updateSection(quote.id,id,{customerVisible:e.target.value!=='hidden',
@@ -286,7 +287,7 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
   const section=quote.sections.find(s=>s.id===id);
   if(!section)return;
   const existing=section.scope?.takeoffPieces??[];
-  store.updateTakeoffPieces(quote.id,id,[...existing,newTakeoffPiece(existing.length+1)]);
+  store.updateTakeoffPieces(quote.id,id,[...existing,newTakeoffPiece(existing.length+1,quote.sections.find(s=>s.id===id)?.scope?.takeoffLayout?.quantity)]);
  };
  const addSink=(id:string,kind:'kitchen'|'vanity'='kitchen')=>{
   const section=quote.sections.find(s=>s.id===id);
@@ -449,7 +450,7 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
        store.updateTakeoffSinks(quote.id,id,sinks.map(s=>s.id===sink.id?{...s,...patch}:s));
       return <div key={id} className="qmx-area-block">
        <div className="qmx-sheet-group"><strong>{section.title}</strong>
-        <span>{section.scope?.takeoffMaterial||'Material not selected'} · {decimal.format(areaMeasured(section))} measured SF ·
+        <span>{takeoffLayout(section)?'Layout ×'+takeoffLayout(section)!.quantity+' units · ':''}{section.scope?.takeoffMaterial||'Material not selected'} · {decimal.format(areaMeasured(section))} measured SF ·
         {decimal.format(areaBilled(section))} billed SF</span>
         <div className="qmx-group-actions">
          <button type="button" disabled={!rowRefs.length} onClick={selectArea}>
@@ -470,7 +471,7 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
         return <div key={piece.id}>
          <DetailRow excluded={!!piece.excludedFromQuote} issue={!valid}>
           <ReadCell className="qmx-sticky-area qmx-area-name">{tick(ref)}{section.title}</ReadCell>
-          <ReadCell className="qmx-sticky-description"><input className="qmx-edit"
+          <ReadCell className="qmx-sticky-description">{takeoffGroup(piece)&&<small className="qmx-piece-group-label" title={takeoffGroup(piece)!.name}>{takeoffGroup(piece)!.name} · </small>}<input className="qmx-edit"
             aria-label={'Piece name '+section.title+' '+(index+1)} disabled={!editable}
             value={piece.name} onChange={e=>patchPiece(piece,{name:e.target.value})}/></ReadCell>
           <ReadCell><CellNumber label="Piece quantity" integer value={piece.count} disabled={!editable}

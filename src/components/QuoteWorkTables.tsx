@@ -115,7 +115,7 @@ function ScopeRows({quote,section,general=false,view,showColumns=false,selected,
  const category=(label:string,count:number)=><div className="qwt-kind-head" role="row">
    <strong>{label}</strong><span>{count} {count===1?'item':'items'}</span></div>;
  const addPiece=()=>{if(id&&pieces.length<500)store.updateTakeoffPieces(quote.id,id,
-  [...pieces,newTakeoffPiece(pieces.length+1)]);};
+  [...pieces,newTakeoffPiece(pieces.length+1,section?.scope?.takeoffLayout?.quantity)]);};
  const addSink=()=>{if(id&&sinks.length<100)store.updateTakeoffSinks(quote.id,id,[...sinks,newTakeoffSink()]);};
  const addCharge=(kind:'item'|'discount'|'material'|'sink'='item')=>store.addLine(quote.id,kind,id);
  const addSpecial=(type:NonNullable<QuoteLine['costCategory']>)=>{

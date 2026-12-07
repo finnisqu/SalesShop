@@ -1,0 +1,48 @@
+/* Scoped import review. Use the app's theme tokens even in the body portal. */
+.cad-lite-import-backdrop{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.4);display:grid;place-items:center;padding:16px;}
+.cad-lite-import-dialog{width:min(680px,100%);max-height:calc(100dvh - 32px);min-width:0;display:flex;flex-direction:column;background:var(--ss-theme-card,var(--ss-surface-raised,#fbf7ed));color:var(--ss-theme-ink,var(--ss-text,#332d25));border:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa));border-radius:10px;box-shadow:0 18px 50px #0003;overflow:hidden;}
+.cad-lite-import-dialog header,.cad-lite-import-dialog footer{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ss-theme-card,var(--ss-surface-raised,#fbf7ed));}
+.cad-lite-import-dialog header{border-bottom:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa));}
+.cad-lite-import-dialog header h2{font-size:20px;margin:2px 0;}
+.cad-lite-import-dialog header p{margin:2px 0;overflow-wrap:anywhere;font-size:12px;}
+.cad-lite-import-dialog header small{font-size:10px;font-weight:750;letter-spacing:.08em;}
+.cad-lite-import-dialog footer{border-top:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa));justify-content:flex-end;}
+.cad-lite-import-dialog button,.cad-lite-import-dialog select,.cad-lite-import-dialog textarea,.cad-lite-import-dialog input[type=file]{color:inherit;background:var(--ss-theme-card,var(--ss-surface-raised,#fbf7ed));font:inherit;border:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa));border-radius:6px;padding:9px 12px;max-width:100%;}
+.cad-lite-import-dialog button{cursor:pointer;font-weight:650;}
+.cad-lite-import-dialog button:disabled{opacity:.45;cursor:default;}
+.cad-lite-import-dialog .cad-lite-import-primary{background:var(--ss-theme-accent,var(--ss-accent,#826324));color:var(--ss-theme-contrast,var(--ss-accent-ink,#fff));border-color:transparent;}
+.cad-lite-import-dialog .cad-lite-import-close{font-size:20px;line-height:1;}
+.cad-lite-import-body{overflow:auto;padding:16px 18px;display:grid;gap:14px;min-height:0;font-size:13px;overscroll-behavior:contain;}
+.cad-lite-import-body p{margin:0;line-height:1.5;overflow-wrap:anywhere;}
+.cad-lite-import-body label{display:grid;gap:6px;font-weight:650;min-width:0;}
+.cad-lite-import-body details>label{margin:8px 0;}
+.cad-lite-import-body summary{cursor:pointer;}
+.cad-lite-import-source{display:grid;gap:6px;border-bottom:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa));padding-bottom:12px;overflow-wrap:anywhere;}
+.cad-lite-import-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.cad-lite-import-totals span{border:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa));border-radius:6px;padding:9px;display:grid;gap:5px;}
+.cad-lite-import-totals strong{font-size:18px;font-variant-numeric:tabular-nums;}
+.cad-lite-import-totals small{font-size:11px;}
+.cad-lite-import-table-wrap{overflow:auto;max-height:245px;border:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa));border-radius:6px;}
+.cad-lite-import-table-wrap table{width:100%;border-collapse:collapse;font-size:12px;}
+.cad-lite-import-table-wrap th,.cad-lite-import-table-wrap td{text-align:left;padding:8px;border-bottom:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa));}
+.cad-lite-import-table-wrap th{position:sticky;top:0;background:var(--ss-theme-card,var(--ss-surface-raised,#fbf7ed));}
+.cad-lite-import-table-wrap td:first-child{overflow-wrap:anywhere;min-width:100px;}
+.cad-lite-import-warning,.cad-lite-import-error{border:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa));border-left:3px solid #a8792f;padding:10px;border-radius:5px;display:grid;gap:5px;}
+.cad-lite-import-error{border-left-color:#b54b49;}
+.cad-lite-import-dialog .cad-lite-import-match{display:flex;flex-direction:row;align-items:flex-start;gap:8px;}
+@media(max-width:520px){.cad-lite-import-backdrop{padding:8px;}.cad-lite-import-dialog{max-height:calc(100dvh - 16px);}.cad-lite-import-dialog header,.cad-lite-import-dialog footer,.cad-lite-import-body{padding:12px;}.cad-lite-import-totals span{padding:6px;}.cad-lite-import-totals strong{font-size:16px;}}
+
+.cad-lite-import-status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--ss-theme-border,var(--ss-border));font-size:12px;color:var(--ss-theme-ink,var(--ss-text));background:var(--ss-theme-tint,var(--ss-surface));}
+.cad-lite-import-status button{border:1px solid var(--ss-theme-border,var(--ss-border));background:var(--ss-theme-card,var(--ss-surface-raised));color:inherit;padding:5px 10px;border-radius:5px;font-weight:650;}
+
+.cad-lite-import-select-actions{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.cad-lite-import-select-actions button{font-size:.75rem}
+.cad-lite-import-area-choice{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:8px;padding:6px;border-bottom:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa))}
+.cad-lite-import-area-choice input[type=checkbox]{width:16px;min-width:16px;height:16px;margin-top:3px}
+.cad-lite-import-area-choice span{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.cad-lite-import-preview-area{display:grid;gap:5px}
+.cad-lite-import-preview-area p{font-size:.8rem;line-height:1.35;margin:0}
+.ss-takeoff-layout-dialog{max-width:460px}
+.ss-takeoff-layout-dialog form{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ss-takeoff-layout-dialog form .cad-lite-import-body{overflow:auto}
+.ss-takeoff-layout-dialog input:not([type=checkbox]){min-width:0;color:inherit;background:var(--ss-theme-card,var(--ss-surface-raised,#fbf7ed));font:inherit;border:1px solid var(--ss-theme-border,var(--ss-border,#c9bcaa));border-radius:6px;padding:9px 12px}

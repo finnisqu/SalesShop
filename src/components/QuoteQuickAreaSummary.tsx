@@ -21,6 +21,7 @@ import {QuoteBetaDesktopPricing} from './QuoteBetaDesktopPricing';
 import {CalculatorDrawer} from './QuoteWorkTables';
 import {QuoteBulkActionPopover} from './QuoteBulkActionPopover';
 import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
+import {takeoffLayout} from '../services/quoteTakeoffHierarchy';
 import './quote-quick-areas.css';
 
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
@@ -157,7 +158,7 @@ function AreaTitleCell({quote,area,onSelect,onEdit,onDuplicate,editable}:{
   }}><QuoteInlineAreaName quote={quote} section={area} autoFocus/></span>:
    <button type="button" title={area.title} data-quick-grid-editable="true"
     onFocus={onSelect} onClick={()=>{onSelect();setEditing(true);}}>
-    {area.title||'New Area'}</button>}
+    {area.title||'New Area'}{takeoffLayout(area)&&<small className="qqs-layout-count"> ×{takeoffLayout(area)!.quantity} units</small>}</button>}
   <button type="button" className="qqs-pencil qqs-duplicate-action" disabled={!editable}
    aria-label={'Duplicate Area '+area.title} title="Duplicate Area (Undo available)"
    onClick={()=>{setEditing(false);onDuplicate();}}>⧉</button>

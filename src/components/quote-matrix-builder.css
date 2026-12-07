@@ -243,3 +243,4 @@
 @media(max-width:700px){
  .sales-app .qmb .qmx-subtabs>.qmx-add-area{padding:5px 7px;min-height:40px;}
 }
+.qmx-piece-group-label{max-width:35%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:var(--qmb-muted)}

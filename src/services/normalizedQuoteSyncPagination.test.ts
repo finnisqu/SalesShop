@@ -1,5 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import {loadNormalizedQuotes,syncNormalizedQuotes} from './normalizedQuoteSync';
+import {appendCadHierarchy} from './quoteTakeoffHierarchy';
+import {previewCadLiteTakeoffs} from './cadLiteTakeoffImport';
 
 type Row=Record<string,unknown>;
 const fixture=vi.hoisted(()=>({
@@ -7,10 +9,13 @@ const fixture=vi.hoisted(()=>({
     quotes:[] as Row[],quote_sections:[] as Row[],
     quote_lines:[] as Row[],quote_revisions:[] as Row[],
   },
+  actor:null as string|null,
+  writes:[] as Array<{table:string;rows:Row[]}>,
   ranges:[] as Array<{table:string;start:number;end:number}>,
   sorts:[] as Array<{table:string;columns:string[]}>,
 }));
 
+vi.mock('../store/authStore',()=>({useAuthStore:{getState:()=>({mode:fixture.actor?'cloud':'local',organizationId:'shop',user:fixture.actor?{id:fixture.actor}:null})}}));
 vi.mock('../lib/supabase',()=>({
   supabaseConfigured:false,
   supabase:{
@@ -29,6 +34,16 @@ vi.mock('../lib/supabase',()=>({
           };
           return q;
         },
+        async upsert(rows:Row[]){
+          const cloned=JSON.parse(JSON.stringify(rows)) as Row[];
+          fixture.writes.push({table,rows:cloned});
+          for(const row of cloned){
+            const index=fixture.rows[table].findIndex(existing=>existing.id===row.id);
+            if(index>=0)fixture.rows[table][index]=row;
+            else fixture.rows[table].push(row);
+          }
+          return {error:null};
+        },
       };
     },
   },
@@ -41,7 +56,7 @@ const baseQuote=(id:string):Row=>({
   created_at:'2026-11-05T10:00:00Z',updated_at:'2026-11-05T10:00:00Z',
 });
 beforeEach(()=>{
-  fixture.ranges.length=0;fixture.sorts.length=0;
+  fixture.ranges.length=0;fixture.sorts.length=0;fixture.writes.length=0;fixture.actor=null;
   for(const key of Object.keys(fixture.rows) as Array<keyof typeof fixture.rows>)
     fixture.rows[key]=[];
 });
@@ -90,4 +105,29 @@ describe('normalized Quote cloud pagination',()=>{
     expect(await loadNormalizedQuotes('shop')).toBeNull();
     expect(fixture.ranges.filter(call=>call.table==='quotes')).toHaveLength(1);
   });
+});
+
+describe('CAD hierarchy in existing private quote scope JSON',()=>{
+ it('round-trips layout and group metadata through normalized storage and never uploads another owner’s quote',async()=>{
+  fixture.actor='alice';
+  fixture.rows.quotes=[{...baseQuote('quote-a'),owner_user_id:'alice'}];
+  const doc=(await loadNormalizedQuotes('shop'))!;
+  const preview=previewCadLiteTakeoffs(JSON.stringify({
+   project:{name:'Test'},ui:{},layouts:[{id:'l',name:'A1',quantity:48,
+    areas:[{id:'k',name:'Kitchen'},{id:'b',name:'Bath'}],pieces:[
+     {id:'p',name:'Top',areaId:'k',pieceGroupId:'g',pieceGroupName:'Main',w:60,h:24},
+     {id:'q',name:'Vanity',areaId:'b',w:60,h:24},
+    ]}],
+  }));
+  // The store stamps each successful commercial mutation with a newer updatedAt.
+  const imported={...appendCadHierarchy(doc.quotes[0],preview.groups,false)!.quote,updatedAt:'2026-11-05T10:01:00Z'};
+  await syncNormalizedQuotes('shop',{...doc,quotes:[imported,{...imported,id:'foreign',ownerUserId:'bob'}]});
+  const sections=fixture.writes.find(w=>w.table==='quote_sections')?.rows??[];
+  expect(sections).toHaveLength(2);
+  expect(sections.every(s=>s.quote_id==='quote-a'&&s.organization_id==='shop')).toBe(true);
+  const restored=(await loadNormalizedQuotes('shop'))!.quotes[0];
+  expect(restored.sections.map(s=>s.scope)).toEqual(imported.sections.map(s=>s.scope));
+  expect(restored.sections[0].scope?.takeoffLayout?.quantity).toBe(48);
+  expect(restored.sections[0].scope?.takeoffPieces?.[0].takeoffGroup?.name).toBe('Main');
+ });
 });

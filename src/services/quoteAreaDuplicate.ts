@@ -57,6 +57,7 @@ export function duplicateQuoteArea(quote:Quote,sourceAreaId:string,
 export function copyQuoteAreaFromSource(
  target:Quote,source:Quote,areaId:string,includeSellingPrices=false,
  newId:(kind:string)=>string=(kind)=>kind+'_'+crypto.randomUUID(),
+ layoutIds=new Map<string,string>(),
 ):AreaDuplicateResult|undefined {
  if(target.id===source.id||target.documentType==='pricing-schedule')return undefined;
  const duplicate=duplicateQuoteArea(source,areaId,newId);
@@ -67,6 +68,12 @@ export function copyQuoteAreaFromSource(
  const section=structuredClone(created) as QuoteSection;
  section.title=source.sections.find(area=>area.id===areaId)?.title??section.title;
  if(section.scope?.sharedSlabPool)section.scope.sharedSlabPool=undefined;
+ if(section.scope?.takeoffLayout){
+  const sourceLayout=section.scope.takeoffLayout;
+  let layoutId=layoutIds.get(sourceLayout.id);
+  if(!layoutId){layoutId=newId('layout');layoutIds.set(sourceLayout.id,layoutId);}
+  section.scope.takeoffLayout={...sourceLayout,id:layoutId};
+ }
  if(!includeSellingPrices&&section.scope?.takeoffSinks){
   section.scope.takeoffSinks=section.scope.takeoffSinks.map(sink=>({
    ...sink,unitPrice:undefined,includeInPricing:false,internalCostOverride:undefined,
@@ -97,8 +104,9 @@ export function copyQuoteAreasFromSource(
   &&!isGeneralTakeoffSection(section))))return undefined;
  let current=target;
  const newAreaIds:string[]=[];
+ const layoutIds=new Map<string,string>();
  for(const id of areaIds){
-  const result=copyQuoteAreaFromSource(current,source,id,includeSellingPrices,newId);
+  const result=copyQuoteAreaFromSource(current,source,id,includeSellingPrices,newId,layoutIds);
   if(!result)return undefined;
   current=result.quote;
   newAreaIds.push(result.newAreaId);

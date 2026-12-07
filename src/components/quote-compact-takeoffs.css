@@ -165,3 +165,18 @@
  border-color:var(--qmb-accent);background:var(--qmb-tint);}
 .sales-app .qmb .qqt-heading .qqt-bulk button:first-of-type{
  background:var(--qmb-tint);color:var(--qmb-accent);font-weight:800;}
+
+/* Layout and piece Group headings are optional. Keep standalone Takeoffs'
+ * existing rows and billing quantities unchanged. */
+.qqt-hierarchy-tools,.qqt-layout-actions,.qqt-group-field-new{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.qqt-hierarchy-tools button,.qqt-layout-actions button,.qqt-group-field-new button{font:inherit;font-size:.75rem;border:1px solid var(--qmb-border,var(--ss-theme-border,#c9bcaa));border-radius:6px;padding:5px 8px;background:var(--qmb-card,var(--ss-theme-card,#fbf7ed));color:inherit;cursor:pointer}
+.qqt-layout-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:var(--qmb-tint,var(--ss-theme-card,#f1eee6));border-top:1px solid var(--qmb-border,var(--ss-theme-border,#c9bcaa));border-bottom:1px solid var(--qmb-border,var(--ss-theme-border,#c9bcaa));flex-wrap:wrap}
+.qqt-layout-heading>div:first-child{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.qqt-layout-heading small,.qqt-piece-group-heading small{font-size:.65rem;font-weight:700;letter-spacing:.05em;opacity:.8}
+.qqt-layout-heading span,.qqt-piece-group-heading span{font-size:.75rem;opacity:.8}
+.qqt-piece-group-heading{display:flex;align-items:center;gap:7px;padding:5px 10px 5px 18px;border-bottom:1px solid var(--qmb-border,var(--ss-theme-border,#c9bcaa));font-size:.78rem;overflow-wrap:anywhere}
+.qqt-group-field{display:grid;gap:5px;min-width:0}
+.qqt-group-field-new input{min-width:0;flex:1}
+@media(max-width:760px){.qqt-heading{flex-wrap:wrap}.qqt-hierarchy-tools{width:100%}.qqt-layout-heading{padding:7px}.qqt-layout-heading>div:first-child{gap:5px}.qqt-layout-actions button{min-height:30px}}
+.sales-app .qmb .qqt-workspace>.qqt-hierarchy-tools{padding:6px 10px;border-bottom:1px solid var(--qmb-border);justify-content:flex-end}
+.sales-app .qmb .qqt-workspace>.qqt-hierarchy-tools button:disabled,.qqt-layout-actions button:disabled{opacity:.45;cursor:default}

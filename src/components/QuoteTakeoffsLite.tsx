@@ -77,7 +77,7 @@ export function QuoteTakeoffsLite({quote,section,onClose}:{
     returnFocus.current=document.activeElement;
     dialog.current?.focus();
     if(!section.scope?.takeoffPieces&&editable){
-      updatePieces(quote.id,section.id,[newTakeoffPiece(1)]);
+      updatePieces(quote.id,section.id,[newTakeoffPiece(1,section.scope?.takeoffLayout?.quantity)]);
     }
     const handle=(event:KeyboardEvent)=>{
       if(event.key==='Escape'){event.preventDefault();onClose();return;}
@@ -102,7 +102,7 @@ export function QuoteTakeoffsLite({quote,section,onClose}:{
     savePieces(pieces.map(p=>p.id===id?{...p,...patch}:p));
   const addPiece=()=>{
     if(pieces.length>=500)return;
-    savePieces([...pieces,newTakeoffPiece(pieces.length+1)]);
+    savePieces([...pieces,newTakeoffPiece(pieces.length+1,section.scope?.takeoffLayout?.quantity)]);
     window.requestAnimationFrame(()=>dialog.current?.querySelector<HTMLInputElement>(
       '.qtl-pieces .qtl-piece:last-child .qtl-name input')?.focus());
   };

@@ -1,0 +1,136 @@
+import {describe,it,expect} from 'vitest';
+import type {Quote,QuoteSection} from '../types/quote';
+import {quoteTotal} from '../types/quote';
+import {previewCadLiteTakeoffs} from './cadLiteTakeoffImport';
+import {appendCadHierarchy,appendLayoutArea,changeLayoutQuantity,countExistingCadAreas,takeoffLayoutBlocks,takeoffPieceBlocks} from './quoteTakeoffHierarchy';
+import {createQuoteRevisionSnapshot} from './quoteIntegrity';
+import {customerReceiptSections} from './quoteCustomerReceipt';
+import {copyQuoteAreasFromSource} from './quoteAreaDuplicate';
+import {takeoffPieceSf,newTakeoffPiece} from './quoteTakeoffsLite';
+
+const timestamp='2026-12-07T12:00:00Z';
+const blank=():Quote=>({id:'quote',status:'Draft',documentType:'quote',sections:[],lines:[],history:[],
+ revision:0,quoteNumber:'DRAFT',originalQuoteDate:'2026-12-07',quoteDate:'2026-12-07',title:'Apartment',
+ customerColumns:{quantity:true,rate:true,lineAmount:true},customerNotes:'',internalNotes:'',createdAt:timestamp,updatedAt:timestamp});
+const cad={project:{name:'Apartment'},ui:{},layouts:[
+ {id:'a',name:'A1',quantity:48,areas:[{id:'k',name:'Kitchen'},{id:'b',name:'Bath'}],pieces:[
+  {id:'p1',name:'Main 1',areaId:'k',pieceGroupId:'g',pieceGroupName:'Main',w:60,h:24,secret:'no'},
+  {id:'p2',name:'Main 2',areaId:'k',pieceGroupId:'g',pieceGroupName:'Main',w:60,h:24},
+  {id:'p3',name:'Island',areaId:'k',pieceGroupId:'i',pieceGroupName:'Island',w:36,h:24},
+  {id:'p4',name:'Vanity',areaId:'b',w:60,h:24},
+ ]},
+ {id:'b',name:'B1',quantity:36,areas:[{id:'k',name:'Kitchen'}],pieces:[
+  {id:'p1',name:'Main 1',areaId:'k',pieceGroupId:'g',pieceGroupName:'Main',w:60,h:24}
+ ]},
+]};
+function imported(){
+ const source=previewCadLiteTakeoffs(JSON.stringify(cad));
+ return appendCadHierarchy(blank(),source.groups,false)!.quote;
+}
+const rateAll=(q:Quote)=>({...q,lines:q.lines.map(l=>({...l,rate:50}))});
+describe('CAD hierarchy and layout quantity',()=>{
+ it('preserves distinct Layout and Group identities in Classic and canonical App exports',()=>{
+  for(const source of [cad,{schemaVersion:1,appVersion:'1.6.0',project:{meta:cad.project,layouts:cad.layouts},editor:{}}]){
+   const preview=previewCadLiteTakeoffs(JSON.stringify(source));
+   expect(preview.groups.map(g=>g.label)).toEqual(['A1 · Kitchen','A1 · Bath','B1 · Kitchen']);
+   expect(preview.groups[0].layout).toMatchObject({quantity:48,name:'A1'});
+   expect(preview.groups[0].layout?.id).toBe(preview.groups[1].layout?.id);
+   expect(preview.groups[2].layout?.id).not.toBe(preview.groups[0].layout?.id);
+   expect(preview.groups[0].rows[0].takeoffGroup?.id).toBe(preview.groups[0].rows[1].takeoffGroup?.id);
+   expect(preview.groups[0].rows[2].takeoffGroup?.id).not.toBe(preview.groups[0].rows[0].takeoffGroup?.id);
+   expect(preview.groups[2].rows[0].takeoffGroup?.id).not.toBe(preview.groups[0].rows[0].takeoffGroup?.id);
+   expect(preview.groups[1].rows[0].takeoffGroup).toBeUndefined();
+   expect(JSON.stringify(preview)).not.toContain('secret');
+  }
+ });
+ it('creates actual quote Areas and new local IDs for one layout, without modifying prior areas',()=>{
+  const old:QuoteSection={id:'legacy',title:'Lobby',customerVisible:true,scope:{countertopSf:200}};
+  const source={...blank(),sections:[old]};
+  const result=appendCadHierarchy(source,previewCadLiteTakeoffs(JSON.stringify(cad)).groups,false)!;
+  expect(result.count).toBe(3);
+  expect(result.quote.sections[0]).toBe(old);
+  expect(source.sections).toHaveLength(1);
+  const blocks=takeoffLayoutBlocks(result.quote.sections);
+  expect(blocks.map(b=>[b.layout?.name,b.layout?.quantity,b.areas.length])).toEqual([
+   [undefined,undefined,1],['A1',48,2],['B1',36,1],
+  ]);
+  const kitchen=blocks[1].areas[0],pieces=kitchen.scope!.takeoffPieces!;
+  expect(takeoffPieceBlocks(pieces).map(b=>[b.group?.name,b.pieces.length])).toEqual([['Main',2],['Island',1]]);
+  expect(pieces.map(p=>p.count)).toEqual([48,48,48]);
+  expect(kitchen.scope?.countertopSf).toBe(1248); // (10 + 10 + 6) × 48
+  expect(result.quote.lines).toHaveLength(3);
+  expect(result.quote.lines.every(l=>l.rate===undefined)).toBe(true);
+  expect(result.quote.sections[2].scope?.countertopSf).toBe(480);
+  expect(result.quote.sections[3].scope?.countertopSf).toBe(360);
+ });
+ it('changes 48 to 50 units exactly once without rescaling fixed charges or other layouts',()=>{
+  const before=rateAll(imported()),block=takeoffLayoutBlocks(before.sections)[0];
+  const first=block.areas[0],fixed={id:'fixed',sectionId:first.id,kind:'item' as const,
+   description:'Permit',pricingMode:'direct' as const,amount:75,customerVisible:true,includeInTotal:true};
+  const source={...before,lines:[...before.lines,fixed]};
+  expect(quoteTotal(source)).toBe(104475);
+  const changed=changeLayoutQuantity(source,block.layout!.id,50);
+  expect('error' in changed).toBe(false);
+  if('error' in changed)throw Error(changed.error);
+  expect(changed.quote.sections.map(s=>s.scope?.countertopSf)).toEqual([1300,500,360]);
+  expect(changed.quote.sections.map(s=>s.scope?.takeoffLayout?.quantity)).toEqual([50,50,36]);
+  expect(changed.quote.lines.at(-1)).toBe(fixed);
+  expect(quoteTotal(changed.quote)).toBe(108075);
+  expect(source.sections[0].scope?.takeoffPieces?.[0].count).toBe(48);
+  expect(changed.quote.sections[0].scope?.takeoffPieces?.reduce((n,p)=>n+takeoffPieceSf(p),0)).toBe(1300);
+ });
+ it('rejects nonintegral per-layout quantities and out-of-range counts without a partial update',()=>{
+  const q=imported(),layout=q.sections[0].scope!.takeoffLayout!;
+  q.sections[0].scope!.takeoffPieces![0].count=47;
+  expect(changeLayoutQuantity(q,layout.id,50)).toHaveProperty('error');
+  expect(q.sections[1].scope?.takeoffLayout?.quantity).toBe(48);
+  expect(changeLayoutQuantity(imported(),layout.id,0)).toHaveProperty('error');
+  const q2=imported(),layout2=q2.sections[0].scope!.takeoffLayout!;
+  q2.sections[0].scope!.takeoffPieces![0].count=96;
+  expect(changeLayoutQuantity(q2,layout2.id,600)).toHaveProperty('error');
+ });
+ it('guards duplicate import, unsupported selections, frozen quotes and pricing schedules',()=>{
+  const groups=previewCadLiteTakeoffs(JSON.stringify(cad)).groups,q=imported();
+  expect(countExistingCadAreas(q,groups)).toBe(3);
+  expect(appendCadHierarchy(q,groups,false)).toBeUndefined();
+  expect(appendCadHierarchy(q,groups,true)?.quote.sections).toHaveLength(6);
+  expect(appendCadHierarchy(blank(),[groups[0],{...groups[1],blocked:'Unsupported'}],false)).toBeUndefined();
+  expect(appendCadHierarchy({...blank(),status:'Sent'},groups,false)).toBeUndefined();
+  expect(appendCadHierarchy({...blank(),documentType:'pricing-schedule'},groups,false)).toBeUndefined();
+  expect(changeLayoutQuantity({...q,status:'Sent'},q.sections[0].scope!.takeoffLayout!.id,50)).toHaveProperty('error');
+ });
+ it('adds an empty Area under a layout and keeps manual standalone quotes unchanged',()=>{
+  expect(newTakeoffPiece(1,48).count).toBe(48);
+  expect(newTakeoffPiece(1,0).count).toBe(1);
+  expect(newTakeoffPiece(1).count).toBe(1);
+  const plain=blank(),layout={id:'manual',name:'Custom unit',quantity:4};
+  const added=appendLayoutArea(plain,layout,'Kitchen')!;
+  expect(added.sections[0]).toMatchObject({title:'Custom unit · Kitchen',scope:{takeoffLayout:layout,takeoffPieces:[]}});
+  const more=appendLayoutArea(added,layout,'Bath')!;
+  expect(takeoffLayoutBlocks(more.sections)).toHaveLength(1);
+  expect(appendLayoutArea(more,{...layout,quantity:8},'Porch')).toBeUndefined();
+  const legacy:QuoteSection={id:'legacy',title:'Kitchen',customerVisible:true};
+  expect(takeoffLayoutBlocks([legacy])).toEqual([{areas:[legacy],inconsistent:false}]);
+ });
+ it('keeps frozen hierarchy and totals intact, and omits internal grouping from customer receipts',()=>{
+  const draft=rateAll(imported());
+  const issued=createQuoteRevisionSnapshot(draft,timestamp,'Sent');
+  const result=changeLayoutQuantity(draft,draft.sections[0].scope!.takeoffLayout!.id,50);
+  expect('quote' in result).toBe(true);
+  expect(issued.sections[0].scope?.takeoffLayout?.quantity).toBe(48);
+  expect(issued.sections[0].scope?.takeoffPieces?.[0].takeoffGroup?.name).toBe('Main');
+  expect(issued.customerTotal).toBe(104400);
+  const restored=JSON.parse(JSON.stringify(draft)) as Quote;
+  expect(restored.sections).toEqual(draft.sections);
+  expect(customerReceiptSections(issued.sections).every(s=>!s.scope)).toBe(true);
+ });
+ it('copies related Areas to a new quote as a new independent layout',()=>{
+  const source=imported();
+  const result=copyQuoteAreasFromSource({...blank(),id:'target'},source,source.sections.slice(0,2).map(s=>s.id))!;
+  const copied=takeoffLayoutBlocks(result.quote.sections);
+  expect(copied).toHaveLength(1);
+  expect(copied[0].layout?.id).not.toBe(source.sections[0].scope?.takeoffLayout?.id);
+  expect(copied[0].layout?.quantity).toBe(48);
+  expect(copied[0].areas).toHaveLength(2);
+ });
+});

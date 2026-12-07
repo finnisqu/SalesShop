@@ -45,11 +45,15 @@ import {
   type QuoteLineKind,
   type QuotePatch,
   type QuoteSection,
+  type QuoteTakeoffLayout,
   type QuoteStatus,
   type QuoteSlabPool,
 } from '../types/quote';
 import type { Company, Contact } from '../types/crm';
 import { useAuthStore } from './authStore';
+import {useRolePerspectiveStore} from './rolePerspectiveStore';
+import {cadTakeoffEditScope,type CadLiteTakeoffGroup} from '../services/cadLiteTakeoffImport';
+import {appendCadHierarchy,appendLayoutArea,changeLayoutQuantity} from '../services/quoteTakeoffHierarchy';
 import {applyQuoteScopeRowBatch,type QuoteScopeRowRef,type QuoteScopeBulkOperation} from '../services/quoteScopeRowBatch';
 import {isGeneralTakeoffSection} from '../services/quoteCustomerPresentation';
 import { detachQuoteTakeoff, patchQuoteTakeoff, patchQuoteTakeoffSinks, patchQuoteTakeoffMaterial, sectionTakeoffSf, ensureSmartTakeoffLine, upsertProjectMaterial, splitTakeoffPieces, syncManagedSinkLineEdit, unpriceDeletedTakeoffSink, setQuoteTakeoffSinkCharge } from '../services/quoteTakeoffsLite';
@@ -111,6 +115,9 @@ interface QuoteState {
   addSlabPool:(quoteId:string,sectionIds:string[],spec:Omit<QuoteSlabPool,'sectionIds'|'materialKey'>)=>boolean;
   removeSlabPool:(quoteId:string,poolId:string)=>void;
   setAllCustomerDisplayModes: (quoteId: string, mode: 'detail' | 'summary') => void;
+  importCadTakeoffAreas:(quoteId:string,groups:readonly CadLiteTakeoffGroup[],acknowledgeMatches:boolean)=>number;
+  addTakeoffLayoutArea:(quoteId:string,layout:QuoteTakeoffLayout,areaName:string)=>boolean;
+  changeTakeoffLayoutQuantity:(quoteId:string,layoutId:string,quantity:number)=>string|undefined;
   updateTakeoffPieces: (quoteId: string, sectionId: string, pieces: QuoteTakeoffPiece[]) => void;
   updateTakeoffSinks: (quoteId: string, sectionId: string, sinks: QuoteTakeoffSink[]) => void;
   setTakeoffSinkCharge: (quoteId:string,sectionId:string,sinkId:string,include:boolean)=>void;
@@ -141,6 +148,13 @@ function localDateKey(date = new Date()) {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function canEditTakeoffHierarchy(quote:Quote){
+ const auth=useAuthStore.getState();
+ return !!cadTakeoffEditScope({mode:auth.mode,ready:auth.ready,userId:auth.user?.id,
+  organizationId:auth.organizationId,ownerUserId:quote.ownerUserId,teamRole:auth.teamRole,
+  teamDepartment:auth.teamDepartment,rolePreview:!!useRolePerspectiveStore.getState().activePerspective});
 }
 
 function cloudOrganizationId() {
@@ -992,6 +1006,34 @@ export const useQuoteStore = create<QuoteState>((set, get) => ({
     if(next===current)return;
     const history=historyPatch(get(),quoteId,current);
     const quotes=get().quotes.map(q=>q.id===quoteId?next:q);
+    persist(quotes,get().activeQuoteId);set({quotes,...history});
+  },
+  importCadTakeoffAreas:(quoteId,groups,acknowledgeMatches)=>{
+    const current=get().quotes.find(q=>q.id===quoteId);
+    if(!current||!canEditTakeoffHierarchy(current))return 0;
+    const result=appendCadHierarchy(current,groups,acknowledgeMatches);
+    if(!result)return 0;
+    const history=historyPatch(get(),quoteId,current);
+    const quotes=get().quotes.map(q=>q.id===quoteId?{...result.quote,updatedAt:now()}:q);
+    persist(quotes,get().activeQuoteId);set({quotes,...history});return result.count;
+  },
+  addTakeoffLayoutArea:(quoteId,layout,areaName)=>{
+    const current=get().quotes.find(q=>q.id===quoteId);
+    if(!current||!canEditTakeoffHierarchy(current))return false;
+    const next=appendLayoutArea(current,layout,areaName);
+    if(!next)return false;
+    const history=historyPatch(get(),quoteId,current);
+    const quotes=get().quotes.map(q=>q.id===quoteId?{...next,updatedAt:now()}:q);
+    persist(quotes,get().activeQuoteId);set({quotes,...history});return true;
+  },
+  changeTakeoffLayoutQuantity:(quoteId,layoutId,quantity)=>{
+    const current=get().quotes.find(q=>q.id===quoteId);
+    if(!current||!canEditTakeoffHierarchy(current))return 'This layout is no longer editable.';
+    const result=changeLayoutQuantity(current,layoutId,quantity);
+    if('error' in result)return result.error;
+    if(result.quote===current)return;
+    const history=historyPatch(get(),quoteId,current);
+    const quotes=get().quotes.map(q=>q.id===quoteId?{...result.quote,updatedAt:now()}:q);
     persist(quotes,get().activeQuoteId);set({quotes,...history});
   },
   updateTakeoffPieces: (quoteId, sectionId, pieces) => {

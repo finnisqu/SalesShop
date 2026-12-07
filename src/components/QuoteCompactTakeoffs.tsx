@@ -1,8 +1,14 @@
+import {cadTakeoffEditScope,countMatchingCadLiteRows,type CadLiteTakeoffGroup} from '../services/cadLiteTakeoffImport';
+import {CadLiteTakeoffImportDialog} from './CadLiteTakeoffImportDialog';
+import {takeoffLayout,takeoffLayoutBlocks,takeoffGroup,takeoffPieceBlocks} from '../services/quoteTakeoffHierarchy';
+import {TakeoffLayoutDialog,type LayoutDialogMode} from './TakeoffLayoutDialog';
 import {useEffect,useRef,useState,type ReactNode,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {createPortal} from 'react-dom';
 import type {Quote,QuoteSection,QuoteTakeoffPiece,QuoteTakeoffSink,QuoteLine,QuoteSplashEdge} from '../types/quote';
 import {quoteLineAmount,quoteLinesTotal} from '../types/quote';
 import {useQuoteStore} from '../store/quoteStore';
+import {useAuthStore} from '../store/authStore';
+import {useRolePerspectiveStore} from '../store/rolePerspectiveStore';
 import {isGeneralTakeoffSection} from '../services/quoteCustomerPresentation';
 import {handleQuickGridKey} from '../services/quoteGridNavigation';
 import {quoteSheetEscapeShouldClose} from '../services/quoteSheetEscape';
@@ -25,6 +31,35 @@ const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const sf=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const key=(r:QuoteScopeRowRef)=>[r.kind,r.sectionId??'',r.id,r.edge??''].join(':');
 const edgeNames:Record<QuoteSplashEdge,string>={back:'Back',left:'Left',right:'Right'};
+function cadScopeFor(auth:ReturnType<typeof useAuthStore.getState>,ownerUserId:string|undefined){
+ return cadTakeoffEditScope({mode:auth.mode,ready:auth.ready,userId:auth.user?.id,organizationId:auth.organizationId,
+  ownerUserId,teamRole:auth.teamRole,teamDepartment:auth.teamDepartment});
+}
+function currentCadScope(quote:Quote){
+ return useRolePerspectiveStore.getState().activePerspective?null:cadScopeFor(useAuthStore.getState(),quote.ownerUserId);
+}
+function PieceGroupField({piece,pieces,disabled,onSave}:{
+ piece:QuoteTakeoffPiece;pieces:QuoteTakeoffPiece[];disabled:boolean;
+ onSave:(group:QuoteTakeoffPiece['takeoffGroup'])=>void;
+}){
+ const [newName,setNewName]=useState(''),[adding,setAdding]=useState(false);
+ const groups=takeoffPieceBlocks(pieces).flatMap(b=>b.group?[b.group]:[]);
+ const current=takeoffGroup(piece);
+ return <div className="qqt-group-field">
+  <label>Piece group<select disabled={disabled} value={adding?'__new':current?.id??''}
+   onChange={e=>{
+    const value=e.target.value;
+    if(value==='__new'){setAdding(true);return;}
+    setAdding(false);onSave(groups.find(g=>g.id===value));
+   }}>
+   <option value="">Ungrouped</option>
+   {groups.map((group,index)=><option key={group.id} value={group.id}>{group.name}{groups.filter(g=>g.name===group.name).length>1?' ('+(index+1)+')':''}</option>)}
+   <option value="__new">+ New group</option>
+  </select></label>
+  {adding&&<div className="qqt-group-field-new"><input aria-label="New group name" maxLength={150} value={newName} onChange={e=>setNewName(e.target.value)} disabled={disabled}/>
+   <button type="button" disabled={disabled||!newName.trim()} onClick={()=>{onSave({id:'group_'+crypto.randomUUID(),name:newName.trim()});setNewName('');setAdding(false);}}>Create group</button></div>}
+ </div>;
+}
 function SmallInput({value,label,commit,inches=false,integer=false,disabled=false,allowNegative=false,alwaysInput=false}:{
  value?:number;label:string;commit:(n:number|undefined)=>void;
  inches?:boolean;integer?:boolean;disabled?:boolean;allowNegative?:boolean;alwaysInput?:boolean;
@@ -330,6 +365,8 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
        <div className="qqt-panel-fields">
         <label>Piece name<input type="text" disabled={!editable} value={piece.name}
          onChange={e=>patchPiece({name:e.target.value})}/></label>
+        {section&&<PieceGroupField key={piece.id} piece={piece} pieces={section.scope?.takeoffPieces??[]}
+         disabled={!editable||!currentCadScope(quote)} onSave={group=>patchPiece({takeoffGroup:group})}/>}
         <label>Edge profile<input type="text" disabled={!editable} value={piece.edgeProfile??'Flat'}
          onChange={e=>patchPiece({edgeProfile:e.target.value})}/></label>
         <label>Quantity<SmallInput alwaysInput label="Piece quantity" integer disabled={!editable}
@@ -450,7 +487,8 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
  const [selected,setSelected]=useState<QuoteScopeRowRef[]>([]);
  const [target,setTarget]=useState('');
  const [moveOpen,setMoveOpen]=useState(false);
- const areas=quote.sections.filter(s=>!isGeneralTakeoffSection(s));
+ const layoutBlocks=takeoffLayoutBlocks(quote.sections);
+ const areas=layoutBlocks.flatMap(block=>block.areas);
  useEffect(()=>{setSelected([]);setDetail(null);setMoveOpen(false);},[quote.id]);
  const selectedKeys=new Set(selected.map(key));
  const canDuplicateSelection=selected.every(ref=>ref.kind!=='line'||(()=>{
@@ -472,7 +510,62 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
    }}>
    {isExcluded?'Restore':'Include ✓'}</button>;
  const addPiece=(section:QuoteSection)=>store.updateTakeoffPieces(quote.id,section.id,
-  [...(section.scope?.takeoffPieces??[]),newTakeoffPiece((section.scope?.takeoffPieces?.length??0)+1)]);
+  [...(section.scope?.takeoffPieces??[]),newTakeoffPiece((section.scope?.takeoffPieces?.length??0)+1,takeoffLayout(section)?.quantity)]);
+ const cadScope=useAuthStore(auth=>cadScopeFor(auth,quote.ownerUserId));
+ const cadPerspective=useRolePerspectiveStore(state=>Boolean(state.activePerspective));
+ const cadEditable=editable&&!!cadScope&&!cadPerspective;
+ const [importStatus,setImportStatus]=useState<{quoteId:string;message:string;undo?:{after:Quote;before:Quote;scope:string}}|null>(null);
+ const [cadImport,setCadImport]=useState<{quoteId:string;sectionId?:string;scope:string}|null>(null);
+ const [layoutDialog,setLayoutDialog]=useState<{mode:LayoutDialogMode;quoteId:string;scope:string}|null>(null);
+ const cadDialogActive=cadEditable&&cadImport?.quoteId===quote.id&&cadImport.scope===cadScope;
+ const cadDestination=cadDialogActive&&cadImport?.sectionId
+  ?quote.sections.find(section=>section.id===cadImport.sectionId):undefined;
+ const openLayoutDialog=(mode:LayoutDialogMode)=>{if(cadScope&&cadEditable)setLayoutDialog({mode,quoteId:quote.id,scope:cadScope});};
+ const addCadTakeoffs=(groups:CadLiteTakeoffGroup[],appendFlat:boolean,acknowledgeMatches:boolean):string|undefined=>{
+  const live=useQuoteStore.getState().quotes.find(item=>item.id===quote.id);
+  const destination=live?.sections.find(item=>item.id===cadImport?.sectionId);
+  const scope=live&&currentCadScope(live);
+  if(!live||!quoteIsCommerciallyEditable(live)||cadImport?.quoteId!==live.id||
+     !scope||scope!==cadImport.scope||!groups.length||groups.some(g=>g.blocked||!g.rows.length)){
+   return 'This quote is no longer editable.';
+  }
+  try{
+   let message:string;
+   if(appendFlat){
+    if(!destination||isGeneralTakeoffSection(destination)||groups.length!==1||groups[0].layout)
+     return 'The target Area is unavailable. Import the file as new Areas instead.';
+    const existing=destination.scope?.takeoffPieces??[],group=groups[0];
+    if(countMatchingCadLiteRows(group.rows,existing)>0&&!acknowledgeMatches)
+     return 'Matching pieces now exist. Review them before adding.';
+    const rows=group.rows.map((row,index)=>({...newTakeoffPiece(existing.length+index+1),...row}));
+    store.updateTakeoffPieces(live.id,destination.id,[...existing,...rows]);
+    const saved=useQuoteStore.getState().quotes.find(q=>q.id===live.id)?.sections
+     .find(s=>s.id===destination.id)?.scope?.takeoffPieces??[];
+    if(!rows.every(r=>saved.some(p=>p.id===r.id)))return 'Import was not applied. Review the current quote.';
+    message='Imported '+rows.length+' piece row(s) into '+destination.title+'.';
+   }else{
+    const count=store.importCadTakeoffAreas(live.id,groups,acknowledgeMatches);
+    if(count!==groups.length)return 'Import was not applied. Review matching Areas and the current quote.';
+    message='Imported '+count+' Area(s), preserving Layouts and Groups.';
+   }
+   const state=useQuoteStore.getState(),after=state.quotes.find(q=>q.id===live.id);
+   const before=state.undoStacks[live.id]?.at(-1);
+   if(!after||after===live)return 'Import was not applied. Review the current quote.';
+   setImportStatus({quoteId:live.id,message,undo:before?{after,before,scope}:undefined});
+  }catch{return 'Could not add the takeoffs. Review the current quote before trying again.';}
+ };
+ // Only undo the exact just-completed snapshot; never undo an intervening
+ // edit, cloud refresh, status transition or different quote's history.
+ const canUndoCadImport=!!(cadEditable&&importStatus?.quoteId===quote.id&&
+  importStatus.undo?.scope===cadScope&&importStatus.undo.after===quote&&store.undoStacks[quote.id]?.at(-1)===importStatus.undo.before);
+ const undoCadImport=()=>{
+  const state=useQuoteStore.getState(),live=state.quotes.find(item=>item.id===quote.id);
+  if(!live||!quoteIsCommerciallyEditable(live)||importStatus?.quoteId!==live.id||
+   !importStatus.undo||currentCadScope(live)!==importStatus.undo.scope||live!==importStatus.undo.after||state.undoStacks[live.id]?.at(-1)!==importStatus.undo.before)return;
+  state.undoQuote(live.id);
+  if(useQuoteStore.getState().undoStacks[live.id]?.at(-1)!==importStatus.undo.before)
+   setImportStatus({quoteId:live.id,message:'CAD Lite import undone.'});
+ };
  const addSink=(section:QuoteSection)=>store.updateTakeoffSinks(quote.id,section.id,
   [...(section.scope?.takeoffSinks??[]),newTakeoffSink()]);
  const addLine=(section:QuoteSection|null)=>store.addLine(quote.id,'item',section?.id);
@@ -579,6 +672,10 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
     <span className="qqt-mobile-hint">Tap a cell to edit · ⋯ for options</span></div>
    <button className="qqt-desktop-advanced" type="button" onClick={()=>areas[0]&&onAdvanced(areas[0].id)}>Advanced fabrication ↗</button>
   </header>
+   <div className="qqt-hierarchy-tools" role="group" aria-label="Layout and CAD import tools">
+    <button type="button" disabled={!cadEditable} onClick={()=>{if(cadScope&&cadEditable)setCadImport({quoteId:quote.id,scope:cadScope});}}>Import CAD Lite</button>
+    <button type="button" disabled={!cadEditable} onClick={()=>openLayoutDialog({kind:'new'})}>+ Layout</button>
+   </div>
   <QuoteBulkActionPopover count={selected.length}
    onClear={()=>{setSelected([]);setTarget('');setMoveOpen(false);}}
    actions={[
@@ -600,13 +697,42 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
      <button type="button" disabled={!target} onClick={()=>{apply('move');setMoveOpen(false);}}>Move</button>
     </div>}
   </QuoteBulkActionPopover>
+  {importStatus?.quoteId===quote.id&&<div className="cad-lite-import-status">
+   <span role="status">{importStatus.message}</span>
+   {canUndoCadImport&&<button type="button" onClick={undoCadImport}>Undo import</button>}
+  </div>}
+  {cadDialogActive&&(!cadImport?.sectionId||cadDestination)&&<CadLiteTakeoffImportDialog key={quote.id+':'+(cadDestination?.id??'project')}
+   quote={quote} areaTitle={cadDestination?.title} existing={cadDestination?.scope?.takeoffPieces??[]}
+   onClose={()=>setCadImport(null)} onAdd={addCadTakeoffs}/>}
+  {cadEditable&&layoutDialog?.quoteId===quote.id&&layoutDialog.scope===cadScope&&<TakeoffLayoutDialog mode={layoutDialog.mode}
+   onClose={()=>setLayoutDialog(null)} onSave={(layout,areaName)=>{
+    const live=useQuoteStore.getState().quotes.find(q=>q.id===quote.id);
+    if(!live||currentCadScope(live)!==layoutDialog.scope)return 'This quote is no longer editable.';
+    const mode=layoutDialog.mode;
+    if(mode.kind==='quantity'){
+     const current=takeoffLayoutBlocks(live.sections).find(b=>b.layout?.id===layout.id);
+     if(!current?.layout||current.layout.quantity!==mode.layout.quantity)return 'The layout changed. Close and reopen the editor.';
+     return store.changeTakeoffLayoutQuantity(quote.id,layout.id,layout.quantity);
+    }
+    if(!store.addTakeoffLayoutArea(quote.id,layout,areaName))return 'The layout or Area could not be added.';
+   }}/> }
   <div className="qqt-scroll" role="region" aria-label="Takeoff detail rows" tabIndex={0} ref={list}
    onKeyDownCapture={event=>handleQuickGridKey(event,event.currentTarget)}>
    <div className="qqt-header qqt-grid">
     {['','Area','Piece / Item','Qty','Length (in)','Width (in)','Square feet','Selling price','Contract','Actions']
      .map((h,i)=><div key={i} className="qqt-cell">{h}</div>)}
    </div>
-   {areas.map(section=>{
+   {layoutBlocks.map(block=><div key={block.layout?.id??block.areas[0].id} className={block.layout?'qqt-layout-block':'qqt-standalone-area'}>
+    {block.layout&&<div className="qqt-layout-heading">
+     <div><small>LAYOUT</small><strong>{block.layout.name}</strong><span>×{block.layout.quantity} units · {block.areas.length} Area(s)</span></div>
+     <div className="qqt-layout-actions">
+      {block.inconsistent?<span role="status">Conflicting layout details</span>:<>
+       <button type="button" disabled={!cadEditable} onClick={()=>openLayoutDialog({kind:'quantity',layout:block.layout!})}>Change units</button>
+       <button type="button" disabled={!cadEditable} onClick={()=>openLayoutDialog({kind:'area',layout:block.layout!})}>+ Layout Area</button>
+      </>}
+     </div>
+    </div>}
+    {block.areas.map(section=>{
     const pieces=section.scope?.takeoffPieces??[],sinks=section.scope?.takeoffSinks??[];
     const summary=quickAreaSummary(quote,section);
     const primary=summary.primary;
@@ -618,13 +744,17 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
        <span>{sf.format(summary.measuredSf)} SF</span></div>
       <div className="qqt-area-actions">
        <button disabled={!editable} type="button" onClick={()=>addPiece(section)}>+ Piece</button>
+       <button disabled={!cadEditable} type="button" onClick={()=>{if(cadScope&&cadEditable)setCadImport({quoteId:quote.id,sectionId:section.id,scope:cadScope});}}>Import CAD Lite</button>
        <button disabled={!editable} type="button" onClick={()=>addSink(section)}>+ Sink</button>
        <button disabled={!editable} type="button" onClick={()=>addLine(section)}>+ Charge</button>
        <button disabled={!editable} type="button" title="Duplicate this Area"
         onClick={()=>store.duplicateArea(quote.id,section.id)}>⧉ Area</button>
       </div><strong className="qqt-area-price">{money.format(summary.total)}</strong></div>
      {mobileColumnHeader(section.title)}
-     {pieces.map(piece=>{
+     {takeoffPieceBlocks(pieces).map((pieceBlock,index)=><div className="qqt-piece-block" key={pieceBlock.group?.id??'ungrouped'}>
+      {pieceBlock.group?<div className="qqt-piece-group-heading"><small>GROUP</small><strong>{pieceBlock.group.name}</strong><span>{pieceBlock.pieces.length} piece(s)</span></div>:
+       pieces.some(p=>takeoffGroup(p))?<div className="qqt-piece-group-heading"><small>UNGROUPED</small></div>:null}
+      {pieceBlock.pieces.map(piece=>{
       const topSf=takeoffPieceSf(piece);
       const allocated=pieceTotal>0&&!piece.excludedFromQuote&&primary?.includeInTotal
        ?quoteLineAmount(primary)*topSf/pieceTotal:0;
@@ -661,7 +791,7 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
           ()=>deleteRow(splashRef),()=>duplicateRows([splashRef]));
        })}
       </div>;
-     })}
+     })}</div>)}
      {sinks.map(sink=>{
       const ref:QuoteScopeRowRef={kind:'sink',id:sink.id,sectionId:section.id};
       const sinkAmount=quote.lines.filter(l=>l.sectionId===section.id&&l.takeoffSinkId===sink.id&&l.includeInTotal)
@@ -700,7 +830,7 @@ export function QuoteCompactTakeoffs({quote,onAdvanced,focusArea}:{
      {!pieces.length&&!sinks.length&&!otherLines.length&&
       <div className="qqt-empty">No takeoffs yet. Add a piece, sink or charge.</div>}
     </div>;
-   })}
+   })}</div>)}
    <div className="qqt-area-block"><div className="qqt-group qqt-general-group">
     <strong>General</strong><span>Project-wide charges and adjustments</span>
     <div><button type="button" disabled={!editable} onClick={()=>addLine(null)}>+ Charge</button></div></div>
