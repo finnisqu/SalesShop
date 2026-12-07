@@ -89,7 +89,7 @@
 | P2 | Files v0.1 | Store/open/link real file URLs under Company/Deal/Quote, with editable labels; not a mock button | Browser-local per user/tenant and developer-playground namespace. No cloud sharing or provider access yet | Source committed / build pending (#357a) |
 | P3 | Automations v0.1 | Opt-in follow-up on confirmed quote delivery, inactive Deal reminder and won Deal handoff Task; auditable/no duplicate firing | User-scoped browser configuration + private Task source identity, manual Run and auto-run only while app is open. Server scheduler / atomic multi-device uniqueness deferred | Source committed / build pending (#358b) |
 | P4 | Email v0.1 | Connect Gmail read-only with explicit OAuth consent; search/list real threads, read plain text on demand, suggest related People/Deals and explicitly link them | Public Google OAuth Web client ID and restricted-scope verification needed; temporary in-memory token; thread reference only in scoped browser storage | Source committed / build pending (#359a–b) |
-| P5 | CAD Lite handoff | Matched v2 release: manual Classic/App import and embedded Send to SalesShop; see [bridge continuation](../product/cad-lite-salesshop-bridge-v1.md) for authenticated and deployment gates. |
+| P5 | CAD Lite handoff | Matched v2: authenticated disposable quote save/reopen and second-user privacy checks passed; see [bridge continuation](../product/cad-lite-salesshop-bridge-v1.md) for authenticated and deployment gates. |
 | P6 | Slack and QuickBooks | Real Slack notification or authenticated export flow; QuickBooks export first, API sync later | Explicit provider permissions and safe credentials | Queued |
 
 ### New BYO document-export idea (user proposed November 16)
