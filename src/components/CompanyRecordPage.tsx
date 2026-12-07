@@ -15,8 +15,9 @@ import {RecordUnlinkAction} from './RecordUnlinkAction';
 import {RecordTasksPanel} from './RecordTasksPanel';
 import {RecordFilesPanel} from './RecordFilesPanel';
 import {ourOrgPeople,rosterGroupForContact} from '../services/ourOrganizationDirectory';
-import {RecordEditField,RecordFormFeedback,nonnegativeFieldError,RECORD_CHANGE_APPLIED_MESSAGE,type RecordFormNotice} from './RecordFormFeedback';
+import {RecordEditField,RecordFormFeedback,nonnegativeFieldError,recordEmailError,RECORD_CHANGE_APPLIED_MESSAGE,type RecordFormNotice} from './RecordFormFeedback';
 import { companyRecordView } from '../services/companyRecordView';
+import {companyTelephoneHref} from '../services/companyContactDetails';
 import {type CompanyPatch} from '../types/crm';
 import {companyRelationship,companyRelationshipLabel,companyRelationshipPatch,
  isOurCompany,visibleCompanyAliases,type EditableCompanyRelationship}
@@ -66,7 +67,7 @@ export function CompanyRecordPage({ companyId, onBack, backLabel }: { companyId:
   const [notice,setNotice]=useState<RecordFormNotice|null>(null);
   const company = companies.find((candidate) => candidate.id === companyId);
   const [draft, setDraft] = useState({
-    name: company?.name ?? '', relationship: company?companyRelationship(company):'unclassified' as const,
+    name: company?.name ?? '', email: company?.email ?? '', phone: company?.phone ?? '', relationship: company?companyRelationship(company):'unclassified' as const,
     annualUnits: company?.annualUnits?.toString() ?? '',
     averageUnitValue: company?.averageUnitValue?.toString() ?? '',
     expectedSharePct: company?.expectedSharePct?.toString() ?? '',
@@ -81,7 +82,7 @@ export function CompanyRecordPage({ companyId, onBack, backLabel }: { companyId:
   }, [companyId]);
   useEffect(() => {
     if (!editing && company) setDraft({
-      name: company.name, relationship: companyRelationship(company),
+      name: company.name, email: company.email ?? '', phone: company.phone ?? '', relationship: companyRelationship(company),
       annualUnits: company.annualUnits?.toString() ?? '',
       averageUnitValue: company.averageUnitValue?.toString() ?? '',
       expectedSharePct: company.expectedSharePct?.toString() ?? '',
@@ -138,6 +139,7 @@ export function CompanyRecordPage({ companyId, onBack, backLabel }: { companyId:
     event.preventDefault();
     if(!canEditRecord){setEditError('You no longer have permission to edit this Company.');return;}
     const message=!draft.name.trim()?'Enter a company name.':
+      recordEmailError(draft.email)||
       nonnegativeFieldError(draft.annualUnits,'Annual units')||
       (draft.annualUnits.trim()&&!Number.isInteger(Number(draft.annualUnits))?'Annual units must be a whole number.':'')||
       nonnegativeFieldError(draft.averageUnitValue,'Average revenue / unit')||
@@ -150,6 +152,8 @@ export function CompanyRecordPage({ companyId, onBack, backLabel }: { companyId:
         :companyRelationshipPatch(company,draft.relationship as EditableCompanyRelationship);
       updateCompany(company.id, {
         name: draft.name.trim(),
+        email: draft.email.trim(),
+        phone: draft.phone.trim(),
         ...relationshipPatch,
         annualUnits: optionalNumber(draft.annualUnits),
         averageUnitValue: optionalNumber(draft.averageUnitValue),
@@ -171,11 +175,16 @@ export function CompanyRecordPage({ companyId, onBack, backLabel }: { companyId:
     setNewAlias('');
   };
 
+  const phoneHref=companyTelephoneHref(company.phone);
   return <><RecordPageLayout entityType="company" recordKey={company.id} title={company.name} onBack={onBack} backLabel={backLabel}
     badge={<><span className={'connections-record-stage'+(isOurCompany(company)?' is-self-company':'')}>
       {isOurCompany(company)?'SELF · Our Company':companyRelationshipLabel(company)}
       </span><span>{related.relatedProjects.length} deals</span>
       <span>{related.relatedQuotes.length+externalQuotes.length} linked quotes</span></>}
+    headerShortcuts={(company.email||phoneHref)?<>
+      {company.email&&<a href={'mailto:'+encodeURIComponent(company.email.trim()).replace(/%40/g,'@')} aria-label={'Email '+company.name} title="Email Company"><RecordContactIcon374 kind="email"/></a>}
+      {phoneHref&&<a href={phoneHref} aria-label={'Call '+company.name} title="Call Company"><RecordContactIcon374 kind="call"/></a>}
+    </>:undefined}
     actions={<>
       {canEditRecord&&!isOurCompany(company)&&<RecordActionsMenu
          onDelete={async()=>{await useCrmStore.getState().deleteCompany(company.id);onBack();}}/>}
@@ -193,6 +202,10 @@ export function CompanyRecordPage({ companyId, onBack, backLabel }: { companyId:
           <RecordEditField label="Company name" required error={editError==='Enter a company name.'?editError:undefined}>
             {control=><input {...control} autoFocus value={draft.name} onChange={event=>setDraft({...draft,name:event.target.value})}/>}
           </RecordEditField>
+          <RecordEditField label="General email" error={editError==='Enter a valid email address.'?editError:undefined}>
+            {control=><input {...control} type="email" value={draft.email} onChange={event=>setDraft({...draft,email:event.target.value})}/>}
+          </RecordEditField>
+          <label>Main phone<input type="tel" value={draft.phone} onChange={event=>setDraft({...draft,phone:event.target.value})}/></label>
           {!isOurCompany(company)&&<label>Relationship<select value={draft.relationship}
             onChange={event=>setDraft({...draft,relationship:event.target.value as EditableCompanyRelationship})}>
             <option value="unclassified" disabled>Not classified</option>
@@ -203,7 +216,7 @@ export function CompanyRecordPage({ companyId, onBack, backLabel }: { companyId:
           <label>Annual units<input type="number" min="0" step="1" value={draft.annualUnits} onChange={(event) => setDraft({ ...draft, annualUnits: event.target.value })} /></label>
           <label>Average revenue / unit<input type="number" min="0" step="0.01" value={draft.averageUnitValue} onChange={(event) => setDraft({ ...draft, averageUnitValue: event.target.value })} /></label>
           <label>Expected share (%)<input type="number" min="0" max="100" step="0.1" value={draft.expectedSharePct} onChange={(event) => setDraft({ ...draft, expectedSharePct: event.target.value })} /></label>
-          <RecordFormFeedback notice={editError&&editError!=='Enter a company name.'?{kind:'error',message:editError}:null}/>
+          <RecordFormFeedback notice={editError&&!['Enter a company name.','Enter a valid email address.'].includes(editError)?{kind:'error',message:editError}:null}/>
           <div className="connections-record-form-actions ss-record-editor-actions">
             <button type="button" onClick={() => setEditing(false)}>Cancel</button>
             <button type="submit" className="connections-record-primary">Save changes</button>
@@ -214,6 +227,12 @@ export function CompanyRecordPage({ companyId, onBack, backLabel }: { companyId:
               if(!value.trim())throw new Error('Enter a company name.');
               updateCompany(company.id,{name:value.trim()});
             }}/>
+          <RecordInlineProperty label="General email" type="email" value={company.email??''}
+            disabled={!canEditRecord} validate={recordEmailError}
+            onSave={value=>updateCompany(company.id,{email:value.trim()})}/>
+          <RecordInlineProperty label="Main phone" type="tel" value={company.phone??''}
+            disabled={!canEditRecord}
+            onSave={value=>updateCompany(company.id,{phone:value.trim()})}/>
           <RecordInlineProperty label="Relationship" value={companyRelationship(company)}
             display={companyRelationshipLabel(company)}
             disabled={!canEditRecord||isOurCompany(company)}

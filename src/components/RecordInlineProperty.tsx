@@ -6,7 +6,7 @@ import {recordInlineScrollDelta} from '../services/recordInlineViewport';
 export function RecordInlineProperty({label,value,display,type='text',options,onSave,
  disabled=false,placeholder='Not set',validate}:{
  label:string;value:string;display?:ReactNode;
- type?:'text'|'number'|'date'|'email'|'select';
+ type?:'text'|'number'|'date'|'email'|'tel'|'select';
  options?:readonly {value:string;label:string}[];
  onSave:(value:string)=>void|Promise<void>;
  disabled?:boolean;placeholder?:string;validate?:(value:string)=>string|undefined;

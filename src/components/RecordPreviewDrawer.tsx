@@ -301,6 +301,8 @@ export function RecordPreviewDrawer({record,onClose,onSelect,onGoToQuotePage,onE
        {company&&<>
          <section><h3>About this company</h3>
            <dl><dt>Relationship</dt><dd>{companyRelationshipLabel(company)}</dd>
+             <dt>General email</dt><dd>{company.email||'—'}</dd>
+             <dt>Main phone</dt><dd>{company.phone||'—'}</dd>
              <dt>Assigned to</dt><dd>{crmOwnerLabel(company.ownerUserId,userId,authMode)}</dd>
              <dt>Aliases</dt><dd>{visibleCompanyAliases(company).join(', ')||'—'}</dd>
              <dt>Last updated</dt><dd>{shortDate(company.updatedAt)}</dd></dl>

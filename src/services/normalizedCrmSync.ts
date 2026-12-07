@@ -69,6 +69,8 @@ export async function loadNormalizedCrm(organizationId: string): Promise<CrmDocu
     id: String(row.id),
     ownerUserId:valueOrUndefined(row.owner_user_id),
     name: String(row.name),
+    email: valueOrUndefined(row.email),
+    phone: valueOrUndefined(row.phone),
     kind: (row.kind === 'non-customer' ? 'non-customer' : 'customer') as CompanyKind,
     aliases: Array.isArray(row.aliases) ? row.aliases.map(String).filter(Boolean) : [],
     identityExclusions: Array.isArray(row.identity_exclusions) ? row.identity_exclusions.map(String).filter(Boolean) : [],
@@ -157,7 +159,7 @@ export function assigneeForCrmSync(localAssignee?:string,
 }
 
 interface ServerCrmGuards {
-  companies: Map<string, string>;
+  companies: Map<string, {updatedAt:string;email?:string;phone?:string}>;
   contacts: Map<string, string>;
   projects: Map<string, { updatedAt: string; stage: ProjectStage; stageChangedAt?: string; amount?: number; lastTouchpoint?: string; assignedUserId?:string }>;
   activities: Map<string, ActivityMetadata | null>;
@@ -202,12 +204,14 @@ async function serverCrmGuards(organizationId: string): Promise<ServerCrmGuards>
   if (!supabase) return guards;
 
   const [companies, contacts, projects] = await Promise.all([
-    selectGuardRows('companies',organizationId,'id,updated_at'),
+    selectGuardRows('companies',organizationId,'id,updated_at,email,phone'),
     selectGuardRows('contacts',organizationId,'id,updated_at'),
     selectGuardRows('projects',organizationId,
       'id,updated_at,stage,stage_changed_at,amount,last_touchpoint,assigned_user_id'),
   ]);
-  companies.forEach((row) => guards.companies.set(String(row.id), String(row.updated_at)));
+  companies.forEach((row) => guards.companies.set(String(row.id), {
+    updatedAt:String(row.updated_at),email:valueOrUndefined(row.email),phone:valueOrUndefined(row.phone),
+  }));
   contacts.forEach((row) => guards.contacts.set(String(row.id), String(row.updated_at)));
   projects.forEach((row) => guards.projects.set(String(row.id), {
     updatedAt: String(row.updated_at),
@@ -239,11 +243,15 @@ export async function syncNormalizedCrm(organizationId: string, document: CrmDoc
   const guards = await serverCrmGuards(organizationId);
 
   const companies = document.companies
-    .filter((company) => atLeastAsNew(company.updatedAt, guards.companies.get(company.id)))
+    .filter((company) => atLeastAsNew(company.updatedAt, guards.companies.get(company.id)?.updatedAt))
     .map((company, sortOrder) => ({
       organization_id: organizationId,
       id: company.id,
       name: company.name,
+      // Missing legacy fields must not erase details captured on another device.
+      // An explicitly saved empty string, in contrast, clears the column.
+      email: (company.email ?? guards.companies.get(company.id)?.email)?.trim() || null,
+      phone: (company.phone ?? guards.companies.get(company.id)?.phone)?.trim() || null,
       kind: company.kind,
       aliases: company.aliases ?? [],
       identity_exclusions: company.identityExclusions ?? [],

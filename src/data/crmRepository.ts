@@ -101,6 +101,8 @@ function normalize(raw: unknown): CrmDocument | null {
     .filter((company): company is Company => Boolean(company && company.id && company.name))
     .map((company) => ({
       ...company,
+      email: typeof company.email === 'string' ? company.email.trim() : undefined,
+      phone: typeof company.phone === 'string' ? company.phone.trim() : undefined,
       kind: company.kind === 'non-customer' ? 'non-customer' as const : 'customer' as const,
       aliases: Array.isArray(company.aliases) ? company.aliases.filter((alias): alias is string => typeof alias === 'string' && Boolean(alias.trim())) : [],
       identityExclusions: Array.isArray(company.identityExclusions) ? company.identityExclusions.filter((id): id is string => typeof id === 'string' && Boolean(id)) : [],

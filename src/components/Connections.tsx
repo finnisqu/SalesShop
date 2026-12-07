@@ -387,7 +387,7 @@ export function Connections() {
   const companyRows = useMemo(() => tab==='companies'?companies
     .filter(company=>!isOurOrgCompany(company))
     .filter((company) => companyMatchesRelationship(company,companyFilter))
-    .filter((company) => findText(company.name, ...visibleCompanyAliases(company)).includes(needle))
+    .filter((company) => findText(company.name, company.email, company.phone, ...visibleCompanyAliases(company)).includes(needle))
     .sort((a, b) => a.name.localeCompare(b.name)):[], [tab,companies, companyFilter, needle]);
   const peopleRows = useMemo(() => tab==='people'?contacts
     .filter(person=>!isOurOrgContact(person,companies))

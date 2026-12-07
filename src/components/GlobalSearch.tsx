@@ -95,7 +95,7 @@ export function GlobalSearch() {
           company.kind === 'non-customer' ? 'Non-customer relationship' : 'Customer / prospect',
           company.aliases?.length ? `aka ${company.aliases.slice(0, 2).join(', ')}` : '',
         ].filter(Boolean).join(' · '),
-        searchText: [company.name, ...(company.aliases ?? []), company.kind].join(' '),
+        searchText: [company.name, company.email, company.phone, ...(company.aliases ?? []), company.kind].filter(Boolean).join(' '),
         open: () => openCompany(company.id),
         quickQuote: company.kind === 'customer' ? () => quoteFromCompany(company.id, company.name) : undefined,
       })),

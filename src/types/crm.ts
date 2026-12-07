@@ -77,6 +77,9 @@ export interface Company {
   /** Creator-assigned owner. Shared organization access remains unchanged. */
   ownerUserId?: string;
   name: string;
+  /** General company mailbox and main telephone line (not a Person). */
+  email?: string;
+  phone?: string;
   aliases?: string[];
   identityExclusions?: string[];
   kind: CompanyKind;
@@ -216,7 +219,7 @@ export interface ContactInput {
   quoteId?: string;
 }
 
-export type CompanyPatch = Partial<Pick<Company, 'name' | 'aliases' | 'identityExclusions' | 'kind' | 'annualUnits' | 'averageUnitValue' | 'expectedSharePct'>>;
+export type CompanyPatch = Partial<Pick<Company, 'name' | 'email' | 'phone' | 'aliases' | 'identityExclusions' | 'kind' | 'annualUnits' | 'averageUnitValue' | 'expectedSharePct'>>;
 
 export type ContactPatch = Partial<Pick<Contact, 'companyId' | 'name' | 'email' | 'phone' | 'title' | 'identityExclusions'>>;
 

@@ -141,8 +141,8 @@ describe('CRM identity merge behavior', () => {
     const document: CrmDocument = {
       schemaVersion: 3,
       companies: [
-        company('primary', 'BAR Construction', { annualUnits: 100 }),
-        company('duplicate', 'Bar Const.', { averageUnitValue: 3500, aliases: ['BAR Co'] }),
+        company('primary', 'BAR Construction', { annualUnits: 100, email:'office@example.com' }),
+        company('duplicate', 'Bar Const.', { averageUnitValue: 3500, aliases: ['BAR Co'], email:'old@example.com', phone:'555-0100' }),
       ],
       contacts: [contact('contact', 'Sarah', { companyId: 'duplicate' })],
       projects: [project('project', { companyId: 'duplicate', companyName: 'Bar Const.' })],
@@ -160,6 +160,7 @@ describe('CRM identity merge behavior', () => {
     expect(merged.companies[0].aliases).toEqual(['BAR Co']);
     expect(merged.companies[0].annualUnits).toBe(100);
     expect(merged.companies[0].averageUnitValue).toBe(3500);
+    expect(merged.companies[0]).toMatchObject({email:'office@example.com',phone:'555-0100'});
     expect(merged.contacts[0].companyId).toBe('primary');
     expect(merged.projects[0]).toMatchObject({ companyId: 'primary', companyName: 'BAR Construction' });
     expect(merged.activities[0].companyId).toBe('primary');

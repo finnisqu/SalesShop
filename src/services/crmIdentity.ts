@@ -351,6 +351,8 @@ export function mergeCompanyCrmDocument(
         ...(company.identityExclusions ?? []),
         ...(duplicate.identityExclusions ?? []),
       ])].filter((excludedId) => excludedId !== primaryId && excludedId !== duplicateId),
+      email: company.email?.trim() || duplicate.email?.trim() || undefined,
+      phone: company.phone?.trim() || duplicate.phone?.trim() || undefined,
       annualUnits: company.annualUnits ?? duplicate.annualUnits,
       averageUnitValue: company.averageUnitValue ?? duplicate.averageUnitValue,
       expectedSharePct: company.expectedSharePct ?? duplicate.expectedSharePct,

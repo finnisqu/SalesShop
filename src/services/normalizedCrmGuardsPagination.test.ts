@@ -1,6 +1,6 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import type {CrmDocument} from '../types/crm';
-import {syncNormalizedCrm} from './normalizedCrmSync';
+import {loadNormalizedCrm,syncNormalizedCrm} from './normalizedCrmSync';
 
 type Row=Record<string,unknown>;
 const fixture=vi.hoisted(()=>({
@@ -82,5 +82,45 @@ describe('CRM server-side conflict checks with large workspaces',()=>{
     expect(projects[0]).toMatchObject({
       stage:'Completed',assigned_user_id:'staff-b',amount:150000,
     });
+  });
+});
+
+describe('Company general contact details',()=>{
+  it('loads optional company email and phone separately from the People directory',async()=>{
+    fixture.rows.companies=[
+      {id:'main',name:'Builder',kind:'customer',email:'info@example.com',
+        phone:'(864) 555-0100 ext. 8',created_at:older,updated_at:newer},
+      {id:'legacy',name:'No contact info',kind:'customer',created_at:older,updated_at:older},
+    ];
+    fixture.rows.contacts=[{id:'person',name:'Estimator',company_id:'main',
+      email:'person@example.com',phone:'864-555-0101',created_at:older,updated_at:older}];
+    const loaded=await loadNormalizedCrm('shop');
+    expect(loaded?.companies[0]).toMatchObject({email:'info@example.com',phone:'(864) 555-0100 ext. 8'});
+    expect(loaded?.companies[1].email).toBeUndefined();
+    expect(loaded?.companies[1].phone).toBeUndefined();
+    expect(loaded?.contacts[0]).toMatchObject({email:'person@example.com',phone:'864-555-0101'});
+    await syncNormalizedCrm('shop',loaded!);
+    expect(fixture.writes.find(x=>x.table==='companies')?.rows).toEqual([
+      expect.objectContaining({organization_id:'shop',id:'main',email:'info@example.com',phone:'(864) 555-0100 ext. 8'}),
+      expect.objectContaining({organization_id:'shop',id:'legacy',email:null,phone:null}),
+    ]);
+  });
+  it('preserves cloud contact details when an older local document has no fields',async()=>{
+    fixture.rows.companies=[{id:'main',updated_at:older,email:'office@example.com',phone:'864-555-0100'}];
+    await syncNormalizedCrm('shop',doc({companies:[
+      {id:'main',name:'Renamed company',kind:'customer',createdAt:older,updatedAt:newer},
+    ]}));
+    expect(fixture.writes.find(x=>x.table==='companies')?.rows[0]).toMatchObject({
+      name:'Renamed company',email:'office@example.com',phone:'864-555-0100',
+    });
+  });
+  it('clears details with SQL null without writing another Company or Person',async()=>{
+    fixture.rows.companies=[{id:'main',updated_at:older,email:'office@example.com',phone:'864-555-0100'}];
+    await syncNormalizedCrm('shop',doc({companies:[
+      {id:'main',name:'Builder',kind:'customer',email:'',phone:'  ',createdAt:older,updatedAt:newer},
+    ]}));
+    expect(fixture.writes).toEqual([{table:'companies',rows:[
+      expect.objectContaining({organization_id:'shop',id:'main',email:null,phone:null}),
+    ]}]);
   });
 });
