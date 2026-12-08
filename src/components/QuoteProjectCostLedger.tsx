@@ -1,11 +1,13 @@
+import {allocateProjectCostsBySf,projectCostLines} from '../services/quoteProjectCostProjection';
 import {useState} from 'react';
 import type {Quote,QuoteLine,ProjectCostMetadata} from '../types/quote';
 import {summarizeQuoteInternalPricing} from '../services/quoteInternalPricing';
-import {projectCostBases,projectCostCategories,projectCostMetadata} from '../services/quoteProjectCosts';
+import {isLinkedProjectCostBasis,projectCostBases,projectCostCategories,projectCostMetadata} from '../services/quoteProjectCosts';
 import {useQuoteStore} from '../store/quoteStore';
 
 const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const display=(cost:number|undefined)=>cost===undefined?'Unknown':money.format(cost);
+const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const optionalNumber=(value:string)=>value.trim()?Number(value):undefined;
 
 type Form=ProjectCostMetadata&{name:string;quantity:string;cost:string};
@@ -19,7 +21,18 @@ export function QuoteProjectCostLedger({quote,editable}:{quote:Quote;editable:bo
   const metadata=projectCostMetadata(line);
   return metadata?[{line,metadata}]:[];
  });
- const summary=summarizeQuoteInternalPricing(entries.map(entry=>entry.line));
+ const resolved=projectCostLines(quote,entries.map(entry=>entry.line));
+ const summary=summarizeQuoteInternalPricing(resolved);
+ const quantities=new Map(resolved.map(line=>[line.id,line.quantity]));
+ const allocations=entries.length?allocateProjectCostsBySf(quote,summary.knownInternalCost):[];
+ const linkedEdit=isLinkedProjectCostBasis(edit?.form.basis);
+ const basisLabel=(line:QuoteLine,basis:ProjectCostMetadata['basis'])=>{
+  const quantity=quantities.get(line.id);
+  if(basis==='flat')return projectCostBases.flat;
+  if(basis==='material-percent')return (line.unitCost===undefined?'—':number.format(line.unitCost)+'%')+' × '+display(quantity)+' material buying';
+  if(basis==='measured-sf')return display(line.unitCost)+' × '+(quantity===undefined?'unknown':number.format(quantity))+' measured SF';
+  return (quantity??'—')+' × '+display(line.unitCost)+' / '+projectCostBases[basis];
+ };
  const amounts=new Map(summary.lines.map(line=>[line.lineId,line.internalCost]));
  const begin=(line?:QuoteLine)=>{
   const metadata=line&&projectCostMetadata(line);
@@ -47,18 +60,24 @@ export function QuoteProjectCostLedger({quote,editable}:{quote:Quote;editable:bo
  };
  return <details className="qrc-area">
   <summary>Project cost ledger · {money.format(summary.knownInternalCost)} known</summary>
-  <p>Private costs that apply to the whole quote. Enter quantities from your purchasing estimate. Blank amounts or quantities stay unknown.</p>
+  <p>Private costs that apply to the whole quote. Enter quantities or link a cost to measured project SF or measured material buying. Missing inputs stay unknown.</p>
   {entries.length>0&&<div className="qsr-table-scroll"><table>
    <thead><tr><th scope="col">Cost</th><th scope="col">Basis</th><th scope="col">Status</th><th scope="col">Total</th>{editable&&<th scope="col">Edit</th>}</tr></thead>
    <tbody>{entries.map(({line,metadata})=><tr key={line.id}>
     <th scope="row">{line.description}<small> · {projectCostCategories[metadata.category]}</small></th>
-    <td>{metadata.basis==='flat'?projectCostBases.flat:
-      (line.quantity??'—')+' × '+display(line.unitCost)+' / '+projectCostBases[metadata.basis]}</td>
+    <td>{basisLabel(line,metadata.basis)}</td>
     <td>{!line.includeInTotal?'Excluded':metadata.status==='confirmed'?'Confirmed':'Estimated'}</td>
     <td>{line.includeInTotal?display(amounts.get(line.id)):'—'}</td>
     {editable&&<td><button type="button" aria-label={'Edit project cost '+line.description} onClick={()=>begin(line)}>Edit</button></td>}
    </tr>)}</tbody>
   </table></div>}
+  {allocations.length>0&&summary.costedLineCount>0&&<details>
+   <summary>Allocation by measured SF</summary>
+   <p>Shows each Area’s share of the known project costs. Profitability counts the ledger total once.</p>
+   <dl>{allocations.map(area=><div key={area.areaId}>
+    <dt>{area.label||'Unnamed Area'} · {number.format(area.sf)} SF</dt><dd>{money.format(area.amount)}</dd>
+   </div>)}</dl>
+  </details>}
   {editable&&(!edit?<button type="button" onClick={()=>begin()}>Add project cost</button>:
    <form aria-label="Project cost" onSubmit={event=>{event.preventDefault();save();}}>
     <div className="qrc-fields">
@@ -66,14 +85,17 @@ export function QuoteProjectCostLedger({quote,editable}:{quote:Quote;editable:bo
      <label>Category<select value={edit.form.category} onChange={event=>patch({category:event.target.value as Form['category']})}>
       {Object.entries(projectCostCategories).map(([key,label])=><option key={key} value={key}>{label}</option>)}
      </select></label>
-     <label>Basis<select value={edit.form.basis} onChange={event=>patch({basis:event.target.value as Form['basis']})}>
+     <label>Basis<select value={edit.form.basis} onChange={event=>{
+      const basis=event.target.value as Form['basis'];
+      patch({basis,cost:'',...(isLinkedProjectCostBasis(basis)?{status:'estimated' as const}:{})});
+     }}>
       {Object.entries(projectCostBases).map(([key,label])=><option key={key} value={key}>{label}</option>)}
      </select></label>
-     {edit.form.basis!=='flat'&&<label>Quantity<input type="number" min="0" step="any" value={edit.form.quantity}
+     {edit.form.basis!=='flat'&&!linkedEdit&&<label>Quantity<input type="number" min="0" step="any" value={edit.form.quantity}
       onChange={event=>patch({quantity:event.target.value})}/></label>}
-     <label>{edit.form.basis==='flat'?'Amount':'Cost per unit'}<input type="number" min="0" step="any" value={edit.form.cost}
+     <label>{edit.form.basis==='flat'?'Amount':edit.form.basis==='material-percent'?'Percent of material buying':'Cost per unit'}<input type="number" min="0" max={edit.form.basis==='material-percent'?100:undefined} step="any" value={edit.form.cost}
       onChange={event=>patch({cost:event.target.value})}/></label>
-     <label>Status<select value={edit.form.status} onChange={event=>patch({status:event.target.value as Form['status']})}>
+     <label>Status<select disabled={linkedEdit} value={edit.form.status} onChange={event=>patch({status:event.target.value as Form['status']})}>
       <option value="estimated">Estimated</option><option value="confirmed">Confirmed</option>
      </select></label>
     </div>

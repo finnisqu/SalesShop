@@ -287,7 +287,7 @@ export interface QuoteRateSnapshot {
 }
 
 export type ProjectCostCategory = 'freight'|'tariff'|'handling'|'equipment'|'overhead'|'other';
-export type ProjectCostBasis = 'flat'|'sf'|'slab'|'each'|'lf'|'container'|'building';
+export type ProjectCostBasis = 'flat'|'sf'|'slab'|'each'|'lf'|'container'|'building'|'measured-sf'|'material-percent';
 export interface ProjectCostMetadata {
   category: ProjectCostCategory;
   basis: ProjectCostBasis;

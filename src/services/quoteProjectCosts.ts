@@ -6,7 +6,12 @@ export const projectCostCategories={
 } satisfies Record<ProjectCostMetadata['category'],string>;
 export const projectCostBases={
  flat:'Flat amount',sf:'Square foot',slab:'Slab',each:'Each',lf:'Linear foot',container:'Container',building:'Building',
+ 'measured-sf':'Measured project SF','material-percent':'% of measured material buying',
 } satisfies Record<ProjectCostMetadata['basis'],string>;
+
+export function isLinkedProjectCostBasis(basis:ProjectCostMetadata['basis']|undefined){
+ return basis==='measured-sf'||basis==='material-percent';
+}
 
 export function projectCostMetadata(line:QuoteLine){
  return line.rateReference?.estimate?.projectCost;
@@ -25,10 +30,11 @@ export function writeProjectCost(quote:Quote,id:string|undefined,input:ProjectCo
  if(input===null)return existing?{...quote,lines:quote.lines.filter(line=>line!==existing)}:null;
  const {category,basis,status,cost}=input;
  const description=input.name.trim();
- const quantity=basis==='flat'?undefined:input.quantity;
+ const linked=isLinkedProjectCostBasis(basis);
+ const quantity=basis==='flat'||linked?undefined:input.quantity;
  if(!description||description.length>150||!Object.hasOwn(projectCostCategories,category)||
    !Object.hasOwn(projectCostBases,basis)||(status!=='estimated'&&status!=='confirmed')||
-   !validValue(cost)||!validValue(quantity))return null;
+   !validValue(cost)||!validValue(quantity)||(basis==='material-percent'&&cost!==undefined&&cost>100))return null;
  const costTotal=basis==='flat'?cost:cost!==undefined&&quantity!==undefined?cost*quantity:undefined;
  if(!validValue(costTotal)||(status==='confirmed'&&costTotal===undefined))return null;
  const line:QuoteLine={

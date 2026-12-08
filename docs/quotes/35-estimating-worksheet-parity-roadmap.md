@@ -85,6 +85,16 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 
 - **Pricing Review → Saved area costs → Project cost ledger** creates and edits quote-wide freight, tariff, handling, equipment, overhead and other costs. Enter a flat amount or a manual quantity and cost per square foot, slab, each, linear foot, container or building. Mark a cost estimated or confirmed. Confirmation requires the applicable quantity and amount.
 - Ledger entries use existing private quote lines and feed the General cost subtotal and the quote's existing profitability estimate once. Missing inputs remain unknown, and each draft edit or removal is undoable. Customer receipts and selling totals exclude these expenses. Existing General cost edits remain available for other lines.
-- Regression coverage verifies the existing normalized metadata format round trip, margin and receipt reconciliation, unknown cost handling, and an edit from per-unit to flat without creating a second expense. Remaining Phase 4 work includes measured and formula-linked bases, percentage dependencies and shared cost allocations.
+- Regression coverage verifies the existing normalized metadata format round trip, margin and receipt reconciliation, unknown cost handling, and an edit from per-unit to flat without creating a second expense.
 
 - Verification passed the production build and all 2,419 unit tests. Browser and production acceptance remain open.
+
+
+### Phase 4 linked costs and Area allocations
+
+- **Project cost ledger** supports a rate per measured project SF and a percentage of measured material buying. These use measured takeoff SF and the same purchasing estimate as Pricing Review, including a shared pool’s buying cost once. Percentage costs never include the ledger itself.
+- Linked costs stay estimated and recalculate from their upstream inputs. Incomplete geometry leaves both bases unknown. Missing buying costs or invalid pools leave the material basis unknown. A missing rate leaves only that cost unknown.
+- **Allocation by measured SF** displays the Area shares of the known ledger subtotal, reconciled to cents. This is a breakdown of the existing project expense and does not post extra Area costs or change selling prices.
+- Automated acceptance covers upstream quantity and buying changes, missing inputs, normalized quote reload, and cent reconciliation. Remaining Phase 4 work includes additional linked bases, user-selected allocation scopes or weights, and authenticated browser acceptance. Phase 5 adds sourcing alternatives against the same takeoff.
+
+- Verification passed the production build and all 2,421 unit tests. Browser and production acceptance remain open.

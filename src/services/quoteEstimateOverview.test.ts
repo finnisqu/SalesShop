@@ -1,3 +1,4 @@
+import {allocateProjectCostsBySf,projectCostLines} from './quoteProjectCostProjection';
 import {projectCostMetadata,writeProjectCost,type ProjectCostInput} from './quoteProjectCosts';
 import {quoteCloudLineMetadata,quoteCloudLineReference} from './quoteCloudLineMetadata';
 import {customerReceiptLines} from './quoteCustomerReceipt';
@@ -159,5 +160,48 @@ describe('project cost ledger',()=>{
   expect(writeProjectCost({...q,status:'Sent'},undefined,freight)).toBeNull();
   expect(writeProjectCost(q,'General',null)).toBeNull();
   expect(writeProjectCost(q,undefined,{...freight,quantity:-1})).toBeNull();
+ });
+});
+
+
+describe('linked project cost bases and shared allocation',()=>{
+ it('resolves measured SF and pooled buying independently and never compounds ledger costs',()=>{
+  const q=fixture();
+  const freight=writeProjectCost(q,undefined,{name:'Handling',category:'handling',basis:'measured-sf',status:'estimated',cost:2},()=> 'handling')!;
+  const withTariff=writeProjectCost(freight,undefined,{name:'Tariff',category:'tariff',basis:'material-percent',status:'estimated',cost:10},()=> 'tariff')!;
+  const costs=(quote:Quote)=>projectCostLines(quote).slice(-2).map(line=>line.internalCost);
+  const initial=[104,60];
+  expect(costs(withTariff)).toEqual(initial);
+  expect(quoteEstimateOverview(withTariff,today).knownCost-quoteEstimateOverview(q,today).knownCost).toBe(164);
+
+  const resized=structuredClone(withTariff);
+  resized.sections[0].scope!.takeoffPieces![0].lengthIn=39*12;
+  expect(costs(resized)).toEqual([102,60]);
+  const buyingUpdate=structuredClone(withTariff);
+  buyingUpdate.sections.forEach(section=>{section.scope!.slabCostOverride=700;});
+  expect(costs(buyingUpdate)).toEqual([104,70]);
+
+  const noCost=structuredClone(withTariff);
+  delete noCost.sections[0].scope?.takeoffMaterialReference;
+  expect(costs(noCost)).toEqual([104,undefined]);
+  expect(quoteEstimateOverview(noCost,today).complete).toBe(false);
+  const noMeasure=structuredClone(withTariff);
+  delete noMeasure.sections[0].scope?.takeoffPieces?.[0].lengthIn;
+  expect(costs(noMeasure)).toEqual([undefined,undefined]);
+  expect(allocateProjectCostsBySf(noMeasure,10)).toEqual([]);
+  expect(costs(JSON.parse(JSON.stringify(withTariff)))).toEqual(initial);
+  expect(withTariff.lines.at(-1)).toMatchObject({quantity:undefined,internalCost:undefined,unitCost:10});
+  expect(quoteTotal(withTariff)).toBe(quoteTotal(q));
+ });
+ it('allocates the known subtotal in cents across measured Areas without changing accounting totals',()=>{
+  const q=fixture();
+  q.sections=[section('A',10),section('B',10),section('C',10)];
+  const before=JSON.stringify(q);
+  const slices=allocateProjectCostsBySf(q,10);
+  expect(slices.map(slice=>slice.amount)).toEqual([3.33,3.34,3.33]);
+  expect(slices.reduce((sum,slice)=>sum+Math.round(slice.amount*100),0)).toBe(1000);
+  expect(JSON.stringify(q)).toBe(before);
+  expect(writeProjectCost(q,undefined,{name:'Tariff',category:'tariff',basis:'material-percent',
+   status:'estimated',cost:101})).toBeNull();
  });
 });

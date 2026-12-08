@@ -1,3 +1,4 @@
+import {projectCostLines} from './quoteProjectCostProjection';
 import {quoteLineTotal,quoteTotal,roundCurrency,type Quote,type QuoteSection,type QuoteLine} from '../types/quote';
 import {measuredAreaCostSf,projectAreaCost,type AreaCostProjection} from './quoteAreaCost';
 import {materialBuyingEvidence} from './materialBuyingEvidence';
@@ -130,7 +131,7 @@ export function quoteEstimateOverview(quote:Quote,today=new Date()){
   .map(area=>areaProfitability(quote,area,today,invalidPoolIds));
  const measuredGeneralIds=new Set(rows.filter(row=>row.measuredSf>0&&quote.sections.some(s=>s.id===row.areaId&&isGeneralTakeoffSection(s))).map(row=>row.areaId));
  const lines=quickGeneralSummary(quote).lines.filter(l=>!l.sectionId||!measuredGeneralIds.has(l.sectionId));
- const {summary,material,sink,other}=lineBreakdown(lines);
+ const {summary,material,sink,other}=lineBreakdown(projectCostLines(quote,lines));
  const tax=taxFor(lines);
  const tracked=summary.costRequiredLineCount>0||summary.knownInternalCost!==0||summary.lines.some(l=>l.internalCost!==undefined);
  const missing=summary.costRequiredLineCount-summary.costedLineCount;
