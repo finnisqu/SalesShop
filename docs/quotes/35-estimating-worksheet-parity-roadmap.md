@@ -95,6 +95,16 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - **Project cost ledger** supports a rate per measured project SF and a percentage of measured material buying. These use measured takeoff SF and the same purchasing estimate as Pricing Review, including a shared pool’s buying cost once. Percentage costs never include the ledger itself.
 - Linked costs stay estimated and recalculate from their upstream inputs. Incomplete geometry leaves both bases unknown. Missing buying costs or invalid pools leave the material basis unknown. A missing rate leaves only that cost unknown.
 - **Allocation by measured SF** displays the Area shares of the known ledger subtotal, reconciled to cents. This is a breakdown of the existing project expense and does not post extra Area costs or change selling prices.
-- Automated acceptance covers upstream quantity and buying changes, missing inputs, normalized quote reload, and cent reconciliation. Remaining Phase 4 work includes additional linked bases, user-selected allocation scopes or weights, and authenticated browser acceptance. Phase 5 adds sourcing alternatives against the same takeoff.
+- Automated acceptance covers upstream quantity and buying changes, missing inputs, normalized quote reload, and cent reconciliation. The follow-up below completes the remaining Phase 4 implementation.
 
 - Verification passed the production build and all 2,421 unit tests. Browser and production acceptance remain open.
+
+
+### Phase 4 completion and verification
+
+- The ledger supports manual flat and per-unit costs, linked measured SF, purchased slab units, billable backsplash LF, included takeoff sinks, and percentages of material buying, fabrication plus installation, or selected upstream ledger costs. Container and building counts remain manual inputs. A ledger percentage may depend on upstream expenses but cannot reference itself or another ledger percentage. Missing upstream costs keep the result unknown.
+- Each expense can stay in General, split among selected Areas by measured SF, or split among selected Areas by custom positive weights. The private estimate transfers each valid share from General into the assigned Area's known cost and margin. Allocation rounds to cents and reconciles to the original expense. Invalid destinations leave known costs in General and raise a review finding. Customer totals and receipts remain unchanged.
+- Quote duplication remaps cost dependencies and allocation Area IDs. Automated regressions cover linked quantities, invalid and deleted dependencies, custom weights, selected-Area SF allocation, incomplete costs, quote copying, and metadata round trips.
+- Implementation is ready on the review branch. Authenticated browser acceptance and production deployment remain open. Phase 5 compares sourcing alternatives against the same takeoff.
+
+- Verification passed the production build and all 2,425 unit tests. Local browser verification is blocked by the missing Playwright Chromium executable.

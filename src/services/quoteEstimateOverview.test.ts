@@ -1,4 +1,5 @@
-import {allocateProjectCostsBySf,projectCostLines} from './quoteProjectCostProjection';
+import {copySalesDocument} from './quoteDocumentCopy';
+import {allocateProjectCostsBySf,projectCostAllocationPreview,projectCostLines} from './quoteProjectCostProjection';
 import {projectCostMetadata,writeProjectCost,type ProjectCostInput} from './quoteProjectCosts';
 import {quoteCloudLineMetadata,quoteCloudLineReference} from './quoteCloudLineMetadata';
 import {customerReceiptLines} from './quoteCustomerReceipt';
@@ -6,7 +7,7 @@ import {reviewCostFields} from './quoteReviewCostEditing';
 import {describe,it,expect} from 'vitest';
 import type {Quote,QuoteSection,QuoteLine} from '../types/quote';
 import {quoteTotal} from '../types/quote';
-import {areaColumnFacts,areaColumnHeaders,areaEstimateFindings,quoteEstimateOverview,marginTarget} from './quoteEstimateOverview';
+import {areaColumnFacts,areaColumnHeaders,areaEstimateFindings,areaProfitability,quoteEstimateOverview,marginTarget} from './quoteEstimateOverview';
 import {quoteColumnGroups,quoteColumnsFor} from './quoteColumnViews';
 import {createQuoteSlabPool} from './quoteSharedSlabs';
 import {planQuoteProductionBaseline} from './quoteProductionBaseline';
@@ -203,5 +204,98 @@ describe('linked project cost bases and shared allocation',()=>{
   expect(JSON.stringify(q)).toBe(before);
   expect(writeProjectCost(q,undefined,{name:'Tariff',category:'tariff',basis:'material-percent',
    status:'estimated',cost:101})).toBeNull();
+ });
+});
+
+
+describe('project ledger dependency and allocation acceptance',()=>{
+ const add=(quote:Quote,id:string,input:Partial<ProjectCostInput>)=>writeProjectCost(quote,undefined,{
+  name:id,category:'other',basis:'flat',status:'estimated',cost:10,...input,
+ },()=>id)!;
+ const projected=(quote:Quote,id:string)=>projectCostLines(quote).find(line=>line.id===id)?.internalCost;
+ it('derives physical slab units, splash LF, included sinks, and fabrication and installation percentages',()=>{
+  const q=fixture();
+  const scope=q.sections[0].scope!;
+  scope.takeoffPieces![0].leftSplash=true;
+  scope.takeoffPieces![0].excludedSplashEdges={left:true};
+  scope.takeoffPieces![0].rightSplash=true;
+  scope.takeoffPieces![0].splashHeightIn=0; // Labor LF is independent of splash material height.
+  scope.takeoffSinks=[
+   {id:'spec',name:'Spec sink',category:'kitchen',count:2,includeInPricing:false},
+   {id:'removed',name:'Excluded sink',category:'vanity',count:3,includeInPricing:false,excludedFromContract:true},
+  ];
+  let withCosts=add(q,'slabs',{basis:'purchased-slabs',cost:12});
+  withCosts=add(withCosts,'backsplash',{basis:'splash-lf',cost:20});
+  withCosts=add(withCosts,'fixtures',{basis:'sink-each',cost:15});
+  withCosts=add(withCosts,'production',{basis:'production-percent',cost:10});
+  expect(['slabs','backsplash','fixtures','production'].map(id=>projected(withCosts,id))).toEqual([12,20,30,78]);
+  const resized=structuredClone(withCosts);
+  resized.sections[0].scope!.slabPurchaseQuantityOverride=1.5;
+  expect(projected(resized,'slabs')).toBe(30); // 1.5 independent slabs plus one for the bath.
+  expect(projected(resized,'production')).toBe(78);
+  delete resized.sections[0].scope!.installCostRateSf;
+  expect(projected(resized,'production')).toBeUndefined();
+  const independent=structuredClone(withCosts);
+  independent.sections[0].scope!.takeoffMaterialReference!.snapshot!.formatKind='sheet';
+  expect(projected(independent,'slabs')).toBe(12);
+ });
+ it('resolves selected upstream costs without compounding, and leaves removed or invalid bases unknown',()=>{
+  let q=add(fixture(),'freight',{basis:'container',quantity:2,cost:100});
+  q=add(q,'material',{basis:'material-percent',cost:10});
+  q=add(q,'surcharge',{basis:'ledger-percent',baseLineIds:['freight','material'],cost:10});
+  expect(projected(q,'surcharge')).toBe(26);
+  for(const baseLineIds of [['surcharge'],['missing'],['freight','freight'],['freight','surcharge']]){
+   expect(writeProjectCost(q,'surcharge',{name:'Surcharge',category:'other',basis:'ledger-percent',status:'estimated',cost:10,baseLineIds}))
+    .toBeNull();
+  }
+  expect(writeProjectCost(q,'freight',{name:'Freight',category:'other',basis:'ledger-percent',status:'estimated',cost:10,baseLineIds:['material']}))
+   .toBeNull();
+  const changed=writeProjectCost(q,'freight',{name:'Freight',category:'freight',basis:'flat',status:'confirmed',cost:400})!;
+  expect(projected(changed,'surcharge')).toBe(46);
+  const removed=writeProjectCost(changed,'freight',null)!;
+  expect(projected(removed,'surcharge')).toBeUndefined();
+  expect(quoteEstimateOverview(removed,today).complete).toBe(false);
+  const malformed=structuredClone(q);
+  projectCostMetadata(malformed.lines.at(-1)!)!.baseLineIds=['surcharge'];
+  expect(projected(malformed,'surcharge')).toBeUndefined();
+ });
+ it('moves cents from General to selected Areas in the private estimate and keeps project and receipt totals',()=>{
+  const raw=fixture();
+  const before=quoteEstimateOverview(raw,today);
+  const allocation={mode:'weighted' as const,weights:[{areaId:'Kitchen',weight:1},{areaId:'Bath',weight:2}]};
+  const q=add(raw,'freight',{cost:10,allocation});
+  const entry=q.lines.at(-1)!;
+  expect(projectCostAllocationPreview(q,entry,10).shares.map(share=>share.amount)).toEqual([3.33,6.67]);
+  const estimated=quoteEstimateOverview(q,today);
+  expect(estimated.rows.map((row,index)=>Math.round((row.knownCost-before.rows[index].knownCost)*100))).toEqual([333,667,0]);
+  expect(estimated.knownCost-before.knownCost).toBe(10);
+  expect(areaProfitability(q,q.sections[0],today)).toEqual(estimated.rows[0]);
+  expect(customerReceiptLines(q.lines,q.sections)).toEqual(customerReceiptLines(raw.lines,raw.sections));
+  const sf=writeProjectCost(q,'freight',{name:'freight',category:'freight',basis:'flat',status:'estimated',cost:10,
+   allocation:{mode:'sf',areaIds:['Bath']}})!;
+  expect(projectCostAllocationPreview(sf,sf.lines.at(-1)!,10).shares).toMatchObject([{areaId:'Bath',amount:10}]);
+  expect(writeProjectCost(q,'freight',{name:'freight',category:'freight',basis:'flat',status:'estimated',cost:10,
+   allocation:{mode:'sf',areaIds:['Bath','Bath']}})).toBeNull();
+
+  const broken=structuredClone(q);
+  projectCostMetadata(broken.lines.at(-1)!)!.allocation={mode:'sf',areaIds:['Missing']};
+  const fallback=quoteEstimateOverview(broken,today);
+  expect(fallback.knownCost).toBe(estimated.knownCost);
+  expect(fallback.rows.at(-1)?.knownCost).toBe(before.rows.at(-1)!.knownCost+10);
+  expect(fallback.findings.some(finding=>finding.label==='Review project cost allocation')).toBe(true);
+  const incomplete=writeProjectCost(q,'freight',{name:'freight',category:'freight',basis:'flat',status:'estimated',allocation})!;
+  expect(quoteEstimateOverview(incomplete,today).rows[0].missingCostItems).toContain('Allocated project costs');
+ });
+ it('remaps dependencies and allocation targets when copying a quote and preserves cloud metadata',()=>{
+  let q=add(fixture(),'base',{cost:100});
+  q=add(q,'linked',{basis:'ledger-percent',cost:10,baseLineIds:['base'],allocation:{mode:'sf',areaIds:['Bath']}});
+  const copied=copySalesDocument(q,{...q,id:'copy'});
+  const entry=copied.lines.at(-1)!;
+  const resolved=projectCostLines(copied).at(-1)!;
+  expect(resolved.internalCost).toBe(10);
+  expect(projectCostMetadata(entry)?.baseLineIds).toEqual([copied.lines.at(-2)!.id]);
+  expect(projectCostAllocationPreview(copied,entry,10).shares).toMatchObject([{areaId:copied.sections[1].id,amount:10}]);
+  const decoded=quoteCloudLineMetadata(JSON.parse(JSON.stringify(quoteCloudLineReference(entry))));
+  expect(decoded.rateReference?.estimate?.projectCost).toEqual(projectCostMetadata(entry));
  });
 });

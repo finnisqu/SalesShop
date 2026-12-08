@@ -23,9 +23,20 @@ export function copySalesDocument(source:Quote,shell:Quote):Quote{
       return {...sink,id};
     });
   }
+  const lineIds=new Map(lines.map(line=>[line.id,crypto.randomUUID()]));
+  for(const line of lines){
+    const metadata=line.rateReference?.estimate?.projectCost;
+    if(!metadata)continue;
+    if(metadata.baseLineIds)metadata.baseLineIds=metadata.baseLineIds.map(id=>lineIds.get(id)??id);
+    const rule=metadata.allocation;
+    if(rule?.mode==='sf')rule.areaIds=rule.areaIds.map(id=>sectionIds.get(id)??id);
+    if(rule?.mode==='weighted')rule.weights=rule.weights.map(weight=>({
+      ...weight,areaId:sectionIds.get(weight.areaId)??weight.areaId,
+    }));
+  }
   const updatedLines=lines.map(line=>({
     ...line,
-    id:crypto.randomUUID(),
+    id:lineIds.get(line.id)!,
     sectionId:line.sectionId?(sectionIds.get(line.sectionId)??line.sectionId):undefined,
     quantitySource:line.quantitySource?{
       ...line.quantitySource,

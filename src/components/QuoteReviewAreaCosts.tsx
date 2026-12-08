@@ -157,7 +157,7 @@ function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
   const entries=projection?[
    ['Material',display(profitability?.measuredSf?projection.materialCost:profitability?.material)],['Shop',display(profitability?.measuredSf?projection.shopCost:profitability?.shop)],
    ['Install',display(profitability?.measuredSf?projection.installCost:profitability?.install)],['Sinks',projection.costCoverage.sinks?display(projection.sinkCost):'Incomplete'],
-   ['Other',projection.costCoverage.other?display(projection.otherCost):'Incomplete'],
+   ['Other',projection.costCoverage.other?display(profitability?.other??projection.otherCost):'Incomplete'],
    ['Known cost',display(profitability?.knownCost)],['Margin',profitability?.marginPercent===undefined?'Incomplete':profitability.marginPercent.toFixed(1)+'%'],
   ]:[['Known cost',display(general?.knownCost)],['Cost status',general?.complete?'Costed':'Incomplete']];
   return <article className="qrc-area" key={id??'general'}>

@@ -1,4 +1,4 @@
-import {projectCostLines} from '../services/quoteProjectCostProjection';
+import {projectCostAllocations,projectCostLines} from '../services/quoteProjectCostProjection';
 import {QuotePriceRoundingControl} from './QuotePriceRoundingControl';
 import {isPriceRoundingLine} from '../services/quotePriceRounding';
 import {quoteColumnGroups,type QuoteColumns} from '../services/quoteColumnViews';
@@ -749,7 +749,7 @@ export function QuoteQuickAreaSummary({quote,columns,onAddArea,onLayouts,onCopyA
       </svg>
      </button>
      {extraHeaders.map(label=><div className="qqs-cell qqs-extra-cell" key={label}>{label==='Known cost'?
-      <button type="button" onClick={()=>open(null,'cost')}>{amount(summarizeQuoteInternalPricing(projectCostLines(quote,general.lines)).knownInternalCost)}</button>:'—'}</div>)}
+      <button type="button" onClick={()=>open(null,'cost')}>{amount(summarizeQuoteInternalPricing(projectCostLines(quote,general.lines)).knownInternalCost-projectCostAllocations(quote).allocated)}</button>:'—'}</div>)}
     </div>
    </div>
    <footer className="qqs-summary-total"><span>Quote total</span><strong>{amount(quoteTotal(quote))}</strong></footer>

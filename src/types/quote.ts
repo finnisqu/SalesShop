@@ -287,11 +287,17 @@ export interface QuoteRateSnapshot {
 }
 
 export type ProjectCostCategory = 'freight'|'tariff'|'handling'|'equipment'|'overhead'|'other';
-export type ProjectCostBasis = 'flat'|'sf'|'slab'|'each'|'lf'|'container'|'building'|'measured-sf'|'material-percent';
+export type ProjectCostBasis = 'flat'|'sf'|'slab'|'each'|'lf'|'container'|'building'|'measured-sf'|'material-percent'
+  |'purchased-slabs'|'splash-lf'|'sink-each'|'production-percent'|'ledger-percent';
+export type ProjectCostAllocation =
+  | {mode:'sf';areaIds:string[]}
+  | {mode:'weighted';weights:{areaId:string;weight:number}[]};
 export interface ProjectCostMetadata {
   category: ProjectCostCategory;
   basis: ProjectCostBasis;
   status: 'estimated'|'confirmed';
+  baseLineIds?: string[];
+  allocation?: ProjectCostAllocation;
 }
 export interface QuoteEstimateLineMetadata {
   projectCost?: ProjectCostMetadata;
