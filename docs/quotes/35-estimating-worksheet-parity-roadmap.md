@@ -108,3 +108,13 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - Implementation is ready on the review branch. Authenticated browser acceptance and production deployment remain open. Phase 5 compares sourcing alternatives against the same takeoff.
 
 - Verification passed the production build and all 2,425 unit tests. Local browser verification is blocked by the missing Playwright Chromium executable.
+
+### Phase 5 sourcing alternatives
+
+- **Pricing Review → Costs & margin → Sourcing alternatives** compares the original estimate with saved domestic slab, cut-to-size, and other options. Each option partitions the same measured takeoff into supplier offers. An offer records supplier, quote reference, effective price date, covered Areas, material cost per purchased slab, measured SF, or fixed lot, optional fabrication rate, freight, and an entered tariff percentage on supplier material. Slab offers can round up from usable SF or use a deliberate fractional purchase quantity that covers the measured scope.
+- Comparison shows landed cost, margin at the current selling price, and target selling price before tax. Applying an option saves the selected private buying costs without repricing customer lines, and supports a single Undo. Applied freight and tariff replace the private costs on existing categorized freight and tariff lines. Their customer charges remain intact. The original estimate and supplier options are retained for comparison or restoration.
+- The selected offer and Area cost allocations are captured in the issued revision. Geometry changes require an explicit refresh or return to the original estimate before issue. A copied quote retains supplier options with remapped Areas and requires a fresh selection. Supplier pricing and options stay out of customer receipts.
+- Regression coverage includes whole-slab pooling, cut-to-size and mixed offers, material and landed costs counted once, incomplete or overlapping scopes, quote refresh and frozen revisions, cloud metadata, and copying. An anonymized synthetic fixture reconciles to the roadmap's historical benchmark totals of $368,898 and $616,807 cost and $501,512 and $904,955 target sell. Those totals are acceptance targets, and the fixture's component rates are synthetic.
+- Phase 6 proceeds with the building and floor occurrence matrix. Authenticated browser acceptance and production deployment remain open.
+
+- Verification passed the production build and all 2,431 unit tests. Local browser verification remains blocked by the missing Playwright Chromium executable.

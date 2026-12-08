@@ -29,7 +29,7 @@ export function reorderQuoteLine(quote: Quote, lineId: string, direction: -1 | 1
 export function moveQuoteLineToArea(quote: Quote, lineId: string, sectionId?: string): Quote {
   if (sectionId && !quote.sections.some(section => section.id === sectionId)) return quote;
   const source = quote.lines.find(line => line.id === lineId);
-  if (!source || source.sectionId === sectionId || source.takeoffSinkId || projectCostMetadata(source) ||
+  if (!source || source.sectionId === sectionId || source.takeoffSinkId || source.rateReference?.estimate?.sourcing || projectCostMetadata(source) ||
       source.quantitySource?.syncMode === 'live') return quote;
   const lines = quote.lines.filter(line => line.id !== lineId);
   const moved: QuoteLine = { ...source, sectionId, quantitySource: undefined };
@@ -102,7 +102,7 @@ export interface QuoteTableOrder {
 const isGeneralLine=(quote:Quote,line:QuoteLine)=>!line.sectionId||
  !quote.sections.some(s=>s.id===line.sectionId)||
  quote.sections.some(s=>s.id===line.sectionId&&isGeneralTakeoffSection(s));
-const isMovable=(line:QuoteLine)=>!projectCostMetadata(line)&&!line.takeoffSinkId&&line.quantitySource?.syncMode!=='live';
+const isMovable=(line:QuoteLine)=>!line.rateReference?.estimate?.sourcing&&!projectCostMetadata(line)&&!line.takeoffSinkId&&line.quantitySource?.syncMode!=='live';
 const permutation=(before:string[],after:string[])=>
  before.length===after.length&&new Set(after).size===after.length&&after.every(id=>before.includes(id));
 

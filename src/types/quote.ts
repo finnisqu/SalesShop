@@ -162,7 +162,54 @@ export interface QuoteProjectMaterial {
   label: string;
   reference?: QuoteLineMaterialReference;
 }
+export interface QuoteSourcingOffer {
+  id: string;
+  supplier: string;
+  reference: string;
+  priceDate: string;
+  areaIds: string[];
+  basis: 'slab'|'measured-sf'|'lot';
+  cost: number;
+  slabSf?: number;
+  yieldPercent?: number;
+  purchaseUnits?: number;
+  /** Explicit quote inputs, never regulatory defaults. */
+  freight: number;
+  tariffPercent: number;
+  fabricationPerSf?: number;
+}
+export interface QuoteSourcingOption {
+  id: string;
+  name: string;
+  method: 'domestic'|'cut-to-size'|'other';
+  offers: QuoteSourcingOffer[];
+  targetMarginPercent: number;
+}
+export interface QuoteSourcingSelection {
+  option: QuoteSourcingOption;
+  geometryKey: string;
+  selectedAt: string;
+}
+export interface QuoteSourcingState {
+  options: QuoteSourcingOption[];
+  selected?: QuoteSourcingSelection;
+}
+export interface QuoteSourcingAward {
+  offerId: string;
+  supplier: string;
+  reference: string;
+  priceDate: string;
+  material: number;
+  freight: number;
+  tariff: number;
+  fabrication?: number;
+  purchaseUnits?: number;
+  purchasedSf?: number;
+  assumedYield?: number;
+}
 export interface QuoteAreaScope {
+  /** Private selected supplier allocation, captured with the quote revision. */
+  sourcingAward?: QuoteSourcingAward;
   /** Shared layout identity stored in the existing Area scope JSON. */
   takeoffLayout?: QuoteTakeoffLayout;
   /** Optional Takeoffs Lite measurements. Presence means Takeoffs Lite owns countertopSf. */
@@ -300,6 +347,7 @@ export interface ProjectCostMetadata {
   allocation?: ProjectCostAllocation;
 }
 export interface QuoteEstimateLineMetadata {
+  sourcing?: QuoteSourcingState;
   projectCost?: ProjectCostMetadata;
   costCategory?: QuoteChargeCategory;
   productCode?: string;

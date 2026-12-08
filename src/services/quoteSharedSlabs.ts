@@ -85,7 +85,9 @@ export function estimateQuoteSlabPool(quote:Quote,pool:QuoteSlabPool):SlabPoolEs
    totalBuyingCost:cents/100,allocation,fractionalSlabs};
 }
 export function quoteSharedSlabEstimates(quote:Quote):SlabPoolEstimate[]{
- return (quote.slabPools??[]).map(pool=>estimateQuoteSlabPool(quote,pool));
+ const sourced=new Set(quote.sections.filter(area=>area.scope?.sourcingAward).map(area=>area.id));
+ return (quote.slabPools??[]).filter(pool=>!pool.sectionIds.some(id=>sourced.has(id)))
+  .map(pool=>estimateQuoteSlabPool(quote,pool));
 }
 /** Automatically share whole-slab buying for measured Areas with the same exact Catalog
  * material/variant and identical purchasing inputs. This is a derived estimate:
@@ -96,7 +98,7 @@ export function effectiveQuoteSlabEstimates(quote:Quote):SlabPoolEstimate[]{
  const occupied=new Set((quote.slabPools??[]).flatMap(pool=>pool.sectionIds));
  const compatible=new Map<string,{areas:QuoteSection[];size:number;cost:number;yield:number;key:string}>();
  for(const area of quote.sections){
-  if(occupied.has(area.id)||!finitePositive(areaOf(area)))continue;
+  if(area.scope?.sourcingAward||occupied.has(area.id)||!finitePositive(areaOf(area)))continue;
   const key=slabPoolMaterialKey(area);
   if(!key)continue;
   const scope=area.scope;

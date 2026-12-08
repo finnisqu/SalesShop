@@ -16,6 +16,7 @@ export function copySalesDocument(source:Quote,shell:Quote):Quote{
     section.id=sectionIds.get(oldId)!;
     const scope=section.scope;
     if(!scope)continue;
+    delete scope.sourcingAward;
     scope.takeoffPieces=scope.takeoffPieces?.map(piece=>({...piece,id:crypto.randomUUID()}));
     scope.takeoffSinks=scope.takeoffSinks?.map(sink=>{
       const id=crypto.randomUUID();
@@ -25,7 +26,14 @@ export function copySalesDocument(source:Quote,shell:Quote):Quote{
   }
   const lineIds=new Map(lines.map(line=>[line.id,crypto.randomUUID()]));
   for(const line of lines){
-    const metadata=line.rateReference?.estimate?.projectCost;
+    const estimate=line.rateReference?.estimate;
+    if(estimate?.sourcing){
+      delete estimate.sourcing.selected;
+      for(const option of estimate.sourcing.options){
+        for(const offer of option.offers)offer.areaIds=offer.areaIds.map(id=>sectionIds.get(id)??id);
+      }
+    }
+    const metadata=estimate?.projectCost;
     if(!metadata)continue;
     if(metadata.baseLineIds)metadata.baseLineIds=metadata.baseLineIds.map(id=>lineIds.get(id)??id);
     const rule=metadata.allocation;

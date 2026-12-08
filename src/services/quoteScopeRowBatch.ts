@@ -46,7 +46,7 @@ export function applyQuoteScopeRowBatch(quote:Quote,rows:QuoteScopeRowRef[],
     seen.add(key);
     if(row.kind==='line'){
       const line=next.lines.find(item=>item.id===row.id);
-      if(line&&projectCostMetadata(line))continue;
+      if(line&&(projectCostMetadata(line)||line.rateReference?.estimate?.sourcing))continue;
       if(operation==='delete'){
         if(line&&!line.takeoffSinkId&&line.quantitySource?.syncMode!=='live')
           next={...next,lines:next.lines.filter(item=>item.id!==row.id)};

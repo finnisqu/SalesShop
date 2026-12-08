@@ -587,8 +587,8 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
  const generalMeasured=quote.sections.filter(isGeneralTakeoffSection);
  const layoutBlocks=[...takeoffLayoutBlocks(quote.sections),...generalMeasured.map(area=>({layout:undefined,areas:[area],inconsistent:false}))];
  const areas=layoutBlocks.flatMap(block=>block.areas);
- const generalLines=quote.lines.filter(line=>!line.sectionId||!quote.sections.some(s=>s.id===line.sectionId)||
-  quote.sections.some(s=>s.id===line.sectionId&&isGeneralTakeoffSection(s)&&!generalMeasured.some(a=>a.id===s.id)));
+ const generalLines=quote.lines.filter(line=>!line.rateReference?.estimate?.sourcing&&(!line.sectionId||!quote.sections.some(s=>s.id===line.sectionId)||
+  quote.sections.some(s=>s.id===line.sectionId&&isGeneralTakeoffSection(s)&&!generalMeasured.some(a=>a.id===s.id))));
  const collapseAll=()=>{setCollapsed(new Set(areas.map(a=>a.id)));setGeneralCollapsed(true);setDefaultsArea(null);};
  const expandAll=()=>{setCollapsed(new Set());setGeneralCollapsed(false);};
  useEffect(()=>{setSelected([]);setDetail(null);setMoveOpen(false);setDefaultsArea(null);setCollapsed(new Set());setGeneralCollapsed(false);},[quote.id]);

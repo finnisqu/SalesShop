@@ -1,3 +1,4 @@
+import {sourcingReplacesProjectCost} from '../services/quoteSourcingState';
 import {allocateProjectCostsBySf,projectCostAllocationPreview,projectCostLines} from '../services/quoteProjectCostProjection';
 import {useState} from 'react';
 import type {Quote,QuoteLine,ProjectCostMetadata} from '../types/quote';
@@ -79,13 +80,14 @@ export function QuoteProjectCostLedger({quote,editable}:{quote:Quote;editable:bo
   {entries.length>0&&<div className="qsr-table-scroll"><table>
    <thead><tr><th scope="col">Cost</th><th scope="col">Basis</th><th scope="col">Status</th><th scope="col">Total</th>{editable&&<th scope="col">Edit</th>}</tr></thead>
    <tbody>{entries.map(({line,metadata})=>{
+    const replaced=sourcingReplacesProjectCost(quote,line);
     const allocation=projectCostAllocationPreview(quote,line,amounts.get(line.id));
     return <tr key={line.id}>
     <th scope="row">{line.description}<small> · {projectCostCategories[metadata.category]}</small></th>
     <td>{basisLabel(line,metadata.basis)}</td>
-    <td>{!line.includeInTotal?'Excluded':metadata.status==='confirmed'?'Confirmed':'Estimated'}</td>
-    <td>{line.includeInTotal?display(amounts.get(line.id)):'—'}
-     {line.includeInTotal&&metadata.allocation&&<details>
+    <td>{replaced?'Replaced by supplier option':!line.includeInTotal?'Excluded':metadata.status==='confirmed'?'Confirmed':'Estimated'}</td>
+    <td>{line.includeInTotal&&!replaced?display(amounts.get(line.id)):'—'}
+     {line.includeInTotal&&!replaced&&metadata.allocation&&<details>
       <summary>Area allocation</summary>
       {allocation.reason?<small>{allocation.reason}</small>:<dl>{allocation.shares.map(share=><div key={share.areaId}>
        <dt>{share.label||'Unnamed Area'}</dt><dd>{money.format(share.amount)}</dd>

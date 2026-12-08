@@ -1,3 +1,4 @@
+import {QuoteSourcingReview} from './QuoteSourcingReview';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {Quote} from '../types/quote';
@@ -124,7 +125,11 @@ export function QuoteBetaReview({quote,onBack,onFix,onPreview,initialFindingId,
             </div>
             <button type="button" className="qmb-audit-resolve" aria-expanded={hasInline?expanded:undefined}
               aria-label={(hasInline?'Resolve ':'Go to ')+finding.title}
-              onClick={()=>hasInline?setExpandedId(expanded?null:finding.id):onFix(finding.destination)}>
+              onClick={()=>{
+               if(finding.id==='quote:sourcing-stale'){setReviewStep(1);return;}
+               if(hasInline)setExpandedId(expanded?null:finding.id);
+               else onFix(finding.destination);
+              }}>
               {hasInline?(expanded?'Close':'Resolve'):'Go ›'}
             </button>
           </div>
@@ -246,6 +251,7 @@ export function QuoteBetaReview({quote,onBack,onFix,onPreview,initialFindingId,
     {reviewStep===1&&<section className="qqr-stage">
      <h3>Check buying costs and margin</h3>
      <p>Private estimates and alternative pricing scenarios. Changes are only applied when you explicitly choose them.</p>
+     <QuoteSourcingReview quote={quote}/>
      <QuotePricingScenarioReview quote={quote} onArea={(areaId,kind)=>onFix(areaId?{view:'area',areaId,tab:kind==='sf'||kind==='area'?'measure':kind==='material'?'materials':'pricing'}:{view:'build'})}/>
      <QuoteReviewMaterialTotals quote={quote}/>
      <QuoteReviewAreaCosts key={quote.id} quote={quote}/>

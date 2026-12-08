@@ -1,3 +1,4 @@
+import {sourcingReplacesProjectCost,withoutReplacedSourcingCost} from './quoteSourcingState';
 import {reviewCostPrimary} from './quoteReviewCostEditing';
 import {quoteLineTotal,roundCurrency,type Quote,type QuoteSection} from '../types/quote';
 import {totalBillableTakeoffSf,takeoffSinkIncludedInQuote} from './quoteTakeoffsLite';
@@ -39,7 +40,7 @@ export function measuredAreaCostSf(section:QuoteSection):number{
 /** Slab consumption and production buying cost are independent of the
  * customer-facing pricing mode (manual, SF or multiplier). No invented slab size. */
 export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjection{
-  const scope=section.scope;
+  const scope=section.scope,award=scope?.sourcingAward;
   const measuredSf=measuredAreaCostSf(section);
   const {area,slabCost,costPerSf,yieldFraction}=slabBuyingInputs(section);
   const usablePerSlab=area?area*yieldFraction:undefined;
@@ -47,7 +48,7 @@ export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjec
   const override=scope?.slabCountOverride;
   const count=override!==undefined&&Number.isInteger(override)&&override>0?override:suggestedSlabs;
   const purchaseSlabs=positive(scope?.slabPurchaseQuantityOverride)??count;
-  const shopCost=nonnegative(scope?.shopCostOverride)??
+  const shopCost=award?.fabrication??nonnegative(scope?.shopCostOverride)??
     (nonnegative(scope?.shopCostRateSf)!==undefined?roundCurrency(measuredSf*scope!.shopCostRateSf!):undefined);
   const installCost=nonnegative(scope?.installCostOverride)??
     (nonnegative(scope?.installCostRateSf)!==undefined?roundCurrency(measuredSf*scope!.installCostRateSf!):undefined);
@@ -63,10 +64,10 @@ export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjec
   // Explicit pool membership replaces per-Area physical slab buying to prevent
   // purchasing the same physical slab twice. Manual total overrides still win.
   const poolAllocation=allocatedSharedSlabCost(quote,section.id);
-  const materialCost=manualOverride??poolAllocation?.cost??fromSlab??fromSf;
+  const materialCost=award?.material??manualOverride??poolAllocation?.cost??fromSlab??fromSf;
   const purchaseArea = poolAllocation?.slabAreaSf ?? area;
-  const allocatedSlabs = poolAllocation?.purchaseSlabs ?? purchaseSlabs;
-  const purchasedSf = purchaseArea !== undefined && allocatedSlabs !== undefined
+  const allocatedSlabs = award ? award.purchaseUnits : poolAllocation?.purchaseSlabs ?? purchaseSlabs;
+  const purchasedSf = award ? award.purchasedSf : purchaseArea !== undefined && allocatedSlabs !== undefined
     ? purchaseArea * allocatedSlabs : undefined;
   let sinkCost=0,missingSinkCosts=0;
   // Specifications-only sinks never create a charge or require a buying cost.
@@ -78,9 +79,11 @@ export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjec
   }
   sinkCost=roundCurrency(sinkCost);
   const other=lines.filter(l=>l!==primary&&!l.takeoffSinkId);
-  const otherSummary=summarizeQuoteInternalPricing(other);
+  const otherSummary=summarizeQuoteInternalPricing(other.map(line=>
+    sourcingReplacesProjectCost(quote,line)?withoutReplacedSourcingCost(line):line));
+  const otherCost=roundCurrency(otherSummary.knownInternalCost+(award?.freight??0)+(award?.tariff??0));
   const priceTotal=roundCurrency(lines.reduce((total,l)=>total+quoteLineTotal(l),0));
-  const known=roundCurrency((materialCost??0)+sinkCost+otherSummary.knownInternalCost+
+  const known=roundCurrency((materialCost??0)+sinkCost+otherCost+
     (shopCost??0)+(installCost??0));
   const costCoverage={
     material:materialCost!==undefined,
@@ -105,19 +108,19 @@ export function projectAreaCost(quote:Quote,section:QuoteSection):AreaCostProjec
   return {
     measuredSf,slabAreaSf:poolAllocation?.slabAreaSf??area,yield:yieldFraction,usableSfPerSlab:usablePerSlab,
     suggestedSlabs,slabCount:count,purchaseSlabs:allocatedSlabs,purchasedSf,
-    assumedPurchaseYield:poolAllocation?.assumedYield??yieldFraction,
+    assumedPurchaseYield:award?.assumedYield??poolAllocation?.assumedYield??yieldFraction,
     resultingYield:purchasedSf && measuredSf > 0 ? measuredSf / purchasedSf : undefined,
     effectiveMaterialCostPerSf:materialCost !== undefined && measuredSf > 0
       ? materialCost / measuredSf : undefined,
     purchasePoolLabel:poolAllocation?.poolLabel,
     slabCost:poolAllocation?.unitSlabCost??slabCost,shopCost,installCost,materialCost,
-    costSource:manualOverride!==undefined?'manual':poolAllocation!==null?'slab':fromSlab!==undefined?'slab':
+    costSource:award||manualOverride!==undefined?'manual':poolAllocation!==null?'slab':fromSlab!==undefined?'slab':
       fromSf!==undefined?'derived-sf':'unknown',
     sinkCost:missingSinkCosts===pricedSinks.length&&missingSinkCosts>0?undefined:sinkCost,
-    missingSinkCosts,otherCost:otherSummary.knownInternalCost,
+    missingSinkCosts,otherCost,
     totalKnownCost:known,priceTotal,grossSpread:spread,
     knownCostSpreadPercent,marginPercent:margin,complete,costCoverage,missingCostItems,
-    explanation:poolAllocation!==null
+    explanation:award?'Selected supplier offer · '+award.supplier+' · '+award.reference:poolAllocation!==null
       ?'Shared slab pool: '+poolAllocation.poolLabel+' · '+poolAllocation.physicalSlabs+
        ' physical slab(s) counted once across matching Areas; buying cost allocated by measured SF. '
        +'Existing Area multiplier selling prices are unchanged.'

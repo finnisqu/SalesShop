@@ -1,3 +1,4 @@
+import {sourcingNeedsRefresh} from './quoteSourcingState';
 import type {Quote,QuoteSection} from '../types/quote';
 import {quoteLinesTotal,quoteTotal} from '../types/quote';
 import {totalBillableTakeoffSf,takeoffSinkIncludedInQuote} from './quoteTakeoffsLite';
@@ -33,6 +34,8 @@ export function auditQuoteDraft(quote:Quote):QuoteAuditReport {
   const add=(id:string,severity:QuoteAuditSeverity,title:string,detail:string,destination:QuoteAuditDestination)=>{
     issues.push({id,severity,title,detail,destination});
   };
+  if(sourcingNeedsRefresh(quote))add('quote:sourcing-stale','blocker','Refresh the selected sourcing option',
+   'Takeoff geometry changed after the supplier offer was selected. Reapply the option or return to the original estimate.',{view:'build'});
   const priced=quote.lines.filter(l=>l.includeInTotal&&l.pricingMode!=='none');
   const total=quoteTotal(quote);
   if(!priced.length){

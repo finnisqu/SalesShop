@@ -45,7 +45,7 @@ export function quickAreaSummary(quote:Quote,area:QuoteSection){
 }
 export function quickGeneralSummary(quote:Quote){
  const generalIds=new Set(quote.sections.filter(isGeneralTakeoffSection).map(s=>s.id));
- const lines=quote.lines.filter(line=>!line.sectionId||generalIds.has(line.sectionId)
-  ||!quote.sections.some(s=>s.id===line.sectionId));
+ const lines=quote.lines.filter(line=>!line.rateReference?.estimate?.sourcing&&(!line.sectionId||generalIds.has(line.sectionId)
+  ||!quote.sections.some(s=>s.id===line.sectionId)));
  return {lines,total:quoteLinesTotal(lines)};
 }

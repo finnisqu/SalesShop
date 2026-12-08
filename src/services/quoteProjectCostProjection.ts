@@ -1,3 +1,4 @@
+import {sourcingReplacesProjectCost,withoutReplacedSourcingCost} from './quoteSourcingState';
 import {roundCurrency,type ProjectCostBasis,type Quote,type QuoteLine} from '../types/quote';
 import {measuredAreaCostSf,projectAreaCost} from './quoteAreaCost';
 import {summarizeQuoteInternalPricing} from './quoteInternalPricing';
@@ -36,6 +37,7 @@ function resolveBases(quote:Quote,bases:Set<ProjectCostBasis>){
  }
  if(bases.has('purchased-slabs')&&measuredSf!==undefined&&!quoteSharedSlabEstimates(quote).some(pool=>!pool.valid)){
   const slabAreas=measured.filter(({area})=>{
+   if(area.scope?.sourcingAward)return area.scope.sourcingAward.purchaseUnits!==undefined;
    const format=area.scope?.takeoffMaterialReference?.snapshot?.formatKind;
    return !format||format==='slab'||format==='half-slab';
   });
@@ -65,9 +67,11 @@ function resolveLinkedLine(line:QuoteLine,basis:ProjectCostBasis,quantity:number
 /** Resolve takeoff bases first. Ledger percentages may depend on that first
  * pass, never on a second-pass percentage, which prevents cycles. */
 export function projectCostLines(quote:Quote,lines=quote.lines):QuoteLine[]{
- const ledger=quote.lines.filter(line=>projectCostMetadata(line));
+ const replaced=new Set(quote.lines.filter(line=>sourcingReplacesProjectCost(quote,line)).map(line=>line.id));
+ const activeLines=replaced.size?lines.map(line=>replaced.has(line.id)?withoutReplacedSourcingCost(line):line):lines;
+ const ledger=quote.lines.filter(line=>projectCostMetadata(line)&&!replaced.has(line.id));
  const bases=new Set(ledger.map(line=>projectCostMetadata(line)!.basis));
- if(!ledger.some(line=>isLinkedProjectCostBasis(projectCostMetadata(line)?.basis)))return lines;
+ if(!ledger.some(line=>isLinkedProjectCostBasis(projectCostMetadata(line)?.basis)))return activeLines;
  const quantities=resolveBases(quote,bases);
  const firstPass=ledger.flatMap(line=>{
   const basis=projectCostMetadata(line)!.basis;
@@ -76,7 +80,8 @@ export function projectCostLines(quote:Quote,lines=quote.lines):QuoteLine[]{
  });
  const upstream=new Map(summarizeQuoteInternalPricing(firstPass).lines.map(line=>[line.lineId,line.internalCost]));
  const byId=new Map(firstPass.map(line=>[line.id,line]));
- return lines.map(line=>{
+ return activeLines.map(line=>{
+  if(replaced.has(line.id))return line;
   const metadata=projectCostMetadata(line);
   if(metadata?.basis!=='ledger-percent')return byId.get(line.id)??line;
   const ids=metadata.baseLineIds??[];
@@ -126,7 +131,7 @@ export function projectCostAllocations(quote:Quote,resolved?:QuoteLine[]){
  const missingAreas=new Set<string>();
  const issues:{lineId:string;label:string;reason:string}[]=[];
  let allocated=0;
- const lines=quote.lines.filter(line=>line.includeInTotal&&projectCostMetadata(line)?.allocation);
+ const lines=quote.lines.filter(line=>line.includeInTotal&&!sourcingReplacesProjectCost(quote,line)&&projectCostMetadata(line)?.allocation);
  if(lines.length){
   const resolvedCosts=new Map((resolved??projectCostLines(quote,lines)).map(line=>[line.id,line]));
   const amounts=new Map(summarizeQuoteInternalPricing(lines.map(line=>resolvedCosts.get(line.id)??line))

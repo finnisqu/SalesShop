@@ -148,6 +148,7 @@ function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
  const row=(area:QuoteSection|null)=>{
   const id=area?.id??null,name=area?.title||'General charges';
   const projection=area?projectAreaCost(quote,area):undefined;
+  const award=area?.scope?.sourcingAward;
   const buyingReference=area?.scope?.takeoffMaterialReference;
   const snapshot=buyingReference?.snapshot;
   const variant=[snapshot?.thickness,snapshot?.finish,snapshot?.formatName].filter(Boolean).join(' · ');
@@ -169,10 +170,11 @@ function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
    {projection && (projection.purchasedSf !== undefined || projection.effectiveMaterialCostPerSf !== undefined || buyingReference) &&
     <details>
      <summary>Material purchasing</summary>
-     {snapshot && <p>{[snapshot.supplier,snapshot.materialName,variant||snapshot.variantLabel,
+     {award && <p>{award.supplier} · {award.reference} · {award.priceDate}</p>}
+     {!award && snapshot && <p>{[snapshot.supplier,snapshot.materialName,variant||snapshot.variantLabel,
       snapshot.lengthIn&&snapshot.widthIn?`${snapshot.lengthIn} × ${snapshot.widthIn} in`:undefined,
       snapshot.purchaseOptionLabel].filter(Boolean).join(' · ')}</p>}
-     {buyingReference && <MaterialBuyingEvidence reference={buyingReference} compact/>}
+     {!award && buyingReference && <MaterialBuyingEvidence reference={buyingReference} compact/>}
      {projection.purchasePoolLabel && <small>Share allocated from {projection.purchasePoolLabel}</small>}
      <dl>
       <div><dt>Purchased SF</dt><dd>{projection.purchasedSf===undefined?'Not set':squareFeet.format(projection.purchasedSf)}</dd></div>
