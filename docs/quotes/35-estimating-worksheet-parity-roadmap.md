@@ -158,3 +158,9 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - Real Chromium at phone and desktop sizes applied a per-unit billing choice, explicitly approved and issued a synthetic $129.53 quote, reloaded it, and rendered the actual PDF with the same total, the adjustment, and an existing tax line. Internal notes and rounding metadata never appeared in customer output. No document was sent.
 - The $129.53 issued document remained frozen after creating a new draft and removing the option to return to $127.54. Invalid floor allocations fail closed; synthetic tests verify missing and duplicate occurrences do not change a quote.
 - Next: Phase 8 progressively disclose advanced estimating in the existing quote workflow. No production release or authenticated cloud acceptance is implied by the local browser gate.
+
+## Phase 8A: everyday work first in Pricing Review
+
+- Costs & margin puts quote totals and baseline costs first, then material/slab totals and editable Area costs. Project cost ledger details and batch rate suggestions follow the Area cards. No extra required screen or hidden edit step for a simple estimate.
+- Optional jump buttons move keyboard focus and scroll to Quote totals, Materials & slabs, Area costs, or Estimating tools. Supplier comparison and multifamily billing stay in the same Pricing Review step under Estimating tools, with a direct shortcut when an applied choice needs review.
+- This layout-only batch does not apply prices, change quote math, create records or change issue permissions. Next: test complete small and multifamily paths, accessibility and persistence on desktop and phone. Do not release until authorized.

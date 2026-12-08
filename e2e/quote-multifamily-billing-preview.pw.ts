@@ -83,6 +83,8 @@ test('per-unit billing changes the draft only on Apply and blocks stale issuance
  await length.press('Enter');
  await costs();
  await expect(beta.getByText(/Applied per-unit billing needs review/)).toBeVisible();
+ await beta.getByRole('button',{name:'Review estimating options',exact:true}).click();
+ await expect(beta.getByRole('region',{name:'Estimating tools',exact:true})).toBeFocused();
  await stages.getByRole('button',{name:/^Contract Review:/i}).click();
  await expect(beta.getByRole('checkbox',{name:'I approve this quote'})).toBeDisabled();
  await costs();

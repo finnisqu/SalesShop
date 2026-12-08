@@ -213,9 +213,9 @@ function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
      setSaved(null);setMessage('Cost edit undone.');
     }
    }}>Undo cost edit</button>}</div>}
-  {(areaId===undefined||areaId===null)&&<QuoteProjectCostLedger quote={quote} editable={editable}/>}
-  {editable&&areaId===undefined&&areas.length>1&&<QuoteSellingRateBatch quote={quote}/>}
   {areas.map(row)}
   {(areaId===undefined||areaId===null)&&!!filedGeneral.length&&row(null)}
+  {(areaId===undefined||areaId===null)&&<QuoteProjectCostLedger quote={quote} editable={editable}/>}
+  {editable&&areaId===undefined&&areas.length>1&&<QuoteSellingRateBatch quote={quote}/>}
  </section>;
 }
