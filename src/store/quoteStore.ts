@@ -1,3 +1,4 @@
+import {projectCostMetadata,writeProjectCost,type ProjectCostInput} from '../services/quoteProjectCosts';
 import {planAreaSellingRate,planQuoteSellingRates,type SellingRateMargins} from '../services/quoteLinkedSellingRate';
 import {isPriceRoundingLine,reconcileQuotePriceRounding,withPriceRounding,type PriceRoundingIncrement} from '../services/quotePriceRounding';
 import {patchAreaFabricationDefaults} from '../services/quoteTakeoffsLite';
@@ -124,6 +125,7 @@ interface QuoteState {
   saveProductionBaseline:(quoteId:string,rates:ProductionBaselineRates,expected:Quote)=>number;
   applyQuoteSellingRates:(quoteId:string,areaIds:readonly string[],settings:SellingRateMargins,expected:Quote)=>boolean;
   applyAreaSellingRate:(quoteId:string,areaId:string,margin:number,expected:Quote)=>boolean;
+  saveProjectCost:(quoteId:string,lineId:string|undefined,input:ProjectCostInput|null,expected:Quote)=>boolean;
   saveReviewCostEdits:(quoteId:string,areaId:string|null,edits:ReviewCostEdit[],expected:Quote)=>boolean;
   undoPricingReviewCosts:(quoteId:string,after:Quote,undoEntry:Quote)=>boolean;
   /** Explicit quote-wide pooled physical slab buying. No customer price edits. */
@@ -692,7 +694,7 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
     // Live SF is owned by Takeoffs: a generic line editor cannot desynchronize
     // the measured square feet and the quote amount.
     const sourceLine=current.lines.find(l=>l.id===lineId);
-    if(sourceLine&&isPriceRoundingLine(sourceLine))return;
+    if(sourceLine&&(isPriceRoundingLine(sourceLine)||projectCostMetadata(sourceLine)))return;
     if((patch.internalOnlyCost??sourceLine?.internalOnlyCost)===true)
       patch={...patch,internalOnlyCost:true,pricingMode:'none',customerVisible:false};
     if(sourceLine?.quantitySource?.syncMode==='live'
@@ -966,6 +968,16 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
     if(!plan.quote||plan.quote===current)return false;
     const history=historyPatch(state,quoteId,current);
     const quotes=state.quotes.map(quote=>quote.id===quoteId?{...plan.quote,updatedAt:now()}:quote);
+    persist(quotes,state.activeQuoteId);set({quotes,...history});
+    return true;
+  },
+  saveProjectCost:(quoteId,lineId,input,expected)=>{
+    const state=get(),current=state.quotes.find(quote=>quote.id===quoteId);
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current))return false;
+    const next=writeProjectCost(current,lineId,input);
+    if(!next)return false;
+    const history=historyPatch(state,quoteId,current);
+    const quotes=state.quotes.map(quote=>quote.id===quoteId?{...next,updatedAt:now()}:quote);
     persist(quotes,state.activeQuoteId);set({quotes,...history});
     return true;
   },

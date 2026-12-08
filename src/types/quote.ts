@@ -286,7 +286,15 @@ export interface QuoteRateSnapshot {
   sourceUpdatedAt?: string;
 }
 
+export type ProjectCostCategory = 'freight'|'tariff'|'handling'|'equipment'|'overhead'|'other';
+export type ProjectCostBasis = 'flat'|'sf'|'slab'|'each'|'lf'|'container'|'building';
+export interface ProjectCostMetadata {
+  category: ProjectCostCategory;
+  basis: ProjectCostBasis;
+  status: 'estimated'|'confirmed';
+}
 export interface QuoteEstimateLineMetadata {
+  projectCost?: ProjectCostMetadata;
   costCategory?: QuoteChargeCategory;
   productCode?: string;
   supplierName?: string;

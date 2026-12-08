@@ -1,3 +1,7 @@
+import {projectCostMetadata,writeProjectCost,type ProjectCostInput} from './quoteProjectCosts';
+import {quoteCloudLineMetadata,quoteCloudLineReference} from './quoteCloudLineMetadata';
+import {customerReceiptLines} from './quoteCustomerReceipt';
+import {reviewCostFields} from './quoteReviewCostEditing';
 import {describe,it,expect} from 'vitest';
 import type {Quote,QuoteSection,QuoteLine} from '../types/quote';
 import {quoteTotal} from '../types/quote';
@@ -121,5 +125,39 @@ describe('profitability guidance',()=>{
   expect(marginTarget({...estimate,complete:false},.3)).toBeUndefined();
   const q=fixture();q.lines[2].internalCost=5000;
   expect(quoteEstimateOverview(q,today).spread).toBeLessThan(0);
+ });
+});
+
+
+describe('project cost ledger',()=>{
+ const freight:ProjectCostInput={name:'Ocean freight',category:'freight',basis:'container',status:'estimated',quantity:2,cost:1250};
+ it('counts private costs once and preserves receipt lines and quote total through reload',()=>{
+  const q=fixture(),before=quoteEstimateOverview(q,today);
+  const saved=writeProjectCost(q,undefined,freight,()=> 'freight')!;
+  const entry=saved.lines.at(-1)!;
+  const encoded=JSON.parse(JSON.stringify(quoteCloudLineReference(entry)));
+  const reloaded={...saved,lines:[...q.lines,{...entry,rateReference:undefined,internalOnlyCost:undefined,unitCost:undefined,
+   ...quoteCloudLineMetadata(encoded)}]};
+  const estimate=quoteEstimateOverview(reloaded,today);
+  expect(projectCostMetadata(reloaded.lines.at(-1)!)).toEqual({category:'freight',basis:'container',status:'estimated'});
+  expect(estimate.knownCost-before.knownCost).toBe(2500);
+  expect(estimate.marginPercent).toBeLessThan(before.marginPercent!);
+  expect(quoteTotal(reloaded)).toBe(quoteTotal(q));
+  expect(customerReceiptLines(reloaded.lines,reloaded.sections)).toEqual(customerReceiptLines(q.lines,q.sections));
+  expect(reviewCostFields(reloaded,null).some(field=>field.key==='line:freight')).toBe(false);
+ });
+ it('leaves unknown costs incomplete and updates the same row through confirmation and removal',()=>{
+  const q=fixture(),original=quoteEstimateOverview(q,today).knownCost;
+  const estimate=writeProjectCost(q,undefined,{...freight,quantity:undefined},()=> 'freight')!;
+  expect(quoteEstimateOverview(estimate,today)).toMatchObject({complete:false,knownCost:original});
+  expect(writeProjectCost(estimate,'freight',{...freight,status:'confirmed',cost:undefined})).toBeNull();
+  const confirmed=writeProjectCost(estimate,'freight',{...freight,basis:'flat',status:'confirmed',cost:3000})!;
+  expect(confirmed.lines).toHaveLength(q.lines.length+1);
+  expect(confirmed.lines.at(-1)).toMatchObject({id:'freight',internalCost:3000,customerVisible:false});
+  expect(quoteEstimateOverview(confirmed,today).knownCost-original).toBe(3000);
+  expect(writeProjectCost(confirmed,'freight',null)?.lines).toEqual(q.lines);
+  expect(writeProjectCost({...q,status:'Sent'},undefined,freight)).toBeNull();
+  expect(writeProjectCost(q,'General',null)).toBeNull();
+  expect(writeProjectCost(q,undefined,{...freight,quantity:-1})).toBeNull();
  });
 });

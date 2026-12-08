@@ -80,3 +80,11 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - The batch is one Undo action. Existing per-Area pricing and catalog, fixed and multiplier workflows remain available. Future Phase 3 work includes durable margin presets or material-specific defaults if needed. The roadmap’s next phase is the project cost ledger.
 
 - Verification passed the production build and all 2,417 unit tests. Browser and production acceptance remain open.
+
+### Phase 4 project cost ledger
+
+- **Pricing Review → Saved area costs → Project cost ledger** creates and edits quote-wide freight, tariff, handling, equipment, overhead and other costs. Enter a flat amount or a manual quantity and cost per square foot, slab, each, linear foot, container or building. Mark a cost estimated or confirmed. Confirmation requires the applicable quantity and amount.
+- Ledger entries use existing private quote lines and feed the General cost subtotal and the quote's existing profitability estimate once. Missing inputs remain unknown, and each draft edit or removal is undoable. Customer receipts and selling totals exclude these expenses. Existing General cost edits remain available for other lines.
+- Regression coverage verifies the existing normalized metadata format round trip, margin and receipt reconciliation, unknown cost handling, and an edit from per-unit to flat without creating a second expense. Remaining Phase 4 work includes measured and formula-linked bases, percentage dependencies and shared cost allocations.
+
+- Verification passed the production build and all 2,419 unit tests. Browser and production acceptance remain open.
