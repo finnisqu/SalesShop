@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {planAreaSellingRate} from '../services/quoteLinkedSellingRate';
+import {planAreaSellingRate,planQuoteSellingRates,sellingRateCategories,type SellingRateMargins,type SellingRateCategory} from '../services/quoteLinkedSellingRate';
 import {parseTargetMargin} from './QuoteProfitabilityPanel';
 import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
 import type {Quote,QuoteSection} from '../types/quote';
@@ -12,6 +12,7 @@ import {useQuoteStore} from '../store/quoteStore';
 
 const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const percent=new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:2});
+const formatRate=(rate:number)=>rate.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:4});
 const squareFeet=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const display=(value:number|undefined)=>value===undefined?'Not set':money.format(value);
 type Editing={areaId:string|null;before:Quote;values:Record<string,string>};
@@ -25,7 +26,6 @@ function AreaSellingRate({quote,area}:{quote:Quote;area:QuoteSection}){
  const target=input??String(Math.round((area.scope?.targetMargin??.30)*10000)/100);
  const margin=parseTargetMargin(target);
  const plan=open?planAreaSellingRate(quote,area.id,margin):undefined;
- const formatRate=(rate:number)=>rate.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:4});
  return <details onToggle={event=>setOpen(event.currentTarget.open)}>
   <summary>Derive countertop selling rate</summary>
   {plan&&<><p>Uses saved material, shop and installation costs per measured SF. The rate applies to the existing billable SF. Existing rounding rules still apply. Recorded tax amounts stay fixed.</p>
@@ -44,6 +44,65 @@ function AreaSellingRate({quote,area}:{quote:Quote;area:QuoteSection}){
   }}>Apply countertop rate</button>
   {message&&<p role="status">{message}</p>}</>}
  </details>;
+}
+
+const categoryNames:Record<SellingRateCategory,string>={material:'Material',shop:'Fabrication',install:'Installation'};
+
+function QuoteSellingRateBatch({quote}:{quote:Quote}){
+ const [open,setOpen]=useState(false);
+ return <details onToggle={event=>setOpen(event.currentTarget.open)}>
+  <summary>Derive rates for multiple Areas</summary>
+  {open&&<QuoteSellingRateBatchForm quote={quote}/>}
+ </details>;
+}
+
+function QuoteSellingRateBatchForm({quote}:{quote:Quote}){
+ const [target,setTarget]=useState('30');
+ const [categoryInputs,setCategoryInputs]=useState<Record<SellingRateCategory,string>>({material:'',shop:'',install:''});
+ const [selected,setSelected]=useState<string[]>([]);
+ const [message,setMessage]=useState('');
+ const settings:SellingRateMargins={defaultMargin:parseTargetMargin(target),
+  categories:Object.fromEntries(sellingRateCategories.filter(category=>categoryInputs[category].trim())
+   .map(category=>[category,parseTargetMargin(categoryInputs[category])??NaN]))};
+ const plan=planQuoteSellingRates(quote,selected,settings);
+ const changeable=plan.areas.filter(area=>area.updated&&area.updated!==area.line).map(area=>area.areaId);
+ const selectedChanges=selected.filter(id=>changeable.includes(id));
+ // Ignore unavailable rows in the selection after an input edit. Applying
+ // always recomputes the exact list shown here against the current quote.
+ const preview=selectedChanges.length===selected.length?plan:planQuoteSellingRates(quote,selectedChanges,settings);
+ return <>
+  <p>Each Area uses its saved margin or the quote default. A category override takes priority for that cost. These inputs are for this preview.</p>
+  <div className="qrc-fields"><label>Quote default gross margin (%)<input type="number" min="0" max="95" step=".01" value={target}
+   onChange={event=>{setTarget(event.target.value);setMessage('');}}/></label>
+  {sellingRateCategories.map(category=><label key={category}>{categoryNames[category]} margin (%)
+   <input type="number" min="0" max="95" step=".01" value={categoryInputs[category]} placeholder="Area or quote margin"
+    onChange={event=>{setCategoryInputs({...categoryInputs,[category]:event.target.value});setMessage('');}}/>
+  </label>)}</div>
+  <div className="qrc-actions">
+   <button type="button" disabled={!changeable.length} onClick={()=>{setSelected(changeable);setMessage('');}}>Select all changed rates</button>
+   <button type="button" disabled={!selectedChanges.length} onClick={()=>{setSelected([]);setMessage('');}}>Clear selection</button>
+  </div>
+  <div className="qsr-table-scroll"><table>
+   <thead><tr><th scope="col">Select</th><th scope="col">Area</th><th scope="col">Current $/SF</th><th scope="col">Proposed $/SF</th></tr></thead>
+   <tbody>{plan.areas.map(area=><tr key={area.areaId}>
+    <td><input type="checkbox" aria-label={'Select rate for '+area.label} checked={selectedChanges.includes(area.areaId)}
+     disabled={!changeable.includes(area.areaId)} onChange={event=>{
+      setSelected(event.target.checked?[...selectedChanges,area.areaId]:selectedChanges.filter(id=>id!==area.areaId));
+      setMessage('');
+     }}/></td>
+    <th scope="row">{area.label||'Unnamed Area'}</th>
+    <td>{area.currentRate===undefined?'—':formatRate(area.currentRate)}</td>
+    <td>{area.updated?formatRate(area.rate):area.reason}</td>
+   </tr>)}</tbody>
+  </table></div>
+  <p>Quote total {money.format(preview.currentQuoteTotal)} → {money.format(preview.quoteTotal)}. Includes existing rounding and recorded tax.</p>
+  <button type="button" disabled={!preview.changedCount} onClick={()=>{
+   const applied=useQuoteStore.getState().applyQuoteSellingRates(quote.id,selectedChanges,settings,quote);
+   if(applied)setSelected([]);
+   setMessage(applied?'Rates applied. Use quote Undo to restore the previous rates.':'The quote changed or is no longer editable. Review the current preview before applying.');
+  }}>Apply selected rates ({preview.changedCount})</button>
+  {message&&<p role="status">{message}</p>}
+ </>;
 }
 
 export function QuoteReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
@@ -151,6 +210,7 @@ function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
      setSaved(null);setMessage('Cost edit undone.');
     }
    }}>Undo cost edit</button>}</div>}
+  {editable&&areaId===undefined&&areas.length>1&&<QuoteSellingRateBatch quote={quote}/>}
   {areas.map(row)}
   {(areaId===undefined||areaId===null)&&!!filedGeneral.length&&row(null)}
  </section>;

@@ -68,6 +68,15 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - **Pricing Review → Saved area costs → Derive countertop selling rate** uses the Area's saved material, fabrication and installation costs per measured SF. The preview starts with the Area's saved margin target or 30%. Editing the target in the preview does not write a preference.
 - The preview prices the existing countertop line's billable SF and shows the updated quote total with existing dollar rounding. The Area must already use SF pricing. Incomplete saved costs and invalid shared pools block Apply.
 - Apply saves only the selected draft countertop rate as one undoable change, with existing quote rounding reconciled. Recorded tax, other charges, cost snapshots and quantity links are preserved. Catalog and multiplier options remain available through the existing pricing controls.
-- The worksheet test verifies approximately $164.9627/SF at 25% margin and a $3,630 rounded total for 22 billable SF. Remaining Phase 3 work includes quote-wide defaults, independent category margins, and reviewing multiple Area rates before applying them together.
+- The worksheet test verifies approximately $164.9627/SF at 25% margin and a $3,630 rounded total for 22 billable SF.
 
 - Verification passed the production build and all 2,414 unit tests. Browser acceptance remains open.
+
+
+### Phase 3 quote-wide rate preview
+
+- **Pricing Review → Saved area costs → Derive rates for multiple Areas** compares current and proposed countertop rates for all Areas. The quote-wide preview defaults to 30% for Areas without a saved target. Optional material, fabrication and installation percentages override the base margin for their respective costs. These percentages are preview inputs and are not stored as quote preferences.
+- Choose the affected Areas and review the combined quote total before applying. Rates are derived from one snapshot of the saved estimate, and existing price rounding reconciles after the batch. Recorded tax and unselected lines are retained. A stale write or an invalid selection cannot partially apply.
+- The batch is one Undo action. Existing per-Area pricing and catalog, fixed and multiplier workflows remain available. Future Phase 3 work includes durable margin presets or material-specific defaults if needed. The roadmap’s next phase is the project cost ledger.
+
+- Verification passed the production build and all 2,417 unit tests. Browser and production acceptance remain open.

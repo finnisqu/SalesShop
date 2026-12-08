@@ -1,4 +1,4 @@
-import {planAreaSellingRate} from '../services/quoteLinkedSellingRate';
+import {planAreaSellingRate,planQuoteSellingRates,type SellingRateMargins} from '../services/quoteLinkedSellingRate';
 import {isPriceRoundingLine,reconcileQuotePriceRounding,withPriceRounding,type PriceRoundingIncrement} from '../services/quotePriceRounding';
 import {patchAreaFabricationDefaults} from '../services/quoteTakeoffsLite';
 import {applyReviewCostEdits,type ReviewCostEdit} from '../services/quoteReviewCostEditing';
@@ -122,6 +122,7 @@ interface QuoteState {
   bulkEditAreaMaterials:(quoteId:string,sectionIds:string[],edit:AreaMaterialEdit)=>number;
   undoBulkAreaMaterials:(quoteId:string,after:Quote,undoEntry:Quote)=>boolean;
   saveProductionBaseline:(quoteId:string,rates:ProductionBaselineRates,expected:Quote)=>number;
+  applyQuoteSellingRates:(quoteId:string,areaIds:readonly string[],settings:SellingRateMargins,expected:Quote)=>boolean;
   applyAreaSellingRate:(quoteId:string,areaId:string,margin:number,expected:Quote)=>boolean;
   saveReviewCostEdits:(quoteId:string,areaId:string|null,edits:ReviewCostEdit[],expected:Quote)=>boolean;
   undoPricingReviewCosts:(quoteId:string,after:Quote,undoEntry:Quote)=>boolean;
@@ -947,6 +948,16 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
     const quotes=get().quotes.map(q=>q.id===quoteId?{...plan.quote,updatedAt:now()}:q);
     persist(quotes,get().activeQuoteId);set({quotes,...history});
     return plan.areaCount;
+  },
+  applyQuoteSellingRates:(quoteId,areaIds,settings,expected)=>{
+    const state=get(),current=state.quotes.find(quote=>quote.id===quoteId);
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current))return false;
+    const plan=planQuoteSellingRates(current,areaIds,settings);
+    if(!plan.changedCount)return false;
+    const history=historyPatch(state,quoteId,current);
+    const quotes=state.quotes.map(quote=>quote.id===quoteId?{...plan.quote,updatedAt:now()}:quote);
+    persist(quotes,state.activeQuoteId);set({quotes,...history});
+    return true;
   },
   applyAreaSellingRate:(quoteId,areaId,margin,expected)=>{
     const state=get(),current=state.quotes.find(quote=>quote.id===quoteId);
