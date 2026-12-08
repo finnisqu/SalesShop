@@ -103,15 +103,22 @@ export function multifamilyRollup(quote:Quote,options:{roundUnitSf?:boolean;roun
     add(floor,values);add(building.total,values);
    }
   }
-  const baseUnitSelling=repeated.selling/layout.quantity+(options.roundUnitSf?sfRoundUpAdjustmentPerUnit:0);
+  const sfAdjustment=options.roundUnitSf?sfRoundUpAdjustmentPerUnit*layout.quantity:0;
+  const exactRepeatSelling=repeated.selling+sfAdjustment;
+  const baseUnitSelling=exactRepeatSelling/layout.quantity;
   const sellingPerUnit=options.roundUnitDollars?Math.ceil(baseUnitSelling-1e-8):roundCurrency(baseUnitSelling);
   return [{id:layout.id,name:layout.name,variant:layout.variant,valid,ambiguous,units:layout.quantity,
    placedUnits:valid?totalAssigned:0,measuredSfPerUnit:repeated.measuredSf/layout.quantity,
-   sellingPerUnit,unitRoundedSelling:roundCurrency(sellingPerUnit*layout.quantity+fixed.selling),
+   // The displayed average is rounded to cents. Do not multiply the display
+   // value back out unless the estimator explicitly chose rounding per unit.
+   sellingPerUnit,unitRoundedSelling:roundCurrency(
+    (options.roundUnitDollars?sellingPerUnit*layout.quantity:exactRepeatSelling)+fixed.selling),
    fixedSelling:fixed.selling}];
  });
- const outsideLayoutSelling=roundCurrency(quoteTotal(quote)-expected.selling);
- return {layouts,layoutTotals:expected,unassigned,outsideLayoutSelling,
-  unitRoundedQuoteTotal:roundCurrency(layouts.reduce((sum,layout)=>sum+layout.unitRoundedSelling,0)+outsideLayoutSelling),
+ const currentQuoteTotal=quoteTotal(quote);
+ const outsideLayoutSelling=roundCurrency(currentQuoteTotal-expected.selling);
+ const unitRoundedQuoteTotal=roundCurrency(layouts.reduce((sum,layout)=>sum+layout.unitRoundedSelling,0)+outsideLayoutSelling);
+ return {layouts,layoutTotals:expected,unassigned,outsideLayoutSelling,currentQuoteTotal,
+  unitRoundedQuoteTotal,previewDifference:roundCurrency(unitRoundedQuoteTotal-currentQuoteTotal),
   buildings:[...buildings.values()].map(({total,floors})=>({...total,floors:[...floors.values()]}))};
 }

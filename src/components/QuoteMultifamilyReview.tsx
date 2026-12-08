@@ -91,7 +91,7 @@ export function QuoteMultifamilyReview({quote}:{quote:Quote}){
    </div>
    <div className="qsr-table-scroll"><table>
     <thead><tr><th scope="col">Layout</th><th scope="col">Assigned units</th><th scope="col">Measured SF per unit</th>
-     <th scope="col">Selling per unit</th><th scope="col">Layout preview</th></tr></thead>
+     <th scope="col">{roundUnitDollars?'Rounded selling per unit':'Average selling per unit'}</th><th scope="col">Layout preview</th></tr></thead>
     <tbody>{overview.layouts.map(layout=><tr key={layout.id}>
      <th scope="row">{layout.name}{layout.variant?' · '+layout.variant:''}
       {!layout.valid||layout.ambiguous?<small> · Check takeoff assignments</small>:null}</th>
@@ -99,7 +99,11 @@ export function QuoteMultifamilyReview({quote}:{quote:Quote}){
      <td>{money.format(layout.sellingPerUnit)}</td><td>{money.format(layout.unitRoundedSelling)}</td>
     </tr>)}</tbody>
    </table></div>
-   <p>Unit-rounded quote preview <strong>{money.format(overview.unitRoundedQuoteTotal)}</strong>. Saved quote prices stay as entered.</p>
+   <p role="status" aria-label="Multifamily billing preview totals">
+    Saved quote total <strong>{money.format(overview.currentQuoteTotal)}</strong>.
+    {' '}{roundUnitSf||roundUnitDollars?'Unit-rounded quote preview':'Quote preview'} <strong>{money.format(overview.unitRoundedQuoteTotal)}</strong>.
+    {' '}Difference <strong>{money.format(overview.previewDifference)}</strong>. Saved quote prices stay as entered.
+   </p>
   </>}
  </details>;
 }
