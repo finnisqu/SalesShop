@@ -34,3 +34,9 @@ December 8 local production-build comparison against the maintenance base, using
 | JS + CSS (gzip bytes) | 1,024,837 | 968,934 |
 
 The main entry drops 55,903 compressed bytes (5.45%). Catalog's scripts and route-specific styles load when Catalog opens. The rest of the navigation remains available if that download fails; the app does not reload automatically. This comparison concerns initial browser assets, not total hosting storage or overall page load times. Test Catalog links and sub-sections, switch away after a delayed or failed download, and verify customer quote printing. No dependencies, cloud settings, or production deployment are part of this candidate.
+
+## Tools on-demand loading candidate
+
+On the independent maintenance line, following Catalog, the Tools route defers its UI until opened. The global email account and authentication boundaries, startup OAuth redirect capture, data stores, and connection settings stay in their original startup paths. No Gmail messages or account data are needed for browser QA.
+
+Using the same Vite manifest method, initial JS + CSS fell from 968,934 to 923,429 gzip bytes (45,505 bytes / 4.70%). Check the local Email view, its selected tab after reload, failure recovery, Catalog navigation, and quote PDFs on phone and desktop. This change is separate from the already frozen combined estimating review.
