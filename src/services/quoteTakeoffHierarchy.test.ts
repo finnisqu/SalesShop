@@ -6,7 +6,8 @@ import {useAuthStore} from '../store/authStore';
 import {localQuoteRepository} from '../data/quoteRepository';
 import {withPriceRounding,reconcilePriceRounding} from './quotePriceRounding';
 import {previewCadLiteTakeoffs} from './cadLiteTakeoffImport';
-import {appendCadHierarchy,appendLayoutArea,changeLayoutQuantity,countExistingCadAreas,takeoffLayoutBlocks,takeoffPieceBlocks} from './quoteTakeoffHierarchy';
+import {appendCadHierarchy,appendLayoutArea,changeLayoutOccurrences,changeLayoutQuantity,countExistingCadAreas,takeoffLayoutBlocks,takeoffPieceBlocks} from './quoteTakeoffHierarchy';
+import {multifamilyRollup} from './quoteMultifamilyRollup';
 import {applyAreaScopeQuantity} from './quoteAreaScope';
 import {applyQuoteScopeRowBatch} from './quoteScopeRowBatch';
 import {createQuoteRevisionSnapshot} from './quoteIntegrity';
@@ -268,5 +269,95 @@ describe('CAD hierarchy and layout quantity',()=>{
   expect(copied[0].layout?.id).not.toBe(source.sections[0].scope?.takeoffLayout?.id);
   expect(copied[0].layout?.quantity).toBe(48);
   expect(copied[0].areas).toHaveLength(2);
+ });
+});
+
+
+describe('multifamily layout occurrences',()=>{
+ const placements=[{building:'North',floor:'1',units:20},{building:'South',floor:'2',units:30}];
+ const assigned=(q:Quote,rows=placements)=>{
+  const layout=takeoffLayoutBlocks(q.sections)[0].layout!;
+  const result=changeLayoutOccurrences(q,layout.id,rows,'ADA');
+  if('error' in result)throw Error(result.error);
+  return result.quote;
+ };
+ it('saves one layout across its Areas, resizes linked work once, and retains fixed selling work',()=>{
+  const q:Quote=rateAll(imported());
+  const id=q.sections[0].scope!.takeoffLayout!.id;
+  q.lines.push({id:'permit',sectionId:q.sections[0].id,kind:'item',description:'Permit',
+   pricingMode:'direct',amount:75,customerVisible:true,includeInTotal:true});
+  const next=assigned(q);
+  expect(next.sections.slice(0,2).map(area=>area.scope?.takeoffLayout)).toEqual([
+   {id,name:'A1',quantity:50,variant:'ADA',occurrences:placements},
+   {id,name:'A1',quantity:50,variant:'ADA',occurrences:placements},
+  ]);
+  expect(next.sections[0].scope?.takeoffPieces?.[0].count).toBe(50);
+  expect(q.sections[0].scope?.takeoffPieces?.[0].count).toBe(48);
+  expect(next.sections[2]).toBe(q.sections[2]);
+  expect(changeLayoutQuantity(next,id,51)).toHaveProperty('error');
+  expect(multifamilyRollup(next).buildings).toMatchObject([
+   {name:'North',units:20,measuredSf:720,selling:36000,floors:[{name:'1',units:20}]},
+   {name:'South',units:30,measuredSf:1080,selling:54000,floors:[{name:'2',units:30}]},
+  ]);
+  expect(multifamilyRollup(next).unassigned).toMatchObject({units:36,selling:18075});
+  const redistributed=assigned(next,[{building:'North',floor:'1',units:25},{building:'South',floor:'2',units:25}]);
+  expect(redistributed.lines).toBe(next.lines);
+  expect(quoteTotal(redistributed)).toBe(quoteTotal(next));
+  const cleared=assigned(redistributed,[]);
+  expect(cleared.sections[0].scope?.takeoffLayout).toMatchObject({quantity:50,occurrences:undefined});
+  expect(changeLayoutQuantity(cleared,id,51)).not.toHaveProperty('error');
+  expect(appendLayoutArea(next,{id,name:'A1',quantity:50},'Laundry')?.sections.at(-1)?.scope?.takeoffLayout?.occurrences).toEqual(placements);
+ });
+ it('rejects conflicting, oversized and frozen occurrence edits without resizing scope',()=>{
+  const q=rateAll(imported()),id=q.sections[0].scope!.takeoffLayout!.id;
+  const before=structuredClone(q);
+  expect(changeLayoutOccurrences(q,id,[{building:' North ',floor:'1',units:1},{building:'north',floor:'1',units:2}],'')).toHaveProperty('error');
+  expect(changeLayoutOccurrences(q,id,[{building:'North',floor:'1',units:1001}],'')).toHaveProperty('error');
+  expect(changeLayoutOccurrences({...q,status:'Sent'},id,placements,'')).toHaveProperty('error');
+  expect(q).toEqual(before);
+ });
+ it('rounds per unit in the preview and excludes per-job work from floors',()=>{
+  const q=assigned(rateAll(imported()));
+  const area=q.sections[0],layout=area.scope!.takeoffLayout!;
+  area.scope!.takeoffPieces!.push({id:'fixed-piece',name:'One-off',count:1,quantityBasis:'per-job',lengthIn:12,widthIn:12});
+  area.scope!.takeoffSinks=[{id:'fixed-sink',name:'One-off vanity',category:'vanity',count:1,quantityBasis:'per-job',includeInPricing:false}];
+  const repeat=multifamilyRollup(q);
+  expect(repeat.unassigned.vanitySinks).toBe(1);
+  expect(repeat.unassigned.measuredSf).toBe(361);
+  expect(repeat.buildings.reduce((sum,item)=>sum+item.selling,repeat.unassigned.selling)).toBe(quoteTotal(q));
+  expect(repeat.layouts.find(item=>item.id===layout.id)?.fixedSelling).toBe(q.lines[0].rate!*q.lines[0].quantity!);
+  const snapshot=createQuoteRevisionSnapshot(q,timestamp,'Sent');
+  expect(snapshot.sections[0].scope?.takeoffLayout?.occurrences).toEqual(placements);
+  expect(customerReceiptSections(snapshot.sections)[0].scope).toBeUndefined();
+ });
+ it('reconciles the synthetic 29-plan reference case to 28 quoted layouts, 241 units and historical rollup targets',()=>{
+  const q=blank();
+  const sfPerUnit=15485.690972/241;
+  const plans=Array.from({length:29},(_,index)=>({index,active:index<28,units:index===27?25:8}));
+  for(const {index,units} of plans.filter(plan=>plan.active)){
+   const id='layout-'+index,areaId='area-'+index,price=index===27?(50167100-216*208175)/2500:2081.75;
+   q.sections.push({id:areaId,title:id,customerVisible:true,scope:{
+    takeoffLayout:{id,name:id,quantity:units,occurrences:[{
+     building:'Building '+Math.floor(index%12/4),floor:String(index%4+1),units,
+    }]},
+    takeoffPieces:[{id:'piece-'+id,name:'Top',lengthIn:sfPerUnit*12,widthIn:12,count:units,quantityBasis:'per-unit'}],
+    takeoffSinks:[{id:'k-'+id,name:'Kitchen',category:'kitchen',count:units,includeInPricing:false},
+     {id:'v-'+id,name:'Vanity',category:'vanity',count:2*units,includeInPricing:false},
+     ...(index===0?[{id:'spare-vanities',name:'One-time vanities',category:'vanity' as const,count:2,
+      quantityBasis:'per-job' as const,includeInPricing:false}]:[])],
+   }});
+   q.lines.push({id:'sell-'+id,sectionId:areaId,kind:'material',description:'Countertops',pricingMode:'quantity-rate',
+    quantity:sfPerUnit*units,rate:price/sfPerUnit,customerVisible:true,includeInTotal:true,
+    quantitySource:{kind:'area-scope',sectionId:areaId,syncMode:'live',field:'countertopSf',capturedValue:sfPerUnit*units,appliedAt:timestamp}});
+  }
+  const report=multifamilyRollup(q);
+  expect(report.layouts).toHaveLength(28);
+  expect(report.buildings.map(building=>building.floors.length)).toEqual([4,4,4]);
+  expect(report.layoutTotals).toMatchObject({units:241,kitchenSinks:241,vanitySinks:484});
+  expect(report.layoutTotals.measuredSf).toBeCloseTo(15485.690972,6);
+  expect(report.unassigned.vanitySinks).toBe(2);
+  expect(report.unitRoundedQuoteTotal).toBe(501671);
+  expect(multifamilyRollup(q,{roundUnitSf:true,roundUnitDollars:true}).unitRoundedQuoteTotal).toBeGreaterThan(501671);
+  expect(multifamilyRollup(JSON.parse(JSON.stringify(q)))).toEqual(report);
  });
 });

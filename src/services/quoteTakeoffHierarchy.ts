@@ -1,5 +1,5 @@
 import {readCadTakeoffSeams} from './cadTakeoffSeams';
-import type {Quote,QuoteSection,QuoteTakeoffLayout,QuoteTakeoffGroup,QuoteTakeoffPiece,QuoteTakeoffSink} from '../types/quote';
+import type {Quote,QuoteLayoutOccurrence,QuoteSection,QuoteTakeoffLayout,QuoteTakeoffGroup,QuoteTakeoffPiece,QuoteTakeoffSink} from '../types/quote';
 import type {CadLiteTakeoffGroup} from './cadLiteTakeoffImport';
 import {quoteIsCommerciallyEditable} from './quoteIntegrity';
 import {isGeneralTakeoffSection} from './quoteCustomerPresentation';
@@ -21,6 +21,10 @@ export function takeoffGroup(piece:QuoteTakeoffPiece):QuoteTakeoffGroup|undefine
 export function layoutAreaTitle(layout:QuoteTakeoffLayout,areaName:string){
  return (title(layout.name)+' · '+title(areaName)).slice(0,300);
 }
+function occurrenceKey(rows:QuoteLayoutOccurrence[]|undefined){
+ return JSON.stringify((rows??[]).map(row=>[row.building,row.floor,row.units]));
+}
+
 /** Render each layout once in first-occurrence order, keeping area order within
  * it. Standalone areas remain standalone, in their original relative order. */
 export function takeoffLayoutBlocks(sections:readonly QuoteSection[]){
@@ -32,7 +36,8 @@ export function takeoffLayoutBlocks(sections:readonly QuoteSection[]){
   if(!layout){blocks.push({areas:[section],inconsistent:false});continue;}
   let block=byId.get(layout.id);
   if(!block){block={layout,areas:[],inconsistent:false};blocks.push(block);byId.set(layout.id,block);}
-  if(block.layout?.quantity!==layout.quantity||block.layout.name!==layout.name)block.inconsistent=true;
+  if(block.layout?.quantity!==layout.quantity||block.layout.name!==layout.name||
+    block.layout.variant!==layout.variant||occurrenceKey(block.layout.occurrences)!==occurrenceKey(layout.occurrences))block.inconsistent=true;
   block.areas.push(section);
  }
  return blocks;
@@ -111,11 +116,17 @@ export function appendCadHierarchy(quote:Quote,groups:readonly CadLiteTakeoffGro
  * Manual charges, captured quantities and slab buying overrides stay fixed. */
 export function changeLayoutQuantity(quote:Quote,layoutId:string,quantity:number):
  {quote:Quote}|{error:string}{
+ return resizeLayoutQuantity(quote,layoutId,quantity);
+}
+function resizeLayoutQuantity(quote:Quote,layoutId:string,quantity:number,fromOccurrences=false):
+ {quote:Quote}|{error:string}{
  if(!quoteIsCommerciallyEditable(quote)||quote.documentType==='pricing-schedule'||!validLayoutQuantity(quantity))return {error:'Enter a whole layout quantity from 1 to 1,000 on an editable draft.'};
  const block=takeoffLayoutBlocks(quote.sections).find(b=>b.layout?.id===layoutId);
  if(!block?.layout||block.inconsistent)return {error:'The layout is missing or its saved details conflict. Review the Areas first.'};
  const old=block.layout.quantity;
  if(old===quantity)return {quote};
+ if(block.layout.occurrences?.length&&!fromOccurrences)
+  return {error:'Update building and floor assignments to change this layout’s total units.'};
  const resizedCount=({count,quantityBasis}:Pick<QuoteTakeoffPiece,'count'|'quantityBasis'>):number|undefined=>{
   if(!validLayoutQuantity(count))return undefined;
   if(quantityBasis==='per-job')return count;
@@ -169,12 +180,34 @@ export function changeLayoutQuantity(quote:Quote,layoutId:string,quantity:number
  })};
  return {quote:block.areas.reduce((updated,area)=>syncFixtureChargeQuantities(updated,area.id),next)};
 }
+export function changeLayoutOccurrences(quote:Quote,layoutId:string,rows:readonly QuoteLayoutOccurrence[],variant:string):
+ {quote:Quote}|{error:string}{
+ if(!quoteIsCommerciallyEditable(quote)||quote.documentType==='pricing-schedule')
+  return {error:'This quote is no longer editable.'};
+ const block=takeoffLayoutBlocks(quote.sections).find(item=>item.layout?.id===layoutId);
+ if(!block?.layout||block.inconsistent)return {error:'Resolve the conflicting layout details first.'};
+ const occurrences=rows.map(row=>({building:row.building.trim(),floor:row.floor.trim(),units:row.units}));
+ const locations=new Set(occurrences.map(row=>JSON.stringify([row.building.toLowerCase(),row.floor.toLowerCase()])));
+ if(occurrences.length>1000||locations.size!==occurrences.length||occurrences.some(row=>
+  !row.building||row.building.length>100||!row.floor||row.floor.length>100||!validLayoutQuantity(row.units)))
+  return {error:'Use distinct building and floor pairs with whole, positive unit counts.'};
+ const label=variant.trim();
+ if(label.length>100)return {error:'The variant label must be at most 100 characters.'};
+ const quantity=occurrences.length?occurrences.reduce((total,row)=>total+row.units,0):block.layout.quantity;
+ const resized=resizeLayoutQuantity(quote,layoutId,quantity,true);
+ if('error' in resized)return resized;
+ const layout:QuoteTakeoffLayout={...block.layout,quantity,
+  variant:label||undefined,occurrences:occurrences.length?occurrences:undefined};
+ if(resized.quote===quote&&layout.variant===block.layout.variant&&occurrenceKey(layout.occurrences)===occurrenceKey(block.layout.occurrences))return {quote};
+ return {quote:{...resized.quote,sections:resized.quote.sections.map(area=>
+  takeoffLayout(area)?.id===layoutId?{...area,scope:{...area.scope,takeoffLayout:layout}}:area)}};
+}
 export function appendLayoutArea(quote:Quote,layout:QuoteTakeoffLayout,areaName:string,newId:(kind:string)=>string=uid):Quote|undefined{
  if(!quoteIsCommerciallyEditable(quote)||quote.documentType==='pricing-schedule'||!validId(layout.id)||
   !validName(layout.name)||!validLayoutQuantity(layout.quantity)||!title(areaName))return;
  const block=takeoffLayoutBlocks(quote.sections).find(b=>b.layout?.id===layout.id);
  if(block?.inconsistent||block&&(!block.layout||block.layout.name!==layout.name||block.layout.quantity!==layout.quantity))return;
  const section:QuoteSection={id:newId('section'),title:layoutAreaTitle(layout,areaName),
-  customerVisible:true,customerDisplayMode:'detail',scope:{takeoffLayout:layout,takeoffPieces:[]}};
+  customerVisible:true,customerDisplayMode:'detail',scope:{takeoffLayout:block?.layout??layout,takeoffPieces:[]}};
  return {...quote,sections:[...quote.sections,section]};
 }

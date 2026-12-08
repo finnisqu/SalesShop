@@ -118,3 +118,13 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - Phase 6 proceeds with the building and floor occurrence matrix. Authenticated browser acceptance and production deployment remain open.
 
 - Verification passed the production build and all 2,431 unit tests. Local browser verification remains blocked by the missing Playwright Chromium executable.
+
+### Phase 6 building and floor occurrences
+
+- In **Takeoffs → Building and floor**, assign an existing layout to distinct building/floor pairs and optionally name its variant. Saving a changed total updates repeat geometry and linked quantities through the existing atomic resize workflow. Redistributing the same unit count keeps prices and quantities intact. Removing all assignments preserves the layout count.
+- **Pricing Review → Costs & margin → Multifamily rollup** shows which layouts occur on each floor, consolidated building and floor quantities, and their share of saved repeat selling amounts. The view keeps fixed and per-job work in the unassigned subtotal, shows selling outside layouts, and reconciles floor selling shares to cents.
+- Preview per-unit selling with optional whole-SF and whole-dollar rounding. Measured SF stays separate from billing. This phase's rounding preview does not write selling prices or change customer documents.
+- The synthetic regression quotes 28 of 29 reference plans across 3 buildings and 12 floors, yielding 241 units, 15,485.690972 measured SF, 241 kitchen sinks, 484 vanity sinks (including two synthetic fixed vanities), and a $501,671 unit-rounded quote preview. Fixtures check immutable revisions, reload, floor reassignment, resizing, and nonrepeat costs.
+- Phase 7 will reconcile the selected billing treatment and the published quote. Browser acceptance and production deployment remain open.
+
+- Verification passed the production build and all 2,435 unit tests. Local browser verification remains blocked by the missing Playwright Chromium executable.

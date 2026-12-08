@@ -94,7 +94,14 @@ export type QuoteSplashEdge = 'back'|'left'|'right';
 /** Optional repeatable floor plan shared by the Areas that belong to it.
  * Quantity is a repeat count, NOT an additional pricing multiplier: existing
  * takeoff row counts always hold the total count for the job. */
-export interface QuoteTakeoffLayout { id:string; name:string; quantity:number }
+export interface QuoteLayoutOccurrence { building:string; floor:string; units:number }
+export interface QuoteTakeoffLayout {
+  id:string;
+  name:string;
+  quantity:number;
+  variant?:string;
+  occurrences?:QuoteLayoutOccurrence[];
+}
 export interface QuoteTakeoffGroup { id:string; name:string }
 export interface QuoteTakeoffSeam { kind:'planned'|'cut'; axis:'length'|'width'; offsetIn:number }
 export interface QuoteCadSeams { sourceLengthIn:number; sourceWidthIn:number; seams:QuoteTakeoffSeam[] }

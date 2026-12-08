@@ -1,3 +1,4 @@
+import {LayoutOccurrenceDialog} from './QuoteMultifamilyReview';
 import {QuotePriceRoundingControl} from './QuotePriceRoundingControl';
 import {isPriceRoundingLine} from '../services/quotePriceRounding';
 import type {QuoteColumns} from '../services/quoteColumnViews';
@@ -20,7 +21,7 @@ import {takeoffLayout,takeoffLayoutBlocks,takeoffGroup,takeoffPieceBlocks} from 
 import {TakeoffLayoutDialog,type LayoutDialogMode} from './TakeoffLayoutDialog';
 import {useEffect,useRef,useState,type ReactNode,type CSSProperties,type PointerEvent as ReactPointerEvent,type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {createPortal} from 'react-dom';
-import type {Quote,QuoteSection,QuoteTakeoffPiece,QuoteTakeoffSink,QuoteLine,QuoteSplashEdge,TakeoffQuantityBasis} from '../types/quote';
+import type {Quote,QuoteTakeoffLayout,QuoteSection,QuoteTakeoffPiece,QuoteTakeoffSink,QuoteLine,QuoteSplashEdge,TakeoffQuantityBasis} from '../types/quote';
 import {quoteLineAmount,quoteLinesTotal} from '../types/quote';
 import {useQuoteStore} from '../store/quoteStore';
 import {useAuthStore} from '../store/authStore';
@@ -620,6 +621,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
  const cadEditable=editable&&!!cadScope&&!cadPerspective;
  const [importStatus,setImportStatus]=useState<{quoteId:string;message:string;undo?:{after:Quote;before:Quote;scope:string}}|null>(null);
  const [cadImport,setCadImport]=useState<{quoteId:string;sectionId?:string;scope:string}|null>(null);
+ const [occurrenceEditor,setOccurrenceEditor]=useState<{expected:Quote;layout:QuoteTakeoffLayout;scope:string}|null>(null);
  const [layoutDialog,setLayoutDialog]=useState<{mode:LayoutDialogMode;quoteId:string;scope:string}|null>(null);
  const cadDialogActive=cadEditable&&cadImport?.quoteId===quote.id&&cadImport.scope===cadScope;
  const cadDestination=cadDialogActive&&cadImport?.sectionId
@@ -878,6 +880,9 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
   {cadDialogActive&&(!cadImport?.sectionId||cadDestination)&&<CadLiteTakeoffImportDialog key={quote.id+':'+(cadDestination?.id??'project')}
    quote={quote} areaTitle={cadDestination?.title} existing={cadDestination?.scope?.takeoffPieces??[]}
    onClose={()=>setCadImport(null)} onAdd={addCadTakeoffs}/>}
+  {cadEditable&&occurrenceEditor?.expected.id===quote.id&&occurrenceEditor.scope===cadScope&&
+   <LayoutOccurrenceDialog layout={occurrenceEditor.layout} onClose={()=>setOccurrenceEditor(null)}
+    onSave={(rows,variant)=>store.changeTakeoffLayoutOccurrences(quote.id,occurrenceEditor.layout.id,rows,variant,occurrenceEditor.expected)}/>}
   {cadEditable&&layoutDialog?.quoteId===quote.id&&layoutDialog.scope===cadScope&&<TakeoffLayoutDialog mode={layoutDialog.mode}
    onClose={()=>setLayoutDialog(null)} onSave={(layout,areaName)=>{
     const live=useQuoteStore.getState().quotes.find(q=>q.id===quote.id);
@@ -899,10 +904,11 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
    </div>
    {layoutBlocks.map(block=><div key={block.layout?.id??block.areas[0].id} className={block.layout?'qqt-layout-block':'qqt-standalone-area'}>
     {block.layout&&<div className="qqt-layout-heading">
-     <div><small>LAYOUT</small><strong>{block.layout.name}</strong><span>×{block.layout.quantity} units · {block.areas.length} Area(s)</span></div>
+     <div><small>LAYOUT</small><strong>{block.layout.name}{block.layout.variant?' · '+block.layout.variant:''}</strong><span>×{block.layout.quantity} units · {block.areas.length} Area(s)</span></div>
      <div className="qqt-layout-actions">
       {block.inconsistent?<span role="status">Conflicting layout details</span>:<>
-       <button type="button" disabled={!cadEditable} onClick={()=>openLayoutDialog({kind:'quantity',layout:block.layout!})}>Change units</button>
+       {!block.layout.occurrences?.length&&<button type="button" disabled={!cadEditable} onClick={()=>openLayoutDialog({kind:'quantity',layout:block.layout!})}>Change units</button>}
+       <button type="button" disabled={!cadEditable} onClick={()=>{if(cadScope)setOccurrenceEditor({expected:quote,layout:block.layout!,scope:cadScope});}}>Building and floor</button>
        <button type="button" disabled={!cadEditable} onClick={()=>openLayoutDialog({kind:'area',layout:block.layout!})}>+ Layout Area</button>
       </>}
      </div>

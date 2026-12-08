@@ -1,3 +1,4 @@
+import {QuoteMultifamilyReview} from './QuoteMultifamilyReview';
 import {QuoteSourcingReview} from './QuoteSourcingReview';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -251,6 +252,7 @@ export function QuoteBetaReview({quote,onBack,onFix,onPreview,initialFindingId,
     {reviewStep===1&&<section className="qqr-stage">
      <h3>Check buying costs and margin</h3>
      <p>Private estimates and alternative pricing scenarios. Changes are only applied when you explicitly choose them.</p>
+     <QuoteMultifamilyReview quote={quote}/>
      <QuoteSourcingReview quote={quote}/>
      <QuotePricingScenarioReview quote={quote} onArea={(areaId,kind)=>onFix(areaId?{view:'area',areaId,tab:kind==='sf'||kind==='area'?'measure':kind==='material'?'materials':'pricing'}:{view:'build'})}/>
      <QuoteReviewMaterialTotals quote={quote}/>

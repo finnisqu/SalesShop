@@ -55,6 +55,7 @@ import {
   type QuotePatch,
   type QuoteSection,
   type QuoteTakeoffLayout,
+  type QuoteLayoutOccurrence,
   type QuoteStatus,
   type QuoteSlabPool,
 } from '../types/quote';
@@ -62,7 +63,7 @@ import type { Company, Contact } from '../types/crm';
 import { useAuthStore } from './authStore';
 import {useRolePerspectiveStore} from './rolePerspectiveStore';
 import {cadTakeoffEditScope,type CadLiteTakeoffGroup} from '../services/cadLiteTakeoffImport';
-import {appendCadHierarchy,appendLayoutArea,changeLayoutQuantity} from '../services/quoteTakeoffHierarchy';
+import {appendCadHierarchy,appendLayoutArea,changeLayoutOccurrences,changeLayoutQuantity} from '../services/quoteTakeoffHierarchy';
 import {applyQuoteScopeRowBatch,type QuoteScopeRowRef,type QuoteScopeBulkOperation} from '../services/quoteScopeRowBatch';
 import {isGeneralTakeoffSection} from '../services/quoteCustomerPresentation';
 import { detachQuoteTakeoff, patchQuoteTakeoff, patchQuoteTakeoffSinks, patchQuoteTakeoffMaterial, sectionTakeoffSf, ensureSmartTakeoffLine, upsertProjectMaterial, splitTakeoffPieces, syncManagedSinkLineEdit, unpriceDeletedTakeoffSink, setQuoteTakeoffSinkCharge, validTakeoffRowQuantity } from '../services/quoteTakeoffsLite';
@@ -137,6 +138,7 @@ interface QuoteState {
   setAllCustomerDisplayModes: (quoteId: string, mode: 'detail' | 'summary') => void;
   importCadTakeoffAreas:(quoteId:string,groups:readonly CadLiteTakeoffGroup[],acknowledgeMatches:boolean)=>number;
   addTakeoffLayoutArea:(quoteId:string,layout:QuoteTakeoffLayout,areaName:string)=>boolean;
+  changeTakeoffLayoutOccurrences:(quoteId:string,layoutId:string,rows:readonly QuoteLayoutOccurrence[],variant:string,expected:Quote)=>string|undefined;
   changeTakeoffLayoutQuantity:(quoteId:string,layoutId:string,quantity:number)=>string|undefined;
   updateTakeoffPieces: (quoteId: string, sectionId: string, pieces: QuoteTakeoffPiece[]) => void;
   setAreaFabricationDefaults:(quoteId:string,sectionId:string,defaults:{splashHeightIn:number;edgeProfile:string},pieceIds?:string[])=>void;
@@ -1176,6 +1178,16 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
     const history=historyPatch(get(),quoteId,current);
     const quotes=get().quotes.map(q=>q.id===quoteId?{...next,updatedAt:now()}:q);
     persist(quotes,get().activeQuoteId);set({quotes,...history});return true;
+  },
+  changeTakeoffLayoutOccurrences:(quoteId,layoutId,rows,variant,expected)=>{
+    const state=get(),current=state.quotes.find(q=>q.id===quoteId);
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current))return 'The quote changed. Reopen the assignments and try again.';
+    const result=changeLayoutOccurrences(current,layoutId,rows,variant);
+    if('error' in result)return result.error;
+    if(result.quote===current)return;
+    const history=historyPatch(state,quoteId,current);
+    const quotes=state.quotes.map(q=>q===current?{...result.quote,updatedAt:now()}:q);
+    persist(quotes,state.activeQuoteId);set({quotes,...history});
   },
   changeTakeoffLayoutQuantity:(quoteId,layoutId,quantity)=>{
     const current=get().quotes.find(q=>q.id===quoteId);
