@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {quoteTotal,roundCurrency,type Quote,type QuoteLayoutOccurrence,type QuoteTakeoffLayout} from '../types/quote';
+import {quoteLineTotal,quoteTotal,roundCurrency,type Quote,type QuoteLayoutOccurrence,type QuoteTakeoffLayout} from '../types/quote';
 import {isUnitBillingLine,planUnitBilling,quoteWithoutUnitBilling,unitBillingNeedsRefresh} from '../services/quoteUnitBilling';
 import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
 import {useQuoteStore} from '../store/quoteStore';
@@ -121,7 +121,8 @@ export function QuoteMultifamilyReview({quote}:{quote:Quote}){
     <tr><th scope="row">All layout work</th><TotalsCells totals={overview.layoutTotals}/></tr>
     </tbody>
    </table></div>
-   <p>Quote selling outside layouts {money.format(overview.outsideLayoutSelling)}</p>
+   <p>Quote selling outside layouts before per-unit billing {money.format(overview.outsideLayoutSelling)}</p>
+   {appliedLine&&<p>The saved quote includes a quote-wide billing adjustment of <strong>{money.format(quoteLineTotal(appliedLine))}</strong>. Floor selling above does not include this adjustment.</p>}
    <div className="qqt-layout-actions">
     <label><input type="checkbox" checked={roundUnitSf} onChange={event=>setRoundUnitSf(event.target.checked)}/> Round each unit’s billed countertop SF up</label>
     <label><input type="checkbox" checked={roundUnitDollars} onChange={event=>setRoundUnitDollars(event.target.checked)}/> Round each unit’s price up to a whole dollar</label>
@@ -139,7 +140,7 @@ export function QuoteMultifamilyReview({quote}:{quote:Quote}){
    <p role="status" aria-label="Multifamily billing preview totals">
     Saved quote total <strong>{money.format(total)}</strong>.
     {' '}{hasOptions?'Unit-rounded quote preview':'Quote preview'} <strong>{money.format(overview.unitRoundedQuoteTotal)}</strong>.
-    {' '}Difference <strong>{money.format(difference)}</strong>. Saved quote prices stay as entered.
+    {' '}Difference <strong>{money.format(difference)}</strong>. Previewing does not change the saved total.
     {editable?' Apply a billing option to change this draft.':''}
    </p>
    {editable&&<div className="qsr-note" aria-label="Draft billing options">

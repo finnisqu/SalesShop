@@ -1,9 +1,12 @@
-import {describe,expect,it} from 'vitest';
+import {applyQuoteScopeRowBatch} from './quoteScopeRowBatch';
+import {duplicateQuoteScopeRows} from './quoteScopeRowDuplicate';
+import {createQuoteTableOrder,moveQuoteLineToArea} from './quoteStructure';
+import {describe,expect,it,vi} from 'vitest';
 import type {Quote} from '../types/quote';
 import {quoteTotal} from '../types/quote';
 import {isUnitBillingLine,planUnitBilling,unitBillingNeedsRefresh,withUnitBilling} from './quoteUnitBilling';
 import {withPriceRounding} from './quotePriceRounding';
-import {customerReceiptLines} from './quoteCustomerReceipt';
+import * as customerReceipt from './quoteCustomerReceipt';
 import {copySalesDocument} from './quoteDocumentCopy';
 import {auditQuoteDraft} from './quoteDraftAudit';
 import {quoteCloudLineMetadata,quoteCloudLineReference} from './quoteCloudLineMetadata';
@@ -50,7 +53,7 @@ describe('explicit multifamily billing on a quote draft',()=>{
  });
  it('blocks stale issuance and does not carry a private billing decision into copied drafts or receipts',()=>{
   const q=withUnitBilling(fixture(),opts,'bill')!;
-  const receipt=customerReceiptLines(q.lines,q.sections);
+  const receipt=customerReceipt.customerReceiptLines(q.lines,q.sections);
   expect(receipt.find(l=>l.id==='bill')).toEqual(expect.objectContaining({amount:1.99,customerVisible:true}));
   expect(receipt.find(l=>l.id==='bill')).not.toHaveProperty('rateReference');
   expect(receipt.find(l=>l.id==='bill')).not.toHaveProperty('internalCost');
@@ -61,6 +64,28 @@ describe('explicit multifamily billing on a quote draft',()=>{
   const target={...q,lines:q.lines.map(line=>line.id==='stone'?{...line,rate:11.005}:line)};
   expect(auditQuoteDraft(target).blockers.some(issue=>issue.id==='quote:unit-billing-stale')).toBe(true);
   expect(auditQuoteDraft({...target,status:'Sent'}).blockers.some(issue=>issue.id==='quote:unit-billing-stale')).toBe(false);
+ });
+ it('blocks issuance if receipt projection omits the applied adjustment',()=>{
+  const applied=withUnitBilling(fixture(),opts,'bill')!;
+  expect(auditQuoteDraft(applied).blockers.map(issue=>issue.id)).not.toContain('quote:receipt-reconciliation');
+  const projection=vi.spyOn(customerReceipt,'customerReceiptLines').mockReturnValue(
+   customerReceipt.customerReceiptLines(applied.lines.filter(line=>line.id!=='bill'),applied.sections));
+  try{
+   expect(auditQuoteDraft(applied).blockers).toContainEqual(expect.objectContaining({
+    id:'quote:receipt-reconciliation',destination:{view:'preview'},
+   }));
+   expect(auditQuoteDraft({...applied,status:'Sent'}).blockers.map(issue=>issue.id)).not.toContain('quote:receipt-reconciliation');
+  }finally{projection.mockRestore();}
+ });
+ it('keeps the quote-wide adjustment out of generic move, duplicate, and bulk operations',()=>{
+  const applied=withUnitBilling(fixture(),opts,'bill')!;
+  const selected=[{kind:'line' as const,id:'bill'}];
+  for(const operation of ['move','delete','exclude','restore'] as const)
+    expect(applyQuoteScopeRowBatch(applied,selected,operation,'main')).toBe(applied);
+  expect(moveQuoteLineToArea(applied,'bill','main')).toBe(applied);
+  expect(createQuoteTableOrder(applied).charges.__general).not.toContain('bill');
+  expect(duplicateQuoteScopeRows(applied,selected,()=> 'duplicate')).toBeUndefined();
+  expect(quoteTotal(applied)).toBe(102);
  });
  it('rejects missing or duplicated floor occurrences without altering the draft',()=>{
   const q=fixture();

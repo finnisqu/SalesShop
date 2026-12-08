@@ -68,6 +68,8 @@ test('per-unit billing changes the draft only on Apply and blocks stale issuance
  await beta.getByRole('button',{name:'Apply per-unit billing',exact:true}).click();
  await expect(beta.getByText('Applied to this draft.',{exact:true})).toBeVisible();
  await expect.poll(quoteState).toEqual({total:129.53,adjustments:[1.99]});
+ await expect(beta.getByText(/saved quote includes a quote-wide billing adjustment of/)).toContainText('$1.99');
+ await expect(beta.getByRole('row',{name:/North · 1/})).toContainText('$33.34');
  await stages.getByRole('button',{name:/^Contract Review:/i}).click();
  await expect(beta.locator('.customer-quote-paper .customer-quote-total')).toContainText('$129.53');
  await expect(beta.locator('.customer-quote-paper')).toContainText('Per-unit billing adjustment');
