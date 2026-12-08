@@ -422,13 +422,13 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
        <div className="qqt-panel-fields">
         <label>Piece name<input type="text" disabled={!editable} value={piece.name}
          onChange={e=>patchPiece({name:e.target.value})}/></label>
-        {section&&<PieceGroupField key={piece.id} piece={piece} pieces={section.scope?.takeoffPieces??[]}
+        {section&&<PieceGroupField key={'group:'+piece.id} piece={piece} pieces={section.scope?.takeoffPieces??[]}
          disabled={!editable||!currentCadScope(quote)} onSave={group=>patchPiece({takeoffGroup:group})}/>}
         <label>Length (in)<SmallInput alwaysInput label="Piece length" inches disabled={!editable} value={piece.lengthIn} commit={v=>patchPiece({lengthIn:v})}/></label>
          <label>Width (in)<SmallInput alwaysInput label="Piece width" inches disabled={!editable} value={piece.widthIn} commit={v=>patchPiece({widthIn:v})}/></label>
          <label>Edge profile<input type="text" disabled={!editable} value={piece.edgeProfile??'Flat'}
          onChange={e=>patchPiece({edgeProfile:e.target.value})}/></label>
-        <TakeoffQuantityField key={piece.id} label="Piece quantity" row={piece} disabled={!editable}
+        <TakeoffQuantityField key={'quantity:'+piece.id} label="Piece quantity" row={piece} disabled={!editable}
          units={section ? takeoffLayout(section)?.quantity : undefined} onChange={patchPiece}/>
         <label>Default splash height (in)<SmallInput alwaysInput label="Default splash height" disabled={!editable}
          value={piece.splashHeightIn??4} commit={v=>patchPiece({splashHeightIn:v??4})}/></label>

@@ -88,7 +88,16 @@ test('CAD Project JSON preserves layouts, areas and groups, with atomic undo and
  await expect(unitA.locator('.qqt-layout-heading')).toContainText('×4 units');
  await expect(unitA.getByRole('button',{name:'Edit Sink quantity QC Kitchen Sink',exact:true})).toHaveText('4');
  await expect(unitA.getByRole('button',{name:'Edit Sink quantity QC Vanity Sink',exact:true})).toHaveText('8');
- await expect(unitA.getByRole('button',{name:'Edit Sink selling total QC Kitchen Sink',exact:true})).toHaveText('300');
+ if(info.project.name==='phone-390'){
+  // On phones the compact Takeoffs row omits the inline selling cell;
+  // the actual price is available in the sink's More options sheet.
+  await unitA.getByRole('button',{name:/More options for .*sink qc-kitchen-sink/}).click();
+  const sinkDetails=page.getByRole('dialog',{name:'Edit QC Kitchen Sink',exact:true});
+  await expect(sinkDetails.getByLabel('Takeoff row information')).toContainText('$300.00');
+  await sinkDetails.getByRole('button',{name:'Close line details',exact:true}).click();
+ }else{
+  await expect(unitA.getByRole('button',{name:'Edit Sink selling total QC Kitchen Sink',exact:true})).toHaveText('300');
+ }
  await expect(beta.getByRole('button',{name:'Undo import',exact:true})).toHaveCount(0);
  await page.reload();
  const worksheet=beta.getByRole('navigation',{name:'Build Quote views'});
@@ -115,6 +124,12 @@ test('CAD Project JSON preserves layouts, areas and groups, with atomic undo and
  ]);
 });
 test('manual Layout and Area, plus flat takeoff append remain optional',async({page,baseURL},info)=>{
+ const duplicateKeys:string[]=[];
+ page.on('console',message=>{
+  if(message.type()==='error'&&message.text().includes('two children with the same key')){
+   duplicateKeys.push(message.text());
+  }
+ });
  test.skip(!['phone-390','desktop-1280'].includes(info.project.name),'Representative phone and desktop');
  const {beta}=await openQuote(page,new URL(baseURL!).origin);
  await beta.getByRole('button',{name:'+ Layout',exact:true}).click();
@@ -150,4 +165,60 @@ test('manual Layout and Area, plus flat takeoff append remain optional',async({p
  await detail.getByRole('button',{name:'Create group'}).click();
  await detail.getByRole('button',{name:'Done',exact:true}).click();
  await expect(first.locator('.qqt-piece-group-heading').filter({hasText:'Island group'})).toBeVisible();
+ expect(duplicateKeys).toEqual([]);
+});
+
+test('multifamily floor assignments resize linked work and rounding stays a private preview',async({page,baseURL},info)=>{
+ test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
+ const {beta,id}=await openQuote(page,new URL(baseURL!).origin);
+ await beta.getByRole('group',{name:'Layout and CAD import tools'}).getByRole('button',{name:'Import CAD Lite'}).click();
+ const imported=page.getByRole('dialog',{name:'Import CAD Lite takeoffs'});
+ await imported.getByLabel('CAD Lite JSON file').setInputFiles(file(project));
+ await imported.getByRole('button',{name:'Import 3 Areas',exact:true}).click();
+ const unitA=beta.locator('.qqt-layout-block').filter({has:page.locator('.qqt-layout-heading').getByText(/Unit A/)});
+ const assignments=page.getByRole('dialog',{name:'Building and floor assignments'});
+ const open=()=>unitA.getByRole('button',{name:'Building and floor',exact:true}).click();
+ await open();
+ await assignments.getByLabel('Layout variant').fill('ADA');
+ const makeRow=async(index:number,building:string,floor:string,units:string)=>{
+  await assignments.getByRole('button',{name:'Add building and floor'}).click();
+  const row=assignments.getByRole('group',{name:'Assignment '+index,exact:true});
+  await row.getByLabel('Building',{exact:true}).fill(building);
+  await row.getByLabel('Floor',{exact:true}).fill(floor);
+  await row.getByLabel('Units',{exact:true}).fill(units);
+ };
+ await makeRow(1,'B-1','01','3');
+ await makeRow(2,'B-2','02','1');
+ await expect(assignments.getByRole('status')).toContainText('4 assigned units');
+ await assignments.getByRole('button',{name:'Save assignments'}).click();
+ await expect(unitA.locator('.qqt-layout-heading')).toContainText('×4 units');
+ await expect(unitA.locator('.qqt-layout-heading')).toContainText('ADA');
+ const price=()=>page.evaluate(async id=>{
+  const path='/src/store/quoteStore.ts',types='/src/types/quote.ts';
+  const {useQuoteStore}=await import(path),{quoteTotal}=await import(types);
+  const quote=useQuoteStore.getState().quotes.find(q=>q.id===id)!;
+  return {total:quoteTotal(quote),lines:quote.lines};
+ },id);
+ const before=await price();
+ await open();
+ const second=assignments.getByRole('group',{name:'Assignment 2',exact:true});
+ await second.getByLabel('Floor',{exact:true}).fill('03');
+ await assignments.getByRole('button',{name:'Save assignments'}).click();
+ expect(await price()).toEqual(before);
+ await page.reload();
+ const worksheet=beta.getByRole('navigation',{name:'Build Quote views'});
+ if(!await worksheet.isVisible())await beta.getByRole('button',{name:/Continue to Build Quote/}).click();
+ await expect(unitA.locator('.qqt-layout-heading')).toContainText('×4 units');
+ const next=beta.getByRole('button',{name:/Continue to Pricing Review/}).filter({visible:true});
+ if(await next.count())await next.first().click();
+ else await beta.getByRole('button',{name:'Pricing Review',exact:true}).filter({visible:true}).first().click();
+ await beta.getByRole('button',{name:/Costs & margin/}).filter({visible:true}).first().click();
+ await beta.getByText('Multifamily rollup',{exact:true}).click();
+ await expect(beta.getByRole('row',{name:/B-1 · 01/})).toContainText('Unit A · ADA × 3');
+ await expect(beta.getByRole('row',{name:/B-2 · 03/})).toContainText('Unit A · ADA × 1');
+ await expect(beta.getByRole('row',{name:/Unassigned layout work/})).toBeVisible();
+ await beta.getByRole('checkbox',{name:/Round each unit’s billed countertop SF up/}).check();
+ await beta.getByRole('checkbox',{name:/Round each unit’s price up to a whole dollar/}).check();
+ await expect(beta.getByText(/Unit-rounded quote preview/)).toContainText('Saved quote prices stay as entered.');
+ expect(await price()).toEqual(before);
 });

@@ -128,3 +128,11 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - Phase 7 will reconcile the selected billing treatment and the published quote. Browser acceptance and production deployment remain open.
 
 - Verification passed the production build and all 2,435 unit tests. Local browser verification remains blocked by the missing Playwright Chromium executable.
+
+## Phase 5–6 browser acceptance and handoff (December 8, 2026)
+
+- Local Chrome covered synthetic CAD import/undo, priced and specification-only sink quantity scaling, explicit layouts and areas, bulk materials, and saving baseline costs without changing selling prices. On phones, sink selling is verified in the row’s More options sheet instead of looking for a hidden desktop cell. Piece group and quantity editors now have separate React keys so opening a detail sheet does not produce duplicate-key warnings.
+- New sourcing browser acceptance saves a dated fixed-lot offer, checks quoted material, freight and tariff, applies it without changing customer selling, then changes takeoff geometry and verifies the stale-option warning and recovery through the original estimate.
+- New multifamily browser acceptance assigns a layout to two buildings, changes the linked unit total, moves an assignment without changing charge rows or selling, reloads, verifies actual rollup rows, and checks that rounding is only a preview.
+- Local browser runs use invented data and no Supabase session or production writes. Use the standard Playwright configuration with `SALES_SHOP_CHROME_PATH` pointing to an installed Chromium or Chrome executable if Playwright’s bundled browser is unavailable. Test `phone-390` and `desktop-1280`; retain the ordinary bundled-browser default in hosted jobs.
+- Next: reconcile Phase 7’s selected billing treatment with the actual issued customer total and immutable revisions. Recheck this browser coverage on the merged review candidate. Authenticated acceptance and production deployment are separate gates.

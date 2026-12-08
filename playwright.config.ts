@@ -15,6 +15,9 @@ export default defineConfig({
   outputDir: 'artifacts/playwright-results',
   use: {
     baseURL: 'http://127.0.0.1:5173',
+    launchOptions: process.env.SALES_SHOP_CHROME_PATH
+      ? { executablePath: process.env.SALES_SHOP_CHROME_PATH }
+      : undefined,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
