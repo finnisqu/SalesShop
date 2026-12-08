@@ -152,3 +152,9 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - Pricing Review → Costs & margin → Multifamily rollup separates the unchanged saved total from the preview. **Apply per-unit billing** adds one clearly named selling adjustment, without editing measured quantities, original selling rates, one-time charges, or costs. Remove from the same panel and undo the latest change there.
 - Existing project or Area price rounding must be removed before applying per-unit billing. Later edits that change the calculation make the adjustment stale: the draft keeps its last explicitly accepted amount, but Contract Review blocks issuance until the estimator reapplies or removes it. Draft copies omit the adjustment so they can select their own treatment.
 - The choice uses the existing private line reference, without changes to schema or authentication. Customer projections preserve the selling adjustment and total but omit its calculation metadata. Phase 7C still needs a direct issued-quote/PDF/revision check for the selected treatment. Authenticated cloud persistence and production release are separate gates.
+
+### Phase 7C: issuing, PDF, tax and revision reconciliation
+
+- Real Chromium at phone and desktop sizes applied a per-unit billing choice, explicitly approved and issued a synthetic $129.53 quote, reloaded it, and rendered the actual PDF with the same total, the adjustment, and an existing tax line. Internal notes and rounding metadata never appeared in customer output. No document was sent.
+- The $129.53 issued document remained frozen after creating a new draft and removing the option to return to $127.54. Invalid floor allocations fail closed; synthetic tests verify missing and duplicate occurrences do not change a quote.
+- Next: Phase 8 progressively disclose advanced estimating in the existing quote workflow. No production release or authenticated cloud acceptance is implied by the local browser gate.

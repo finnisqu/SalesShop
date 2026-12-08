@@ -62,4 +62,16 @@ describe('explicit multifamily billing on a quote draft',()=>{
   expect(auditQuoteDraft(target).blockers.some(issue=>issue.id==='quote:unit-billing-stale')).toBe(true);
   expect(auditQuoteDraft({...target,status:'Sent'}).blockers.some(issue=>issue.id==='quote:unit-billing-stale')).toBe(false);
  });
+ it('rejects missing or duplicated floor occurrences without altering the draft',()=>{
+  const q=fixture();
+  const layout=q.sections[0].scope!.takeoffLayout!;
+  layout.occurrences=[{building:'North',floor:'1',units:2}];
+  const missing=structuredClone(q);
+  expect(planUnitBilling(q,opts)).toMatchObject({ok:false});
+  expect(withUnitBilling(q,opts,'bill')).toBeUndefined();
+  expect(q).toEqual(missing);
+  layout.occurrences=[{building:'North',floor:'1',units:2},{building:'NORTH ',floor:'1',units:1}];
+  expect(planUnitBilling(q,opts)).toMatchObject({ok:false});
+  expect(quoteTotal(q)).toBe(100.01);
+ });
 });
