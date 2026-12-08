@@ -1,0 +1,65 @@
+import {describe,expect,it} from 'vitest';
+import type {Quote} from '../types/quote';
+import {quoteTotal} from '../types/quote';
+import {isUnitBillingLine,planUnitBilling,unitBillingNeedsRefresh,withUnitBilling} from './quoteUnitBilling';
+import {withPriceRounding} from './quotePriceRounding';
+import {customerReceiptLines} from './quoteCustomerReceipt';
+import {copySalesDocument} from './quoteDocumentCopy';
+import {auditQuoteDraft} from './quoteDraftAudit';
+import {quoteCloudLineMetadata,quoteCloudLineReference} from './quoteCloudLineMetadata';
+
+const at='2026-12-08T13:50:00Z';
+const opts={roundUnitSf:false,roundUnitDollars:true};
+function fixture():Quote{
+ return {
+  id:'work',quoteNumber:'Q-QC',documentType:'quote',status:'Draft',title:'Test',revision:0,
+  quoteDate:'2026-12-08',originalQuoteDate:'2026-12-08',createdAt:at,updatedAt:at,
+  customerColumns:{quantity:false,rate:false,lineAmount:true},customerNotes:'',internalNotes:'',history:[],
+  sections:[{id:'main',title:'Kitchen',customerVisible:true,scope:{
+   takeoffLayout:{id:'a',name:'Unit A',quantity:3},
+   takeoffPieces:[{id:'top',name:'Top',quantityBasis:'per-unit',count:3,lengthIn:40,widthIn:12}],
+  }}],
+  lines:[{id:'stone',sectionId:'main',kind:'material',description:'Countertop',pricingMode:'quantity-rate',
+   quantity:10,rate:10.001,customerVisible:true,includeInTotal:true,
+   quantitySource:{kind:'area-scope',sectionId:'main',field:'countertopSf',syncMode:'live',appliedAt:at,capturedValue:10}},
+  ],
+ };
+}
+describe('explicit multifamily billing on a quote draft',()=>{
+ it('adds one exact selling adjustment, round-trips metadata and removes without rewriting prices',()=>{
+  const base=fixture();
+  const applied=withUnitBilling(base,opts,'bill')!;
+  expect(quoteTotal(base)).toBe(100.01);
+  expect(quoteTotal(applied)).toBe(102);
+  const line=applied.lines.find(isUnitBillingLine)!;
+  expect(line).toMatchObject({id:'bill',amount:1.99,internalCost:0,customerVisible:true});
+  expect(quoteCloudLineMetadata(quoteCloudLineReference(line)).rateReference).toEqual(line.rateReference);
+  expect(unitBillingNeedsRefresh(applied)).toBe(false);
+  const reapplied=withUnitBilling(applied,opts,'second')!;
+  expect(reapplied.lines.filter(isUnitBillingLine)).toEqual([line]);
+  expect(withUnitBilling(reapplied,undefined,'unused')).toEqual(base);
+ });
+ it('detects stale selling and refuses stacking or altering an issued quote',()=>{
+  const applied=withUnitBilling(fixture(),opts,'bill')!;
+  expect(unitBillingNeedsRefresh({...applied,title:'Edited title'})).toBe(false);
+  expect(unitBillingNeedsRefresh({...applied,lines:applied.lines.map(line=>line.id==='stone'?{...line,rate:14}:line)})).toBe(true);
+  expect(unitBillingNeedsRefresh({...applied,lines:[...applied.lines,applied.lines[1]]})).toBe(true);
+  expect(withUnitBilling({...applied,status:'Sent'},undefined,'ignored')).toBeUndefined();
+  const alreadyRounded=withPriceRounding(fixture(),undefined,25,'rounding');
+  expect(planUnitBilling(alreadyRounded,opts)).toMatchObject({ok:false});
+ });
+ it('blocks stale issuance and does not carry a private billing decision into copied drafts or receipts',()=>{
+  const q=withUnitBilling(fixture(),opts,'bill')!;
+  const receipt=customerReceiptLines(q.lines,q.sections);
+  expect(receipt.find(l=>l.id==='bill')).toEqual(expect.objectContaining({amount:1.99,customerVisible:true}));
+  expect(receipt.find(l=>l.id==='bill')).not.toHaveProperty('rateReference');
+  expect(receipt.find(l=>l.id==='bill')).not.toHaveProperty('internalCost');
+  expect(quoteTotal({...q,lines:receipt})).toBe(102);
+  const copied=copySalesDocument(q,{...fixture(),id:'copy',quoteNumber:'DRAFT-copy'});
+  expect(copied.lines.some(isUnitBillingLine)).toBe(false);
+  expect(quoteTotal(copied)).toBe(100.01);
+  const target={...q,lines:q.lines.map(line=>line.id==='stone'?{...line,rate:11.005}:line)};
+  expect(auditQuoteDraft(target).blockers.some(issue=>issue.id==='quote:unit-billing-stale')).toBe(true);
+  expect(auditQuoteDraft({...target,status:'Sent'}).blockers.some(issue=>issue.id==='quote:unit-billing-stale')).toBe(false);
+ });
+});

@@ -1,7 +1,7 @@
 import {expect,test} from '@playwright/test';
 import type {Quote} from '../src/types/quote';
 
-test('multifamily preview reconciles saved cents and never changes the contract',async({page,baseURL},info)=>{
+test('per-unit billing changes the draft only on Apply and blocks stale issuance',async({page,baseURL},info)=>{
  test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
  const at='2026-12-08T13:46:00Z';
  const draft:Quote={
@@ -50,4 +50,47 @@ test('multifamily preview reconciles saved cents and never changes the contract'
  await page.reload();
  await beta.getByRole('navigation',{name:'Jump to quote stage'}).getByRole('button',{name:/^Contract Review:/i}).click();
  await expect(beta.locator('.customer-quote-paper .customer-quote-total')).toContainText('$127.54');
+
+ const costs=async()=>{
+  await stages.getByRole('button',{name:/^Pricing Review:/i}).click();
+  await beta.getByRole('navigation',{name:'Pricing Review steps'}).getByRole('button',{name:/Costs & margin/}).click();
+  await beta.getByText('Multifamily rollup',{exact:true}).click();
+ };
+ const quoteState=()=>page.evaluate(async id=>{
+  const path='/src/types/quote.ts';
+  const {quoteTotal}=await import(path);
+  const document=JSON.parse(localStorage.getItem('salesshop-react-quotes-v1')||'{}');
+  const quote=document.quotes.find((q:Quote)=>q.id===id) as Quote;
+  return {total:quoteTotal(quote),adjustments:quote.lines.filter(l=>l.rateReference?.estimate?.unitBilling).map(l=>l.amount)};
+ },draft.id);
+ await costs();
+ await beta.getByRole('checkbox',{name:/Round each unit’s price up to a whole dollar/}).check();
+ await beta.getByRole('button',{name:'Apply per-unit billing',exact:true}).click();
+ await expect(beta.getByText('Applied to this draft.',{exact:true})).toBeVisible();
+ await expect.poll(quoteState).toEqual({total:129.53,adjustments:[1.99]});
+ await stages.getByRole('button',{name:/^Contract Review:/i}).click();
+ await expect(beta.locator('.customer-quote-paper .customer-quote-total')).toContainText('$129.53');
+ await expect(beta.locator('.customer-quote-paper')).toContainText('Per-unit billing adjustment');
+ await page.reload();
+ await costs();
+ await expect(beta.getByRole('checkbox',{name:/Round each unit’s price up to a whole dollar/})).toBeChecked();
+ expect((await quoteState()).adjustments).toEqual([1.99]);
+
+ await stages.getByRole('button',{name:/^Build Quote:/i}).click();
+ await beta.getByRole('button',{name:'Edit Length Top',exact:true}).click();
+ const length=beta.getByRole('textbox',{name:'Length Top',exact:true});
+ await length.fill('44');
+ await length.press('Enter');
+ await costs();
+ await expect(beta.getByText(/Applied per-unit billing needs review/)).toBeVisible();
+ await stages.getByRole('button',{name:/^Contract Review:/i}).click();
+ await expect(beta.getByRole('checkbox',{name:'I approve this quote'})).toBeDisabled();
+ await costs();
+ await beta.getByRole('button',{name:'Reapply per-unit billing'}).click();
+ await expect.poll(async()=>(await quoteState()).total).toBe(138.53);
+ await beta.getByRole('button',{name:'Remove per-unit billing'}).click();
+ await expect(beta.getByText('Removed from this draft.',{exact:true})).toBeVisible();
+ await expect.poll(quoteState).toEqual({total:137.54,adjustments:[]});
+ await beta.getByRole('button',{name:'Undo billing change',exact:true}).click();
+ await expect.poll(quoteState).toEqual({total:138.53,adjustments:[.99]});
 });

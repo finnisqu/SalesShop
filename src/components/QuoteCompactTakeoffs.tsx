@@ -1,3 +1,4 @@
+import {isUnitBillingLine} from '../services/quoteUnitBilling';
 import {LayoutOccurrenceDialog} from './QuoteMultifamilyReview';
 import {QuotePriceRoundingControl} from './QuotePriceRoundingControl';
 import {isPriceRoundingLine} from '../services/quotePriceRounding';
@@ -917,7 +918,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
     const pieces=section.scope?.takeoffPieces??[],sinks=section.scope?.takeoffSinks??[];
     const summary=quickAreaSummary(quote,section);
     const primary=summary.primary;
-    const otherLines=[...summary.specialty,...summary.sinkLines.filter(l=>!l.takeoffSinkId)].filter(l=>!isPriceRoundingLine(l));
+    const otherLines=[...summary.specialty,...summary.sinkLines.filter(l=>!l.takeoffSinkId)].filter(l=>!isPriceRoundingLine(l)&&!isUnitBillingLine(l));
     const pieceTotal=summary.measuredSf;
     const isCollapsed=collapsed.has(section.id);
     const contentId='qqt-area-work-'+section.id;
@@ -1052,7 +1053,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
     <div id="qqt-general-work" hidden={generalCollapsed}>
      <div className="qqt-unified-area-actions"><QuoteChargeMenu quote={quote} onAdded={id=>setDetail({areaId:null,id,kind:'line'})}/>{onGeneralTakeoff&&!generalMeasured.length&&<button type="button" disabled={!editable} onClick={onGeneralTakeoff}>+ General measured takeoff</button>}</div>
      {mobileColumnHeader('General')}
-     {generalLines.filter(line=>!isPriceRoundingLine(line)).map(line=>{
+     {generalLines.filter(line=>!isPriceRoundingLine(line)&&!isUnitBillingLine(line)).map(line=>{
       const ref:QuoteScopeRowRef={kind:'line',id:line.id,sectionId:line.sectionId};
       return row(ref,'General',
        <SmallText label={'General charge description '+line.id} value={line.description} disabled={!editable}

@@ -1,6 +1,9 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {createPortal} from 'react-dom';
-import type {Quote,QuoteLayoutOccurrence,QuoteTakeoffLayout} from '../types/quote';
+import {quoteTotal,roundCurrency,type Quote,type QuoteLayoutOccurrence,type QuoteTakeoffLayout} from '../types/quote';
+import {isUnitBillingLine,planUnitBilling,quoteWithoutUnitBilling,unitBillingNeedsRefresh} from '../services/quoteUnitBilling';
+import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
+import {useQuoteStore} from '../store/quoteStore';
 import {multifamilyRollup,type MultifamilyTotals} from '../services/quoteMultifamilyRollup';
 import {useDismissibleLayer} from '../lib/useDismissibleLayer';
 import './quote-pricing-scenarios.css';
@@ -60,11 +63,45 @@ function TotalsCells({totals}:{totals:MultifamilyTotals}){
 }
 
 export function QuoteMultifamilyReview({quote}:{quote:Quote}){
+ const appliedLine=quote.lines.find(isUnitBillingLine);
+ const applied=appliedLine?.rateReference?.estimate?.unitBilling;
  const [open,setOpen]=useState(false);
- const [roundUnitSf,setRoundUnitSf]=useState(false);
- const [roundUnitDollars,setRoundUnitDollars]=useState(false);
- if(!quote.sections.some(area=>area.scope?.takeoffLayout))return null;
- const overview=open?multifamilyRollup(quote,{roundUnitSf,roundUnitDollars}):undefined;
+ const [roundUnitSf,setRoundUnitSf]=useState(()=>applied?.options?.roundUnitSf===true);
+ const [roundUnitDollars,setRoundUnitDollars]=useState(()=>applied?.options?.roundUnitDollars===true);
+ const [message,setMessage]=useState('');
+ const [undoable,setUndoable]=useState<Quote|null>(null);
+ const savedSf=applied?.options?.roundUnitSf===true;
+ const savedDollars=applied?.options?.roundUnitDollars===true;
+ useEffect(()=>{
+  setRoundUnitSf(savedSf);
+  setRoundUnitDollars(savedDollars);
+ },[savedSf,savedDollars,quote.id]);
+ const save=useQuoteStore(state=>state.saveUnitBilling);
+ const editable=quoteIsCommerciallyEditable(quote)&&quote.documentType==='quote';
+ if(!appliedLine&&!quote.sections.some(area=>area.scope?.takeoffLayout))return null;
+ const options={roundUnitSf,roundUnitDollars};
+ const hasOptions=roundUnitSf||roundUnitDollars;
+ const overview=open?multifamilyRollup(quoteWithoutUnitBilling(quote),options):undefined;
+ const plan=open&&hasOptions?planUnitBilling(quote,options):undefined;
+ const stale=editable&&unitBillingNeedsRefresh(quote);
+ const total=quoteTotal(quote);
+ const difference=overview?roundCurrency(overview.unitRoundedQuoteTotal-total):0;
+ const sameSelection=applied?.options?.roundUnitSf===roundUnitSf&&applied?.options?.roundUnitDollars===roundUnitDollars;
+ const update=(next:typeof options|undefined)=>{
+  if(!save(quote.id,next,quote)){
+   setMessage('The quote changed. Recheck it and try again.');
+   return;
+  }
+  setUndoable(useQuoteStore.getState().quotes.find(item=>item.id===quote.id)??null);
+  setMessage(next?'Applied to this draft.':'Removed from this draft.');
+ };
+ const undo=()=>{
+  const store=useQuoteStore.getState();
+  if(store.quotes.find(item=>item.id===quote.id)!==undoable)return;
+  store.undoQuote(quote.id);
+  setUndoable(null);
+  setMessage('Billing change undone.');
+ };
  return <details className="qsr-panel" onToggle={event=>setOpen(event.currentTarget.open)}>
   <summary>Multifamily rollup</summary>
   {overview&&<>
@@ -100,10 +137,24 @@ export function QuoteMultifamilyReview({quote}:{quote:Quote}){
     </tr>)}</tbody>
    </table></div>
    <p role="status" aria-label="Multifamily billing preview totals">
-    Saved quote total <strong>{money.format(overview.currentQuoteTotal)}</strong>.
-    {' '}{roundUnitSf||roundUnitDollars?'Unit-rounded quote preview':'Quote preview'} <strong>{money.format(overview.unitRoundedQuoteTotal)}</strong>.
-    {' '}Difference <strong>{money.format(overview.previewDifference)}</strong>. Saved quote prices stay as entered.
+    Saved quote total <strong>{money.format(total)}</strong>.
+    {' '}{hasOptions?'Unit-rounded quote preview':'Quote preview'} <strong>{money.format(overview.unitRoundedQuoteTotal)}</strong>.
+    {' '}Difference <strong>{money.format(difference)}</strong>. Saved quote prices stay as entered.
+    {editable?' Apply a billing option to change this draft.':''}
    </p>
+   {editable&&<div className="qsr-note" aria-label="Draft billing options">
+    {stale&&<p role="alert">Applied per-unit billing needs review. Reapply your selection or remove it before issuing.</p>}
+    {!stale&&applied&&<p>Per-unit billing is applied to this draft.</p>}
+    {plan?.ok===false&&<p>{plan.error}</p>}
+    <div className="qqt-layout-actions">
+     <button type="button" disabled={!plan?.ok||Boolean(appliedLine&&sameSelection&&!stale)} onClick={()=>update(options)}>
+      {appliedLine?'Reapply per-unit billing':'Apply per-unit billing'}
+     </button>
+     {appliedLine&&<button type="button" onClick={()=>update(undefined)}>Remove per-unit billing</button>}
+     {undoable===quote&&<button type="button" onClick={undo}>Undo billing change</button>}
+    </div>
+    {message&&<p role="status">{message}</p>}
+   </div>}
   </>}
  </details>;
 }

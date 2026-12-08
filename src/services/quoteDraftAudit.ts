@@ -1,3 +1,5 @@
+import {unitBillingNeedsRefresh} from './quoteUnitBilling';
+import {quoteIsCommerciallyEditable} from './quoteIntegrity';
 import {sourcingNeedsRefresh} from './quoteSourcingState';
 import type {Quote,QuoteSection} from '../types/quote';
 import {quoteLinesTotal,quoteTotal} from '../types/quote';
@@ -36,6 +38,9 @@ export function auditQuoteDraft(quote:Quote):QuoteAuditReport {
   };
   if(sourcingNeedsRefresh(quote))add('quote:sourcing-stale','blocker','Refresh the selected sourcing option',
    'Takeoff geometry changed after the supplier offer was selected. Reapply the option or return to the original estimate.',{view:'build'});
+  if(quoteIsCommerciallyEditable(quote)&&unitBillingNeedsRefresh(quote))
+    add('quote:unit-billing-stale','blocker','Review the applied per-unit billing',
+      'Quote prices or layout quantities changed. Reapply the billing option or remove it in Pricing Review → Costs & margin → Multifamily rollup.',{view:'build'});
   const priced=quote.lines.filter(l=>l.includeInTotal&&l.pricingMode!=='none');
   const total=quoteTotal(quote);
   if(!priced.length){

@@ -1,3 +1,4 @@
+import {isUnitBillingLine} from './quoteUnitBilling';
 import type {Quote,QuoteSlabPool} from '../types/quote';
 
 /**
@@ -8,7 +9,7 @@ import type {Quote,QuoteSlabPool} from '../types/quote';
  */
 export function copySalesDocument(source:Quote,shell:Quote):Quote{
   const sections=structuredClone(source.sections);
-  const lines=structuredClone(source.lines);
+  const lines=structuredClone(source.lines.filter(line=>!isUnitBillingLine(line)));
   const sectionIds=new Map<string,string>(sections.map(s=>[s.id,crypto.randomUUID()]));
   const sinkIds=new Map<string,string>();
   for(const section of sections){
