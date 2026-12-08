@@ -1,6 +1,9 @@
 import {useState} from 'react';
 import {createPortal} from 'react-dom';
-import type {Quote,QuoteLayoutOccurrence,QuoteTakeoffLayout} from '../types/quote';
+import {quoteTotal,type Quote,QuoteLayoutOccurrence,QuoteTakeoffLayout} from '../types/quote';
+import {useQuoteStore} from '../store/quoteStore';
+import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
+import {multifamilyBillingNeedsRefresh,planMultifamilyBilling,savedMultifamilyBilling} from '../services/quoteMultifamilyBilling';
 import {multifamilyRollup,type MultifamilyTotals} from '../services/quoteMultifamilyRollup';
 import {useDismissibleLayer} from '../lib/useDismissibleLayer';
 import './quote-pricing-scenarios.css';
@@ -60,14 +63,25 @@ function TotalsCells({totals}:{totals:MultifamilyTotals}){
 }
 
 export function QuoteMultifamilyReview({quote}:{quote:Quote}){
- const [open,setOpen]=useState(false);
- const [roundUnitSf,setRoundUnitSf]=useState(false);
- const [roundUnitDollars,setRoundUnitDollars]=useState(false);
- if(!quote.sections.some(area=>area.scope?.takeoffLayout))return null;
- const overview=open?multifamilyRollup(quote,{roundUnitSf,roundUnitDollars}):undefined;
- return <details className="qsr-panel" onToggle={event=>setOpen(event.currentTarget.open)}>
+ const saved=savedMultifamilyBilling(quote);
+ const needsRefresh=multifamilyBillingNeedsRefresh(quote);
+ const [open,setOpen]=useState(()=>needsRefresh);
+ const [roundUnitSf,setRoundUnitSf]=useState(saved?.roundUnitSf??false);
+ const [roundUnitDollars,setRoundUnitDollars]=useState(saved?.roundUnitDollars??false);
+ const [message,setMessage]=useState('');
+ if(!saved&&!quote.sections.some(area=>area.scope?.takeoffLayout))return null;
+ const settings={roundUnitSf,roundUnitDollars};
+ const editable=quoteIsCommerciallyEditable(quote)&&quote.documentType!=='pricing-schedule';
+ const overview=open?multifamilyRollup(quote,settings):undefined;
+ const preview=open&&editable?planMultifamilyBilling(quote,settings,id=>'billing-preview-'+id):undefined;
+ const apply=(useOriginal:boolean)=>{
+  const success=useQuoteStore.getState().saveMultifamilyBilling(quote.id,useOriginal?null:settings,quote);
+  setMessage(success?'Billing updated. Review the new customer preview before issuing.':'The draft changed or could not be edited. Check the current preview.');
+ };
+ return <details className="qsr-panel" open={open} onToggle={event=>setOpen(event.currentTarget.open)}>
   <summary>Multifamily rollup</summary>
   {overview&&<>
+   {needsRefresh&&<p className="qsr-warning" role="status">The layout billing inputs changed. Reapply billing or use original amounts before issue.</p>}
    <p>Floor selling amounts allocate saved repeat charges by unit count. Per-job work and charges without a layout link remain unassigned.</p>
    <div className="qsr-table-scroll"><table>
     <thead><tr><th scope="col">Building and floor</th><th scope="col">Units</th><th scope="col">Measured SF</th>
@@ -85,10 +99,10 @@ export function QuoteMultifamilyReview({quote}:{quote:Quote}){
     </tbody>
    </table></div>
    <p>Quote selling outside layouts {money.format(overview.outsideLayoutSelling)}</p>
-   <div className="qqt-layout-actions">
+   {editable&&<div className="qqt-layout-actions">
     <label><input type="checkbox" checked={roundUnitSf} onChange={event=>setRoundUnitSf(event.target.checked)}/> Round each unit’s billed countertop SF up</label>
     <label><input type="checkbox" checked={roundUnitDollars} onChange={event=>setRoundUnitDollars(event.target.checked)}/> Round each unit’s price up to a whole dollar</label>
-   </div>
+   </div>}
    <div className="qsr-table-scroll"><table>
     <thead><tr><th scope="col">Layout</th><th scope="col">Assigned units</th><th scope="col">Measured SF per unit</th>
      <th scope="col">Selling per unit</th><th scope="col">Layout preview</th></tr></thead>
@@ -99,7 +113,16 @@ export function QuoteMultifamilyReview({quote}:{quote:Quote}){
      <td>{money.format(layout.sellingPerUnit)}</td><td>{money.format(layout.unitRoundedSelling)}</td>
     </tr>)}</tbody>
    </table></div>
-   <p>Unit-rounded quote preview <strong>{money.format(overview.unitRoundedQuoteTotal)}</strong>. Saved quote prices stay as entered.</p>
+   <p>Saved quote total <strong>{money.format(quoteTotal(quote))}</strong>{saved?' · Per-unit billing applied':''}</p>
+   {editable&&<>
+    {preview?.quote?<p>Proposed total <strong>{money.format(quoteTotal(preview.quote))}</strong>. Recorded tax amounts and quote rounding rules still apply.</p>:
+     <p>{preview?.error}</p>}
+    <div className="qqt-layout-actions">
+     <button type="button" disabled={!preview?.quote} onClick={()=>apply(false)}>{saved?'Reapply billing':'Apply per-unit billing'}</button>
+     {saved&&<button type="button" onClick={()=>apply(true)}>Use original amounts</button>}
+    </div>
+   </>}
+   {message&&<p role="status">{message}</p>}
   </>}
  </details>;
 }

@@ -1,6 +1,8 @@
+import {isMultifamilyBillingLine,multifamilyBillingNeedsRefresh,planMultifamilyBilling} from './quoteMultifamilyBilling';
+import {assertQuoteHasNoPricingBlockers} from './quoteDraftAudit';
 import {describe,it,expect,vi} from 'vitest';
 import type {Quote,QuoteSection,QuoteTakeoffSink,QuoteLine} from '../types/quote';
-import {quoteTotal} from '../types/quote';
+import {quoteLinesTotal,quoteTotal} from '../types/quote';
 import {useQuoteStore} from '../store/quoteStore';
 import {useAuthStore} from '../store/authStore';
 import {localQuoteRepository} from '../data/quoteRepository';
@@ -11,7 +13,7 @@ import {multifamilyRollup} from './quoteMultifamilyRollup';
 import {applyAreaScopeQuantity} from './quoteAreaScope';
 import {applyQuoteScopeRowBatch} from './quoteScopeRowBatch';
 import {createQuoteRevisionSnapshot} from './quoteIntegrity';
-import {customerReceiptSections} from './quoteCustomerReceipt';
+import {customerReceiptLines,customerReceiptSections} from './quoteCustomerReceipt';
 import {copyQuoteAreasFromSource} from './quoteAreaDuplicate';
 import {takeoffPieceSf,newTakeoffPiece,patchQuoteTakeoffSinks,syncManagedSinkLineEdit} from './quoteTakeoffsLite';
 
@@ -359,5 +361,55 @@ describe('multifamily layout occurrences',()=>{
   expect(report.unitRoundedQuoteTotal).toBe(501671);
   expect(multifamilyRollup(q,{roundUnitSf:true,roundUnitDollars:true}).unitRoundedQuoteTotal).toBeGreaterThan(501671);
   expect(multifamilyRollup(JSON.parse(JSON.stringify(q)))).toEqual(report);
+ });
+});
+
+
+describe('multifamily billing reconciliation',()=>{
+ const settings={roundUnitSf:false,roundUnitDollars:true};
+ const plan=(quote:Quote)=>planMultifamilyBilling(quote,settings,id=>'billing-'+id);
+ const placed=():Quote=>{
+  let q:Quote=rateAll(imported());
+  for(const {layout} of takeoffLayoutBlocks(q.sections)){
+   if(!layout)continue;
+   const result=changeLayoutOccurrences(q,layout.id,[{building:'A',floor:'1',units:layout.quantity}],'');
+   if('error' in result)throw Error(result.error);
+   q=result.quote;
+  }
+  q.lines[0].rate=50.01;
+  q.lines.push({id:'tax',kind:'tax',description:'Recorded tax',pricingMode:'direct',amount:10,
+   customerVisible:true,includeInTotal:true});
+  return q;
+ };
+ it('reconciles saved adjustments, allocated floor sales, recorded tax, and the frozen sanitized receipt',()=>{
+  const base=withPriceRounding(placed(),undefined,5,'round');
+  const applied=plan(base).quote!;
+  expect(applied.lines.filter(isMultifamilyBillingLine)).toHaveLength(2);
+  expect(applied.lines.find(line=>line.id==='tax')?.amount).toBe(10);
+  expect(applied.sections).toBe(base.sections);
+  expect(multifamilyBillingNeedsRefresh(applied)).toBe(false);
+  expect(multifamilyBillingNeedsRefresh(JSON.parse(JSON.stringify(applied)))).toBe(false);
+  expect(()=>assertQuoteHasNoPricingBlockers(applied)).not.toThrow();
+  const rollup=multifamilyRollup(applied);
+  expect(rollup.buildings[0].floors[0].selling+rollup.outsideLayoutSelling).toBe(quoteTotal(applied));
+  const snapshot=createQuoteRevisionSnapshot(applied,timestamp,'Sent');
+  const publicLines=customerReceiptLines(snapshot.lines,snapshot.sections);
+  expect(quoteLinesTotal(publicLines)).toBe(snapshot.customerTotal);
+  expect(JSON.stringify(publicLines)).not.toContain('basisKey');
+  expect(planMultifamilyBilling(applied,null,()=> 'unused').quote?.lines).toEqual(base.lines);
+  expect(plan({...applied,status:'Sent'}).error).toBeTruthy();
+ });
+ it('blocks unassigned units and requires reapplying when a floor or rate changes',()=>{
+  expect(plan(rateAll(imported())).error).toMatch(/building and floor/);
+  const applied=plan(placed()).quote!;
+  const changed=structuredClone(applied);
+  changed.lines[0].rate=51;
+  expect(multifamilyBillingNeedsRefresh(changed)).toBe(true);
+  expect(()=>assertQuoteHasNoPricingBlockers(changed)).toThrow(/Refresh per-unit billing/);
+  const replanned=plan(changed).quote!;
+  expect(multifamilyBillingNeedsRefresh(replanned)).toBe(false);
+  const layout=replanned.sections[0].scope!.takeoffLayout!;
+  const moved=changeLayoutOccurrences(replanned,layout.id,[{building:'A',floor:'2',units:layout.quantity}],'');
+  expect('quote' in moved&&multifamilyBillingNeedsRefresh(moved.quote)).toBe(true);
  });
 });

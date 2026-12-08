@@ -353,7 +353,16 @@ export interface ProjectCostMetadata {
   baseLineIds?: string[];
   allocation?: ProjectCostAllocation;
 }
+export interface MultifamilyBillingSettings {
+  roundUnitSf: boolean;
+  roundUnitDollars: boolean;
+}
+export interface MultifamilyBillingMetadata extends MultifamilyBillingSettings {
+  layoutId: string;
+  basisKey: string;
+}
 export interface QuoteEstimateLineMetadata {
+  multifamilyBilling?: MultifamilyBillingMetadata;
   sourcing?: QuoteSourcingState;
   projectCost?: ProjectCostMetadata;
   costCategory?: QuoteChargeCategory;

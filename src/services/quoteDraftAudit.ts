@@ -1,3 +1,5 @@
+import {customerReceiptLines} from './quoteCustomerReceipt';
+import {multifamilyBillingNeedsRefresh,savedMultifamilyBilling} from './quoteMultifamilyBilling';
 import {sourcingNeedsRefresh} from './quoteSourcingState';
 import type {Quote,QuoteSection} from '../types/quote';
 import {quoteLinesTotal,quoteTotal} from '../types/quote';
@@ -34,10 +36,15 @@ export function auditQuoteDraft(quote:Quote):QuoteAuditReport {
   const add=(id:string,severity:QuoteAuditSeverity,title:string,detail:string,destination:QuoteAuditDestination)=>{
     issues.push({id,severity,title,detail,destination});
   };
+  if(multifamilyBillingNeedsRefresh(quote))add('quote:multifamily-billing','blocker','Refresh per-unit billing',
+   'Layout counts, assignments or rates changed. Reapply per-unit billing or use the original quote amounts.',{view:'build'});
   if(sourcingNeedsRefresh(quote))add('quote:sourcing-stale','blocker','Refresh the selected sourcing option',
    'Takeoff geometry changed after the supplier offer was selected. Reapply the option or return to the original estimate.',{view:'build'});
   const priced=quote.lines.filter(l=>l.includeInTotal&&l.pricingMode!=='none');
   const total=quoteTotal(quote);
+  if(savedMultifamilyBilling(quote)&&quoteLinesTotal(customerReceiptLines(quote.lines,quote.sections))!==total)
+   add('quote:receipt-reconciliation','blocker','Customer receipt total differs from billing',
+    'Review the quote’s charges and adjustment lines before issuing.',{view:'preview'});
   if(!priced.length){
     add('quote:work','blocker','No priced work yet',
       'Add a priced Area or charge before issuing. You can keep this quote as a draft.',

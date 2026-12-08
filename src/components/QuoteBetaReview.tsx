@@ -127,7 +127,7 @@ export function QuoteBetaReview({quote,onBack,onFix,onPreview,initialFindingId,
             <button type="button" className="qmb-audit-resolve" aria-expanded={hasInline?expanded:undefined}
               aria-label={(hasInline?'Resolve ':'Go to ')+finding.title}
               onClick={()=>{
-               if(finding.id==='quote:sourcing-stale'){setReviewStep(1);return;}
+               if((finding.id==='quote:sourcing-stale'||finding.id==='quote:multifamily-billing')){setReviewStep(1);return;}
                if(hasInline)setExpandedId(expanded?null:finding.id);
                else onFix(finding.destination);
               }}>

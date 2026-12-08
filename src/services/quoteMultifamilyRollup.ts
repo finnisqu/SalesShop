@@ -69,6 +69,11 @@ function layoutTotals(quote:Quote,areas:QuoteSection[],layout:QuoteTakeoffLayout
  * work stays outside the floor allocation so it is never multiplied. */
 export function multifamilyRollup(quote:Quote,options:{roundUnitSf?:boolean;roundUnitDollars?:boolean}={}){
 
+ const appliedByLayout=new Map<string,number>();
+ for(const line of quote.lines){
+  const layoutId=line.rateReference?.estimate?.multifamilyBilling?.layoutId;
+  if(layoutId)appliedByLayout.set(layoutId,roundCurrency((appliedByLayout.get(layoutId)??0)+quoteLineTotal(line)));
+ }
  const buildings=new Map<string,{total:LocationTotal;floors:Map<string,FloorTotal>}>();
  const unassigned=zero(),expected=zero();
  const layouts=takeoffLayoutBlocks(quote.sections).flatMap(block=>{
@@ -80,14 +85,15 @@ export function multifamilyRollup(quote:Quote,options:{roundUnitSf?:boolean;roun
   const valid=!block.inconsistent&&(!occurrences.length||(totalAssigned===layout.quantity&&
    new Set(occurrences.map(row=>JSON.stringify([row.building.trim().toLowerCase(),row.floor.trim().toLowerCase()]))).size===occurrences.length&&
    occurrences.every(row=>row.building.trim()&&row.floor.trim()&&validLayoutQuantity(row.units))));
-  add(expected,repeated);add(expected,fixed);add(unassigned,fixed);
-  if(!valid||!occurrences.length)add(unassigned,repeated);
+  const actualRepeated={...repeated,selling:roundCurrency(repeated.selling+(appliedByLayout.get(layout.id)??0))};
+  add(expected,actualRepeated);add(expected,fixed);add(unassigned,fixed);
+  if(!valid||!occurrences.length)add(unassigned,actualRepeated);
   else{
    let cumulativeUnits=0,priorSelling=0;
    for(const row of occurrences){
     cumulativeUnits+=row.units;
     const proportion=row.units/layout.quantity;
-    const sellingThrough=roundCurrency(repeated.selling*cumulativeUnits/layout.quantity);
+    const sellingThrough=roundCurrency(actualRepeated.selling*cumulativeUnits/layout.quantity);
     const values={units:row.units,measuredSf:repeated.measuredSf*proportion,kitchenSinks:repeated.kitchenSinks/layout.quantity*row.units,
      vanitySinks:repeated.vanitySinks/layout.quantity*row.units,selling:roundCurrency(sellingThrough-priorSelling)};
     priorSelling=sellingThrough;
@@ -108,7 +114,7 @@ export function multifamilyRollup(quote:Quote,options:{roundUnitSf?:boolean;roun
   return [{id:layout.id,name:layout.name,variant:layout.variant,valid,ambiguous,units:layout.quantity,
    placedUnits:valid?totalAssigned:0,measuredSfPerUnit:repeated.measuredSf/layout.quantity,
    sellingPerUnit,unitRoundedSelling:roundCurrency(sellingPerUnit*layout.quantity+fixed.selling),
-   fixedSelling:fixed.selling}];
+   fixedSelling:fixed.selling,repeatSelling:repeated.selling}];
  });
  const outsideLayoutSelling=roundCurrency(quoteTotal(quote)-expected.selling);
  return {layouts,layoutTotals:expected,unassigned,outsideLayoutSelling,

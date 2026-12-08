@@ -128,3 +128,11 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - Phase 7 will reconcile the selected billing treatment and the published quote. Browser acceptance and production deployment remain open.
 
 - Verification passed the production build and all 2,435 unit tests. Local browser verification remains blocked by the missing Playwright Chromium executable.
+
+### Phase 7 applied multifamily billing
+
+- **Pricing Review → Costs & margin → Multifamily rollup** previews the proposed saved total before applying per-unit billing. Applying saves one selling adjustment per layout, preserves original line rates and takeoff quantities, leaves recorded tax amounts fixed, and reruns existing project rounding. **Use original amounts** removes the adjustments. Floor rollups include applied adjustments.
+- Applying requires every layout unit to have a valid building/floor assignment. Changes to the selected billing basis or assignments block issue until billing is reapplied or removed. The issue gate also checks that the sanitized receipt total matches the saved quote.
+- Issued snapshots retain the original adjustment lines, assignments, and amounts. The customer receipt includes the selling adjustments and strips their private billing metadata. Remaining Phase 7 work includes broader customer presentation and authenticated acceptance.
+
+- Verification passed the production build and all 2,437 unit tests. Local browser verification remains blocked by the missing Playwright Chromium executable.
