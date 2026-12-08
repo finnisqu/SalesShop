@@ -62,3 +62,12 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - Verification: the production build and all 2,410 unit tests passed. Browser and production acceptance remain open.
 
 - Supplier purchasing verification passed the production build and all 2,411 unit tests.
+
+### Phase 3 countertop rate preview
+
+- **Pricing Review → Saved area costs → Derive countertop selling rate** uses the Area's saved material, fabrication and installation costs per measured SF. The preview starts with the Area's saved margin target or 30%. Editing the target in the preview does not write a preference.
+- The preview prices the existing countertop line's billable SF and shows the updated quote total with existing dollar rounding. The Area must already use SF pricing. Incomplete saved costs and invalid shared pools block Apply.
+- Apply saves only the selected draft countertop rate as one undoable change, with existing quote rounding reconciled. Recorded tax, other charges, cost snapshots and quantity links are preserved. Catalog and multiplier options remain available through the existing pricing controls.
+- The worksheet test verifies approximately $164.9627/SF at 25% margin and a $3,630 rounded total for 22 billable SF. Remaining Phase 3 work includes quote-wide defaults, independent category margins, and reviewing multiple Area rates before applying them together.
+
+- Verification passed the production build and all 2,414 unit tests. Browser acceptance remains open.

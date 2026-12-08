@@ -1,5 +1,9 @@
-import {describe,it,expect} from 'vitest';
-import type {Quote} from '../types/quote';
+import {describe,it,expect,vi} from 'vitest';
+import {quoteTotal,type Quote} from '../types/quote';
+import {planAreaSellingRate} from './quoteLinkedSellingRate';
+import {withPriceRounding} from './quotePriceRounding';
+import {useQuoteStore} from '../store/quoteStore';
+import {useAuthStore} from '../store/authStore';
 import {quotePricingScenarios} from './quotePricingScenarios';
 
 const quote=():Quote=>({
@@ -71,5 +75,63 @@ describe('consistent private pricing basis',()=>{
   const s=quotePricingScenarios(q);
   expect(s.bySf.price).toBeUndefined();
   expect(s.bySlab.price).toBeUndefined();
+ });
+});
+
+
+describe('cost-derived countertop rates',()=>{
+ const worksheet=()=>{
+  const q=quote(),sf=21.958333333;
+  q.sections[0].scope={countertopSf:sf,billableSfRounding:'whole-up',shopCostRateSf:14.5,installCostRateSf:5,
+   takeoffMaterialReference:{pricingSource:'manual-line-rate',stockProgram:false,sourceCostPerSf:39,
+    snapshot:{capturedAt:q.createdAt,materialId:'stone',materialName:'Sample quartz',materialType:'Quartz',
+     stockProgram:false,lengthIn:130,widthIn:65}}};
+  q.lines[0]={...q.lines[0],quantity:22,internalCost:undefined,
+   quantitySource:{...q.lines[0].quantitySource!,capturedValue:22}};
+  return withPriceRounding(q,undefined,1,'round');
+ };
+ it('matches worksheet selling rate and $3,630 rounded total using billed SF',()=>{
+  const q=worksheet(),before=structuredClone(q);
+  const plan=planAreaSellingRate(q,'kitchen',.25);
+  expect(plan.rate).toBeCloseTo(164.9626818,3);
+  expect(plan.quoteTotal).toBe(3630);
+  expect(plan.billedSf).toBe(22);
+  expect(plan.quote?.sections).toBe(q.sections);
+  expect(plan.quote?.lines[0].quantitySource).toBe(q.lines[0].quantitySource);
+  expect(q).toEqual(before);
+ });
+ it('keeps fixed and multiplier rows, frozen quotes and incomplete estimates out of the apply path',()=>{
+  for(const mode of ['direct','slab-multiplier'] as const){
+   const q=worksheet();
+   q.lines[0].pricingMode=mode;
+   expect(planAreaSellingRate(q,'kitchen',.25).quote).toBeUndefined();
+  }
+  const q=worksheet();
+  expect(planAreaSellingRate({...q,status:'Sent'},'kitchen',.25).quote).toBeUndefined();
+  expect(planAreaSellingRate(q,'kitchen',1).quote).toBeUndefined();
+  delete q.sections[0].scope?.installCostRateSf;
+  expect(planAreaSellingRate(q,'kitchen',.25).reason).toContain('costs');
+ });
+ it('applies only the current preview in one undo step and retains recorded tax and other work',()=>{
+  const original=useQuoteStore.getState(),auth=useAuthStore.getState(),storage=new Map<string,string>();
+  vi.stubGlobal('localStorage',{getItem:(key:string)=>storage.get(key)??null,
+   setItem:(key:string,value:string)=>storage.set(key,value),removeItem:(key:string)=>storage.delete(key)});
+  try{
+   useAuthStore.setState({mode:'local',ready:true,organizationId:null,user:null});
+   const q=worksheet();
+   const tax={...q.lines[0],id:'tax',kind:'tax' as const,pricingMode:'direct' as const,quantitySource:undefined,amount:200};
+   q.lines.push(tax);
+   useQuoteStore.setState({quotes:[q],activeQuoteId:q.id,hydrated:true,undoStacks:{},redoStacks:{}});
+   const store=useQuoteStore.getState();
+   expect(store.applyAreaSellingRate(q.id,'kitchen',.25,{...q})).toBe(false);
+   expect(store.applyAreaSellingRate(q.id,'kitchen',.25,q)).toBe(true);
+   expect(useQuoteStore.getState().quotes[0].lines.find(line=>line.id==='tax')).toBe(tax);
+   expect(quoteTotal(useQuoteStore.getState().quotes[0])).toBe(3830);
+   expect(useQuoteStore.getState().undoStacks[q.id]).toHaveLength(1);
+   store.undoQuote(q.id);
+   expect(quoteTotal(useQuoteStore.getState().quotes[0])).toBe(1300);
+  }finally{
+   useQuoteStore.setState(original);useAuthStore.setState(auth);vi.unstubAllGlobals();
+  }
  });
 });

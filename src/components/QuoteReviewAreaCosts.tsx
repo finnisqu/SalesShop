@@ -1,4 +1,6 @@
 import {useState} from 'react';
+import {planAreaSellingRate} from '../services/quoteLinkedSellingRate';
+import {parseTargetMargin} from './QuoteProfitabilityPanel';
 import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
 import type {Quote,QuoteSection} from '../types/quote';
 import {projectAreaCost} from '../services/quoteAreaCost';
@@ -15,6 +17,34 @@ const display=(value:number|undefined)=>value===undefined?'Not set':money.format
 type Editing={areaId:string|null;before:Quote;values:Record<string,string>};
 type Saved={after:Quote;entry:Quote};
 const groups:ReviewCostField['group'][]=['Core costs','Slab & production overrides','Charged sinks','Other priced work'];
+
+function AreaSellingRate({quote,area}:{quote:Quote;area:QuoteSection}){
+ const [open,setOpen]=useState(false);
+ const [input,setInput]=useState<string>();
+ const [message,setMessage]=useState('');
+ const target=input??String(Math.round((area.scope?.targetMargin??.30)*10000)/100);
+ const margin=parseTargetMargin(target);
+ const plan=open?planAreaSellingRate(quote,area.id,margin):undefined;
+ const formatRate=(rate:number)=>rate.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:4});
+ return <details onToggle={event=>setOpen(event.currentTarget.open)}>
+  <summary>Derive countertop selling rate</summary>
+  {plan&&<><p>Uses saved material, shop and installation costs per measured SF. The rate applies to the existing billable SF. Existing rounding rules still apply. Recorded tax amounts stay fixed.</p>
+  <label>Target gross margin (%)<input type="number" min="0" max="95" step=".01" value={target}
+   onChange={event=>{setInput(event.target.value);setMessage('');}}/></label>
+  {plan.quote?<dl>
+   <div><dt>Current rate</dt><dd>{plan.currentRate===undefined?'Not set':formatRate(plan.currentRate)+'/SF'}</dd></div>
+   <div><dt>Proposed rate</dt><dd>{formatRate(plan.rate)}/SF</dd></div>
+   <div><dt>Countertop at {squareFeet.format(plan.billedSf)} SF</dt><dd>{money.format(plan.lineTotal)}</dd></div>
+   <div><dt>Quote total</dt><dd>{money.format(plan.currentQuoteTotal)} → {money.format(plan.quoteTotal)}</dd></div>
+  </dl>:<p>{plan.reason}</p>}
+  <button type="button" disabled={!plan.quote||plan.quote===quote} onClick={()=>{
+   if(margin===undefined)return;
+   setMessage(useQuoteStore.getState().applyAreaSellingRate(quote.id,area.id,margin,quote)
+    ?'Rate applied. Use quote Undo to restore the previous rate.':'The quote changed or is no longer editable. Review the current preview before applying.');
+  }}>Apply countertop rate</button>
+  {message&&<p role="status">{message}</p>}</>}
+ </details>;
+}
 
 export function QuoteReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
  return <ReviewAreaCosts quote={quote} areaId={areaId} key={quote.id+':'+String(areaId)}/>;
@@ -91,6 +121,7 @@ function ReviewAreaCosts({quote,areaId}:{quote:Quote;areaId?:string|null}){
       <div><dt>Material cost per measured SF</dt><dd>{display(projection.effectiveMaterialCostPerSf)}</dd></div>
      </dl>
     </details>}
+   {area&&editable&&<AreaSellingRate quote={quote} area={area}/>}
    {openThis&&editing&&<form aria-label={'Costs for '+name} onSubmit={event=>{event.preventDefault();save();}}>
     {groups.map(group=>{
      const showing=fields.filter(f=>f.group===group);

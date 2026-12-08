@@ -1,3 +1,4 @@
+import {planAreaSellingRate} from '../services/quoteLinkedSellingRate';
 import {isPriceRoundingLine,reconcileQuotePriceRounding,withPriceRounding,type PriceRoundingIncrement} from '../services/quotePriceRounding';
 import {patchAreaFabricationDefaults} from '../services/quoteTakeoffsLite';
 import {applyReviewCostEdits,type ReviewCostEdit} from '../services/quoteReviewCostEditing';
@@ -121,6 +122,7 @@ interface QuoteState {
   bulkEditAreaMaterials:(quoteId:string,sectionIds:string[],edit:AreaMaterialEdit)=>number;
   undoBulkAreaMaterials:(quoteId:string,after:Quote,undoEntry:Quote)=>boolean;
   saveProductionBaseline:(quoteId:string,rates:ProductionBaselineRates,expected:Quote)=>number;
+  applyAreaSellingRate:(quoteId:string,areaId:string,margin:number,expected:Quote)=>boolean;
   saveReviewCostEdits:(quoteId:string,areaId:string|null,edits:ReviewCostEdit[],expected:Quote)=>boolean;
   undoPricingReviewCosts:(quoteId:string,after:Quote,undoEntry:Quote)=>boolean;
   /** Explicit quote-wide pooled physical slab buying. No customer price edits. */
@@ -945,6 +947,16 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
     const quotes=get().quotes.map(q=>q.id===quoteId?{...plan.quote,updatedAt:now()}:q);
     persist(quotes,get().activeQuoteId);set({quotes,...history});
     return plan.areaCount;
+  },
+  applyAreaSellingRate:(quoteId,areaId,margin,expected)=>{
+    const state=get(),current=state.quotes.find(quote=>quote.id===quoteId);
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current))return false;
+    const plan=planAreaSellingRate(current,areaId,margin);
+    if(!plan.quote||plan.quote===current)return false;
+    const history=historyPatch(state,quoteId,current);
+    const quotes=state.quotes.map(quote=>quote.id===quoteId?{...plan.quote,updatedAt:now()}:quote);
+    persist(quotes,state.activeQuoteId);set({quotes,...history});
+    return true;
   },
   saveReviewCostEdits:(quoteId,areaId,edits,expected)=>{
     const current=get().quotes.find(q=>q.id===quoteId);
