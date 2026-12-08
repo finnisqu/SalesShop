@@ -2,7 +2,7 @@ import {expect,test} from '@playwright/test';
 import type {Quote} from '../src/types/quote';
 
 test('per-unit billing changes the draft only on Apply and blocks stale issuance',async({page,baseURL},info)=>{
- test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
+ test.skip(!['phone-320','phone-390','desktop-1280','desktop-1440'].includes(info.project.name));
  const at='2026-12-08T13:46:00Z';
  const draft:Quote={
   id:'mf_billing_qc',quoteNumber:'Q-MF-QC',documentType:'quote',status:'Draft',

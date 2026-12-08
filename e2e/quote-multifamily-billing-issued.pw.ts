@@ -3,7 +3,7 @@ import type {Quote} from '../src/types/quote';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 test('issued per-unit billing stays frozen in the quote, PDF and history',async({page,baseURL},info)=>{
- test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
+ test.skip(!['phone-320','phone-390','desktop-1280','desktop-1440'].includes(info.project.name));
  const at='2026-12-08T13:46:00Z';
  const draft:Quote={
   id:'mf_billing_qc',quoteNumber:'Q-MF-QC',documentType:'quote',status:'Draft',

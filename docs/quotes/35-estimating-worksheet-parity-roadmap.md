@@ -6,6 +6,10 @@ Date: 2026-12-07. Baseline: main `1ec3fc0f6b1103be550d6b6c00a40964b7a880c9`.
 
 Replace the former spreadsheet estimating workflow (Amenities Template and Heritage Pineville) with one authoritative quote estimate, not additional disconnected calculators. Preserve simple Quick Quote, catalog pricing, deliberate manual overrides, CAD Lite hierarchy, draft undo/redo and frozen issued revisions. Private costs never become customer-visible. Historic inputs are regression fixtures, not current supplier prices or company defaults. Do not check in the customer's worksheets or identifiable bid records. Defer production scheduling, billing and broader CRM expansion until estimating parity.
 
+## Current status
+
+Phases 1–8 are implemented on the December worksheet review branch. [The 8B handoff](#phase-8b-cross-viewport-acceptance-and-release-handoff) separates the finished local checks from authenticated acceptance and production approval. Earlier verification notes below are historical.
+
 ## Milestones and gates
 
 | Phase | Deliverables | Acceptance gate |
@@ -20,7 +24,7 @@ Replace the former spreadsheet estimating workflow (Amenities Template and Herit
 | 7, issue/reconcile | Derive customer presentation/rollups from same estimate; compare selected scenario, quote total, unit/floor/building quantities; missing/stale prices, exclusions, source snapshot, no double counts; preserve original and revision values. | Reconcile before issue: no omitted floor or hidden amount, accurate tax/rounding, public payload contains no private estimate. |
 | 8, workflow consolidation | Progressive disclosure in existing Setup, Takeoffs, Estimate/Review and Contract; compact column groups, reusable defaults, no extra mandatory screen for small quotes. | Test residential, commercial and multifamily workflows on desktop/phone, navigation, keyboard edit, persistence, accessibility, actual operator review. |
 
-## Current first batch (1A)
+## Batch 1A (historical)
 
 - `changeLayoutQuantity` validates all affected piece and managed fixture counts as whole multiples of the previous layout quantity, with existing 1–1,000 row limits. Ambiguous/mismatched managed charges stop the operation with an Area-specific explanation.
 - Rescale only existing managed sink charges and preserve IDs, rates, inclusion, specifications, exclusions and manual/captured charges. No creation of missing legacy fixture charge; the seller reviews those and other unlinked quantities.
@@ -164,3 +168,10 @@ Future work: 1B before starting phase 2; add anonymized worksheet-derived fixtur
 - Costs & margin puts quote totals and baseline costs first, then material/slab totals and editable Area costs. Project cost ledger details and batch rate suggestions follow the Area cards. No extra required screen or hidden edit step for a simple estimate.
 - Optional jump buttons move keyboard focus and scroll to Quote totals, Materials & slabs, Area costs, or Estimating tools. Supplier comparison and multifamily billing stay in the same Pricing Review step under Estimating tools, with a direct shortcut when an applied choice needs review.
 - This layout-only batch does not apply prices, change quote math, create records or change issue permissions. Next: test complete small and multifamily paths, accessibility and persistence on desktop and phone. Do not release until authorized.
+
+## Phase 8B: cross-viewport acceptance and release handoff
+
+- Local Chromium covers the quick residential estimate, commercially sourced materials, and a repeated multifamily quote. At 320, 390, 1280 and 1440 CSS pixels, test that production cost and material/slab totals stay reachable, cost jumps do not cause horizontal page overflow, and keyboard activation lands focus on the target. Phone jumps have a 44-pixel minimum target.
+- Baseline and Area-cost edits persist locally without repricing; bulk material and quote-column settings retain their undo or persistence behavior. A linked miter charge can't be duplicated by choosing the other unit. Multi-floor billing and surcharge decisions are explicit, with reapproval after stale pricing. Printed PDFs omit supplier/internal data, and an issued customer snapshot stays unchanged after a draft edit.
+- Ready for release review, not production. Use an authorized, isolated authenticated workflow to verify saving costs and per-unit selection across sessions, issue a **synthetic** quote without sending it, compare the preview and PDF including tax, and verify that re-opening the issued revision does not expose private costs. Do not use customer records as fixtures, create paid staging, or apply database/auth changes for this batch.
+- Before any separately approved production deployment, recheck the current main and review refs, capture the exact prior Cloudflare deployment, and confirm the intended quote-only diff. After deployment, match the Cloudflare commit to the loaded app build and check sign-in, Quotes and Pricing Review. Roll back to the captured deployment if these checks fail.
