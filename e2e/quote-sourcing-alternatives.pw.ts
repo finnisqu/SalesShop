@@ -1,4 +1,5 @@
 import {expect,test,type Page} from '@playwright/test';
+import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 async function openReview(page:Page){
  const beta=page.getByRole('main',{name:'Quotes mobile beta'});
@@ -6,14 +7,18 @@ async function openReview(page:Page){
  if(await build.count())await build.first().click();
  const next=beta.getByRole('button',{name:/Continue to Pricing Review/}).filter({visible:true});
  if(await next.count())await next.first().click();
- else await beta.getByRole('button',{name:'Pricing Review',exact:true}).filter({visible:true}).first().click();
+ else {
+  const stage=beta.getByRole('navigation',{name:'Jump to quote stage'}).getByRole('button',{name:/^Pricing Review:/i});
+  if(await stage.isVisible())await stage.click();
+  else await beta.getByRole('button',{name:'Pricing Review',exact:true}).filter({visible:true}).first().click();
+ }
  await beta.getByRole('button',{name:/Costs & margin/}).filter({visible:true}).first().click();
  const panel=beta.getByRole('region',{name:'Private quote-wide pricing review'});
  await expect(panel).toBeVisible();
  return beta;
 }
 
-test('applying a sourcing alternative preserves selling and warns when the takeoff changes',async({page,baseURL},info)=>{
+test('sourced quotes keep supplier costs private and block issue until geometry is reviewed',async({page,baseURL},info)=>{
  test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
  const origin=new URL(baseURL!).origin;
  await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
@@ -29,6 +34,8 @@ test('applying a sourcing alternative preserves selling and warns when the takeo
   const q=useQuoteStore.getState().quotes.find(q=>q.id===id)!;
   const sell=q.lines.find(l=>l.sectionId===area)!;
   store.updateLine(id,sell.id,{rate:44});
+  store.updateSection(id,area,{scope:{...q.sections.find(section=>section.id===area)?.scope,takeoffMaterial:'Synthetic Quartz'}});
+  store.updateQuote(id,{companyName:'Synthetic Countertop Customer'});
   useNavigationStore.getState().openQuote(id);
   return {id,area};
  });
@@ -40,6 +47,21 @@ test('applying a sourcing alternative preserves selling and warns when the takeo
  },ids);
  const review=await openReview(page);
  const details=review.locator('details').filter({has:page.getByText(/^Sourcing alternatives/)});
+ const reopening=async()=>{
+  await openReview(page);
+  const summary=details.locator('summary');
+  await expect(summary).toBeVisible();
+  if(await details.getAttribute('open')===null)await summary.click();
+ };
+ const stages=review.getByRole('navigation',{name:'Jump to quote stage'});
+ const contract=()=>stages.getByRole('button',{name:/^Contract Review:/i}).click();
+ const paper=review.locator('.customer-quote-paper');
+ const approval=review.getByRole('region',{name:'Contract Review and approval'});
+ const approve=approval.getByRole('checkbox',{name:'I approve this quote'});
+ const checkPrivacy=async()=>{
+  await expect(paper).toBeVisible();
+  await expect(paper).not.toContainText(/QC Supplier|QC-001|Synthetic cut-to-size|\$180\.00|\$20\.00|\$9\.00/);
+ };
  await details.getByText('Sourcing alternatives',{exact:true}).click();
  await details.getByRole('button',{name:'Add sourcing option'}).click();
  const form=details.getByRole('form',{name:'Sourcing option'});
@@ -63,13 +85,60 @@ test('applying a sourcing alternative preserves selling and warns when the takeo
  await row.getByRole('button',{name:'Apply',exact:true}).click();
  await expect(details.getByText(/Applied supplier option Synthetic cut-to-size/)).toBeVisible();
  expect(await state()).toEqual({total:before.total,selected:'Synthetic cut-to-size'});
+ await contract();
+ await expect(paper.locator('.customer-quote-total')).toContainText('$528.00');
+ await checkPrivacy();
+ await reopening();
  await page.evaluate(async({id,area})=>{
   const p='/src/store/quoteStore.ts';const {useQuoteStore}=await import(p);
   useQuoteStore.getState().updateTakeoffPieces(id,area,[{id:'qc-countertop',name:'Top',lengthIn:84,widthIn:24,count:1}]);
  },ids);
  await expect(details.getByText(/Takeoff geometry changed/)).toBeVisible();
  const resized=await state();
+ expect(resized.total).toBe(616);
+ await contract();
+ await expect(paper.locator('.customer-quote-total')).toContainText('$616.00');
+ await expect(approve).toBeDisabled();
+ await expect(approval.getByRole('status')).toContainText('pricing issue');
+ await expect(approval.getByRole('button',{name:'Approve quote to issue'})).toBeDisabled();
+ await reopening();
  await details.getByRole('button',{name:'Use original estimate'}).click();
  await expect(details.getByText(/Takeoff geometry changed/)).toHaveCount(0);
  expect(await state()).toEqual({total:resized.total,selected:undefined});
+ await row.getByRole('button',{name:'Apply',exact:true}).click();
+ await expect(details.getByText(/Applied supplier option Synthetic cut-to-size/)).toBeVisible();
+ await review.getByRole('navigation',{name:'Pricing Review steps'})
+  .getByRole('button',{name:/Pricing questions/i}).click();
+ const acknowledged=review.getByRole('checkbox',{name:/I reviewed the remaining items/});
+ if(await acknowledged.isVisible())await acknowledged.check();
+ await contract();
+ await checkPrivacy();
+ await expect(approve).toBeEnabled();
+ await approve.check();
+ await approval.getByRole('button',{name:'Issue approved quote',exact:true}).click();
+ await expect(review.getByRole('region',{name:'Issued revision',exact:true})).toContainText('Quote issued');
+ await expect(paper.locator('.customer-quote-total')).toContainText('$616.00');
+
+ // Print in this same browser and parse the actual PDF, not just the live DOM.
+ await page.evaluate(()=>{window.print=()=>{};});
+ await review.getByRole('button',{name:'Print customer quote',exact:true}).click();
+ const portal=page.locator('#sales-quote-print-root');
+ await expect(portal.locator('.customer-quote-paper')).toContainText('$616.00');
+ const bytes=await page.pdf({format:'Letter',preferCSSPageSize:true,printBackground:true});
+ const task=getDocument({data:new Uint8Array(bytes),useSystemFonts:true});
+ try{
+  const pdf=await task.promise;
+  const contents:string[]=[];
+  for(let n=1;n<=pdf.numPages;n++){
+   const content=await (await pdf.getPage(n)).getTextContent();
+   contents.push(content.items.map(item=>'str' in item?item.str:'').join(' '));
+  }
+  const printed=contents.join(' ');
+  expect(printed).toContain('$616.00');
+  expect(printed).not.toMatch(/QC Supplier|QC-001|Synthetic cut-to-size|\$180\.00|\$20\.00|\$9\.00/);
+ }finally{await task.destroy();}
+ await page.reload();
+ await contract();
+ await expect(review.getByRole('region',{name:'Issued revision',exact:true})).toContainText('Quote issued');
+ await expect(paper.locator('.customer-quote-total')).toContainText('$616.00');
 });
