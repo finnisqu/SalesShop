@@ -109,3 +109,35 @@ describe('offline CAD Lite → SalesShop saved revision comparison',()=>{
     expect(JSON.stringify(result)).not.toMatch(/Private example|unitPrice|manualLength/);
   });
 });
+
+import {reviewCadDraftRevisionEdits} from '../../src/services/cadTakeoffRevisionEditGuard';
+
+it('offline real split measurements do not replace a manual CRM change or remove priced assemblies',()=>{
+  const prior=measured([...split(31.247),side]);
+  const cluster=prior.tops.find(top=>top.pieceIds.length===2)!;
+  const rowId='draft-seamed-assembly';
+  const current={...cluster,count:3,unitPrice:820.13};
+  const linkedRows=prior.tops.map(top=>({
+    rowId:top===cluster?rowId:'unrelated-side-row',
+    provenance:{kind:'verified' as const,source:{
+      drawingId:prior.drawingId,revision:prior.revision,layoutId:top.layoutId,pieceIds:top.pieceIds,
+    }},
+    current:top===cluster?current:top,crmOnlyEdits:top===cluster?'present' as const:'none' as const,
+  }));
+  const input={prior,linkedRows,quoteState:'draft' as const};
+  const check=(result:ReturnType<typeof reviewCadDraftRevisionEdits>,action:string)=>{
+    if(result.kind==='blocked')throw Error(result.reason);
+    expect(result.rows.map(({action,rowId})=>({action,rowId}))).toEqual([
+      {action,rowId},{action:'unchanged',rowId:'unrelated-side-row'},
+    ]);
+  };
+  check(reviewCadDraftRevisionEdits({...input,incoming:measured([side,...split(31.247).reverse()],4)}),'preserve-manual');
+  const moved=reviewCadDraftRevisionEdits({...input,incoming:measured([...split(32.123),side],4)});
+  check(moved,'conflict-change');
+  const removed=reviewCadDraftRevisionEdits({...input,incoming:measured([side],4)});
+  check(removed,'conflict-removal');
+  // The CAD measurement source does not emit an empty revision today.
+  expect(()=>measured([],4)).toThrow('There are no countertop pieces to send.');
+  expect(current).toMatchObject({count:3,unitPrice:820.13});
+  expect(JSON.stringify([moved,removed])).not.toMatch(/820.13|unitPrice/);
+});

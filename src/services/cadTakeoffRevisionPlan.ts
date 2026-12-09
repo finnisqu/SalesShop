@@ -24,6 +24,7 @@ export type CadTakeoffRevision = Readonly<{
 
 type Change = 'added' | 'removed' | 'changed' | 'unchanged';
 type Entry = Readonly<{ key: string; change: Change; before?: CadRevisionTop; after?: CadRevisionTop }>;
+export type CadRevisionTopMeasurements = Omit<CadRevisionTop, 'layoutId' | 'pieceIds'>;
 type IndexedTop = Readonly<{ signature: string; top: CadRevisionTop }>;
 type Reason = 'not-draft' | 'invalid-source' | 'unsupported-source' |
   'different-drawing' | 'older-revision' | 'conflicting-revision';
@@ -36,6 +37,24 @@ const stableId = (v: unknown): v is string =>
   // The current protocol emits positional aliases. They are not stable keys.
   !/^(?:layout|area|group|piece)-[0-9]+$/.test(v);
 
+/** CAD-scoped stable key. Consumed only by offline review helpers. */
+export function cadRevisionTopKey(layoutId:string,pieceIds:readonly string[]):string|null {
+  if (!stableId(layoutId) || !Array.isArray(pieceIds) || !pieceIds.length ||
+      pieceIds.length > 1000 || ![...pieceIds].every(stableId) || new Set(pieceIds).size !== pieceIds.length) return null;
+  return JSON.stringify([layoutId,[...pieceIds].sort()]);
+}
+
+/** Exact shared geometry and placement. Deliberately ignores material, price and notes. */
+export function cadRevisionMeasurementSignature(top:CadRevisionTopMeasurements):string|null {
+  if (!top || !stableId(top.areaId) || (top.groupId !== undefined && !stableId(top.groupId)) ||
+      !isValidTakeoffPiece({id:'',name:'',lengthIn:top.lengthIn,widthIn:top.widthIn,count:top.count}) ||
+      (top.seams !== undefined && !Array.isArray(top.seams))) return null;
+  const seams = top.seams?.length ? readCadTakeoffSeams(top.seams,top.lengthIn,top.widthIn) : [];
+  if (!seams) return null;
+  return JSON.stringify([top.areaId,top.groupId ?? null,top.lengthIn,top.widthIn,top.count,
+    seams.map(seam=>JSON.stringify([seam.kind,seam.axis,seam.offsetIn])).sort()]);
+}
+
 function index(snapshot: CadTakeoffRevision): Map<string, IndexedTop> | null {
   if (!stableId(snapshot.drawingId) || !Number.isSafeInteger(snapshot.revision) ||
       snapshot.revision < 0 || !Number.isSafeInteger(snapshot.unsupportedCount) ||
@@ -46,27 +65,19 @@ function index(snapshot: CadTakeoffRevision): Map<string, IndexedTop> | null {
   let memberTotal = 0;
   let seamTotal = 0;
   for (const top of snapshot.tops) {
-    if (!stableId(top.layoutId) || !stableId(top.areaId) ||
-        (top.groupId !== undefined && !stableId(top.groupId)) ||
-        !isValidTakeoffPiece({ id: '', name: '', lengthIn: top.lengthIn, widthIn: top.widthIn, count: top.count }) ||
+    const key = cadRevisionTopKey(top.layoutId,top.pieceIds);
+    const signature = cadRevisionMeasurementSignature(top);
+    if (!key || !signature ||
         (counts.has(top.layoutId) && counts.get(top.layoutId) !== top.count) ||
-        !top.pieceIds.length || (memberTotal += top.pieceIds.length) > 1000) return null;
+        (memberTotal += top.pieceIds.length) > 1000 ||
+        (seamTotal += top.seams?.length ?? 0) > 1000) return null;
     counts.set(top.layoutId, top.count);
-    const ids = [...top.pieceIds].sort();
-    for (const id of ids) {
-      if (!stableId(id)) return null;
+    for (const id of top.pieceIds) {
       const member = JSON.stringify([top.layoutId, id]);
       if (members.has(member)) return null;
       members.add(member);
     }
-    const key = JSON.stringify([top.layoutId, ids]);
-    const seamList = top.seams?.length
-      ? readCadTakeoffSeams(top.seams, top.lengthIn, top.widthIn) : [];
-    if (!seamList || (seamTotal += seamList.length) > 1000) return null;
-    const seams = seamList.map(s => JSON.stringify([s.kind, s.axis, s.offsetIn])).sort();
-    values.set(key, { top, signature: JSON.stringify([
-      top.areaId, top.groupId ?? null, top.lengthIn, top.widthIn, top.count, seams,
-    ]) });
+    values.set(key,{top,signature});
   }
   return values;
 }

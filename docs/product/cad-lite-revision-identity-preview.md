@@ -52,3 +52,32 @@ applying a revision stays out of scope until a separate review defines and tests
 conflict rule and private draft source tracking. Before exposing any runtime preview,
 verify schema rejection for untrusted payloads, exact source and destination
 authorization, privacy boundaries, and no mutation of quotes or their history.
+
+## Proposed draft conflict guard (offline only)
+
+Compare the last CAD snapshot to the linked CRM row and the incoming snapshot:
+
+- CAD did not change: preserve any CRM measurement edit, including on a resend.
+- CAD differs but CRM still matches the old CAD value: show the CAD change for review.
+- CRM and CAD both differ from the old value: identical new values are already aligned;
+  otherwise flag the location/dimensions/quantity/seam change. Even changes to different
+  measured fields on the same top are flagged rather than silently merged.
+- CAD removed a top: flag the removal if CRM altered its measurements or has CRM-only
+  edits (or cannot establish whether those edits exist). A manually priced row must not
+  silently disappear. New geometry is shown separately, without suggesting a sale price.
+
+The prototype ignores CRM prices/material/notes values, never recalculates totals, has
+no apply API, and does not receive unlinked rows. An adapter may only report whether
+those manual fields changed, not share values with CAD. Unlinked/manual quote rows are
+out of scope, never inferred as obsolete. One verified link per prior top and one unique
+CRM row per link are required, including its exact saved drawing, revision, layout, and
+sorted piece member set. Duplicate, missing, stale, or unverified links block all review.
+The synthetic verified marker is a test precondition, **not** proof of ownership or a
+wire field. Draft ownership, private association persistence, conflict-resolution UX and
+revalidation just before applying are future design/release gates. Issued quote rejection
+continues to happen before the guard considers links.
+
+Observed boundary: the current CAD measurement candidate rejects a drawing with no
+countertops rather than emitting an empty revision. The paired fixture removes an
+assembly while another top remains. Removing the final CAD top will need an explicit
+future policy; it may not be inferred from an empty or failed transfer.
