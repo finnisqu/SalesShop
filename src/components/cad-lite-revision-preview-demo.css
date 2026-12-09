@@ -1,0 +1,36 @@
+.cad-revision-demo {
+  overflow: auto;
+  min-height: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--ink);
+}
+.cad-revision-demo :is(h2, h3, p) { margin: 0 0 .5rem; }
+.cad-revision-demo p { line-height: 1.5; }
+.cad-revision-demo-scenario {
+  display: grid;
+  width: min(100%, 25rem);
+  gap: .25rem;
+  margin: 1rem 0;
+  font-weight: 600;
+}
+.cad-revision-demo-scenario select {
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+  color: inherit;
+  background: var(--panel);
+  font: inherit;
+}
+.cad-revision-demo-scenario select:focus-visible { outline: 2px solid var(--accent, currentColor); }
+.cad-revision-demo .cad-revision-demo-notice { margin: 1rem 0; font-weight: 700; }
+.cad-revision-demo-list { display: grid; gap: .5rem; padding: 0; list-style: none; }
+.cad-revision-demo-list > li { border: 1px solid var(--border); border-radius: .4rem; padding: .75rem; }
+.cad-revision-demo-list h3 { display: flex; flex-wrap: wrap; gap: .25rem .75rem; font-size: 1rem; }
+.cad-revision-demo-list h3 span { font-weight: 600; }
+.cad-revision-demo-size + .cad-revision-demo-size { margin-top: .5rem; }
+.cad-revision-demo-size span { display: block; }
+.cad-revision-demo-size ul { padding-left: 1.25rem; list-style: disc; }

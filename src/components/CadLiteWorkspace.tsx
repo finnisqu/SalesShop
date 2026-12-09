@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {CAD_LITE_DEV_URL,SALES_SHOP_MAIN_ORIGIN,cadLiteEmbedAllowed,cadLiteWorkspaceTarget} from '../services/cadLiteWorkspace';
 import {CadLiteTransferDialog} from './CadLiteTransferDialog';
@@ -12,6 +12,10 @@ import {useQuoteStore} from '../store/quoteStore';
 import {useNavigationStore} from '../store/navigationStore';
 import type {Quote} from '../types/quote';
 import './cad-lite-workspace.css';
+
+// No preview code or synthetic drawings in production builds.
+const RevisionDemo = import.meta.env.DEV && import.meta.env.VITE_SALES_SHOP_LOCAL_QC === '1'
+  ? lazy(() => import('./CadLiteRevisionPreviewDemo')) : null;
 
 function ownQuoteScope(auth:ReturnType<typeof useAuthStore.getState>,ownerUserId:string|undefined){
  return cadTakeoffEditScope({mode:auth.mode,ready:auth.ready,userId:auth.user?.id,organizationId:auth.organizationId,
@@ -139,6 +143,8 @@ export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWo
         :'Use the open-in-new-tab button in the header to sign in and draw. Drawings still use CAD Lite’s own saves.'}</p>
       {parentOrigin===SALES_SHOP_MAIN_ORIGIN&&<p>Drawings saved in DEV don’t move automatically. <a href={CAD_LITE_DEV_URL} target="_blank" rel="noopener noreferrer">Open DEV to export an older drawing</a>, then import it here.</p>}
     </section>}
+    {active&&!embedded&&scope==='local'&&parentOrigin.startsWith('http://127.0.0.1:')&&RevisionDemo&&
+      <Suspense fallback={null}><RevisionDemo/></Suspense>}
     {active&&transferError&&<p role="alert" className="cad-lite-import-error">{transferError}</p>}
     {review&&hydrated&&scope&&<CadLiteTransferDialog key={review.requestId} transfer={review}
       drafts={quotes.filter(q=>destinationAllowed(q,scope))}
