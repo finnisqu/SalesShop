@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {CAD_LITE_DEV_URL,cadLiteEmbedAllowed} from './cadLiteWorkspace';
+import {CAD_LITE_DEV_URL,CAD_LITE_MAIN_URL,cadLiteWorkspaceTarget,cadLiteEmbedAllowed} from './cadLiteWorkspace';
 import {parseSalesShopRoute,salesShopRoutePath} from './appRoutes';
 
 describe('CAD Lite workspace',()=>{
@@ -13,7 +13,10 @@ describe('CAD Lite workspace',()=>{
   });
   it('opts iframe access in only for one exact same-site HTTPS parent and keeps CAD origin fixed',()=>{
     const parent='https://sales-staging.salesshop.work';
-    expect(CAD_LITE_DEV_URL).toBe('https://cadlitedev.salesshop.work/');
+    expect(cadLiteWorkspaceTarget(parent).url).toBe(CAD_LITE_DEV_URL);
+    expect(cadLiteWorkspaceTarget('https://app.salesshop.work').url).toBe(CAD_LITE_MAIN_URL);
+    expect(cadLiteWorkspaceTarget('http://localhost:5173').url).toBe(CAD_LITE_MAIN_URL);
+    expect(cadLiteEmbedAllowed('https://app.salesshop.work','https://app.salesshop.work')).toBe(true);
     expect(cadLiteEmbedAllowed(parent,parent)).toBe(true);
     expect(cadLiteEmbedAllowed(undefined,parent)).toBe(false);
     expect(cadLiteEmbedAllowed(parent,'https://app.salesshop.work')).toBe(false);

@@ -37,9 +37,12 @@ describe('CAD native transfer receipt',()=>{
  });
  it('requires exact frame and origin, and a data-free ready message',()=>{
   const frame={} as Window;const event={source:frame,origin:'https://cadlitedev.salesshop.work'};
-  expect(trustedCadSource(event,frame)).toBe(true);
-  expect(trustedCadSource({...event,source:{} as Window},frame)).toBe(false);
-  expect(trustedCadSource({...event,origin:event.origin+'.evil'},frame)).toBe(false);
+  expect(trustedCadSource(event,frame,event.origin)).toBe(true);
+  expect(trustedCadSource({...event,source:{} as Window},frame,event.origin)).toBe(false);
+  expect(trustedCadSource({...event,origin:event.origin+'.evil'},frame,event.origin)).toBe(false);
+  const main='https://cad.salesshop.work';
+  expect(trustedCadSource(event,frame,main)).toBe(false);
+  expect(trustedCadSource({...event,origin:main},frame,main)).toBe(true);
   expect(isCadTakeoffReady({type:TAKEOFF_READY})).toBe(true);
   expect(isCadTakeoffReady({type:TAKEOFF_READY,raw:'private'})).toBe(false);
  });
