@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {CAD_LITE_DEV_URL,cadLiteEmbedAllowed} from '../services/cadLiteWorkspace';
+import {CAD_LITE_DEV_URL,SALES_SHOP_MAIN_ORIGIN,cadLiteEmbedAllowed,cadLiteWorkspaceTarget} from '../services/cadLiteWorkspace';
 import {CadLiteTransferDialog} from './CadLiteTransferDialog';
-import {CAD_DEV_ORIGIN,SALES_SHOP_ORIGINS,TAKEOFF_INIT,TAKEOFF_REQUEST,TAKEOFF_SEAM_INIT,TAKEOFF_SEAM_REQUEST,isCadTakeoffReady,
+import {SALES_SHOP_ORIGINS,TAKEOFF_INIT,TAKEOFF_REQUEST,TAKEOFF_SEAM_INIT,TAKEOFF_SEAM_REQUEST,isCadTakeoffReady,
  parseCadTakeoffTransfer,trustedCadSource,type CadTakeoffTransfer} from '../services/cadLiteTakeoffBridge';
 import {cadTakeoffEditScope} from '../services/cadLiteTakeoffImport';
 import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
@@ -34,8 +34,9 @@ type CadLiteWorkspaceProps={
 
 export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWorkspaceProps){
   const [frameRevision,setFrameRevision]=useState(0);
-  const canEmbed=typeof window!=='undefined'&&
-    cadLiteEmbedAllowed(import.meta.env.VITE_CAD_LITE_EMBED_ORIGIN,window.location.origin);
+  const parentOrigin=typeof window==='undefined'?'':window.location.origin;
+  const target=cadLiteWorkspaceTarget(parentOrigin);
+  const canEmbed=cadLiteEmbedAllowed(import.meta.env.VITE_CAD_LITE_EMBED_ORIGIN,parentOrigin);
   const embedded=canEmbed&&frameRevision>0;
   const frame=useRef<HTMLIFrameElement|null>(null);
   const rolePreview=useRolePerspectiveStore(s=>!!s.activePerspective);
@@ -47,12 +48,12 @@ export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWo
   const [transferError,setTransferError]=useState('');
   const seen=useRef(new Set<string>());
   const waiting=useRef(false);
-  const bridgeReady=!!(active&&embedded&&scope&&SALES_SHOP_ORIGINS.some(o=>o===window.location.origin));
+  const bridgeReady=!!(active&&embedded&&scope&&SALES_SHOP_ORIGINS.some(o=>o===parentOrigin));
   function init(){
     if(!bridgeReady||currentScope()!==scope)return;
     const child=frame.current?.contentWindow;
-    child?.postMessage({type:TAKEOFF_INIT},CAD_DEV_ORIGIN);
-    child?.postMessage({type:TAKEOFF_SEAM_INIT},CAD_DEV_ORIGIN);
+    child?.postMessage({type:TAKEOFF_INIT},target.origin);
+    child?.postMessage({type:TAKEOFF_SEAM_INIT},target.origin);
   }
   function close(){
     waiting.current=false;
@@ -64,7 +65,7 @@ export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWo
     // Both the real frame WindowProxy and exact origin must match. A ready
     // message contains no project data. Nothing is added on receipt.
     const receive=(event:MessageEvent)=>{
-      if(!trustedCadSource(event,frame.current?.contentWindow??null)||currentScope()!==scope)return;
+      if(!trustedCadSource(event,frame.current?.contentWindow??null,target.origin)||currentScope()!==scope)return;
       if(isCadTakeoffReady(event.data)){init();return;}
       if(!event.data||(event.data.type!==TAKEOFF_REQUEST&&event.data.type!==TAKEOFF_SEAM_REQUEST)||waiting.current)return;
       try{
@@ -83,7 +84,7 @@ export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWo
     // Existing frame when returning from another SalesShop tab.
     init();
     return ()=>window.removeEventListener('message',receive);
-  },[bridgeReady,scope,frameRevision]);
+  },[bridgeReady,scope,frameRevision,target.origin]);
   const review=bridgeReady&&pending?.scope===scope?pending.transfer:null;
   function applyTransfer(quoteId:string|null,acknowledgeMatches:boolean):string|undefined{
     if(!review||!scope||currentScope()!==scope||review.unsupportedCount||!waiting.current)
@@ -110,8 +111,8 @@ export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWo
   if(!active&&!embedded)return null;
 
   const embedLabel=embedded?'Reload CAD Lite here':'Load CAD Lite here';
-  const controls=<div className="ss-cad-lite-actions" role="group" aria-label="CAD Lite Dev controls">
-    <a href={CAD_LITE_DEV_URL} target="_blank" rel="noopener noreferrer"
+  const controls=<div className="ss-cad-lite-actions" role="group" aria-label={target.label+" controls"}>
+    <a href={target.url} target="_blank" rel="noopener noreferrer"
       aria-label="Open CAD Lite in new tab" title="Open CAD Lite in new tab">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9m7-1v6H5V7h6"/></svg>
       <span>Open CAD</span>
@@ -132,17 +133,18 @@ export function CadLiteWorkspace({active,desktopActions,mobileActions}:CadLiteWo
     {active&&desktopActions&&createPortal(controls,desktopActions)}
     {active&&mobileActions&&createPortal(controls,mobileActions)}
     {!embedded&&<section className="ss-cad-lite-intro" aria-label="CAD Lite access">
-      <h1>CAD Lite Dev</h1>
+      <h1>{target.label}</h1>
       <p>{canEmbed
         ?'Use the open-in-new-tab button in the header to sign in, then choose Load here. Drawings still use CAD Lite’s own saves.'
         :'Use the open-in-new-tab button in the header to sign in and draw. Drawings still use CAD Lite’s own saves.'}</p>
+      {parentOrigin===SALES_SHOP_MAIN_ORIGIN&&<p>Drawings saved in DEV don’t move automatically. <a href={CAD_LITE_DEV_URL} target="_blank" rel="noopener noreferrer">Open DEV to export an older drawing</a>, then import it here.</p>}
     </section>}
     {active&&transferError&&<p role="alert" className="cad-lite-import-error">{transferError}</p>}
     {review&&hydrated&&scope&&<CadLiteTransferDialog key={review.requestId} transfer={review}
       drafts={quotes.filter(q=>destinationAllowed(q,scope))}
       onClose={close} onApply={applyTransfer}/>}
     {embedded&&<iframe ref={frame} onLoad={init} key={frameRevision} className="ss-cad-lite-frame"
-      title="CAD Lite Dev" src={CAD_LITE_DEV_URL} referrerPolicy="no-referrer"
+      title={target.label} src={target.url} referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-same-origin allow-downloads" allowFullScreen/>}
   </main>;
 }

@@ -7,7 +7,7 @@ export const TAKEOFF_INIT='salesShop:cadTakeoffHierarchy:init:v2';
 export const TAKEOFF_REQUEST='salesShop:cadTakeoffHierarchy:v2';
 export const TAKEOFF_SEAM_INIT='salesShop:cadTakeoffHierarchy:init:v3';
 export const TAKEOFF_SEAM_REQUEST='salesShop:cadTakeoffHierarchy:v3';
-export const CAD_DEV_ORIGIN='https://cadlitedev.salesshop.work';
+
 export const SALES_SHOP_ORIGINS=['https://app.salesshop.work','https://sales-staging.salesshop.work'] as const;
 type Obj=Record<string,unknown>;
 const record=(v:unknown):Obj|null=>v&&typeof v==='object'&&!Array.isArray(v)?v as Obj:null;
@@ -21,8 +21,8 @@ export type CadTakeoffTransfer={requestId:string;preview:CadLiteTakeoffPreview;r
 export function isCadTakeoffReady(data:unknown):boolean{
  const v=record(data);return !!v&&keys(v,['type'])&&v.type===TAKEOFF_READY;
 }
-export function trustedCadSource(event:Pick<MessageEvent,'source'|'origin'>,frame:Window|null):boolean{
- return !!frame&&event.source===frame&&event.origin===CAD_DEV_ORIGIN;
+export function trustedCadSource(event:Pick<MessageEvent,'source'|'origin'>,frame:Window|null,expectedOrigin:string):boolean{
+ return !!frame&&event.source===frame&&event.origin===expectedOrigin;
 }
 /** Strict allowlist of hierarchy fields. No raw CAD file, source ID, notes,
  * customer, images, auth or prices may enter the quote workflow. */

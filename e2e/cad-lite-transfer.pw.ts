@@ -1,6 +1,8 @@
 import {expect,test,type Page} from '@playwright/test';
-const cad='https://cadlitedev.salesshop.work';
 const parent=process.env.VITE_CAD_LITE_EMBED_ORIGIN;
+const prod=parent==='https://app.salesshop.work';
+const cad=prod?'https://cad.salesshop.work':'https://cadlitedev.salesshop.work';
+const frameTitle=prod?'CAD Lite':'CAD Lite Dev';
 const init='salesShop:cadTakeoffHierarchy:init:v2', ready='salesShop:cadTakeoffHierarchy:ready:v2', request='salesShop:cadTakeoffHierarchy:v2';
 const payload={type:request,requestId:'a1234567-1234-1234-1234-123456789012',drawing:{name:'Transferred apartment',savedEntryId:null,revision:null},
  layouts:[{id:'layout-1',name:'A1',quantity:48,areas:[{id:'area-1',name:'Kitchen',splashes:0,pieces:[
@@ -36,7 +38,7 @@ test('trusted-origin CAD handoff reviews before writing, rejects unsupported, pr
  await page.goto(parent+'/home');
  await openCad(page,phone);
  await page.getByRole('button',{name:'Load CAD Lite here'}).click();
- const frame=page.frameLocator('iframe[title="CAD Lite Dev"]');
+ const frame=page.frameLocator(`iframe[title="${frameTitle}"]`);
  const dialog=page.getByRole('dialog',{name:'Review CAD Lite drawing'});
  await frame.getByRole('button',{name:'Unsupported drawing'}).click();
  await expect(dialog.getByRole('alert')).toContainText('unsupported countertop');

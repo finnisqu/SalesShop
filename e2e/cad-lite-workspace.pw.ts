@@ -1,8 +1,11 @@
 import {expect,test,type Page} from '@playwright/test';
 
-const cadUrl='https://cadlitedev.salesshop.work/';
+const mainCadUrl='https://cad.salesshop.work/';
 const stagingOrigin=process.env.VITE_CAD_LITE_EMBED_ORIGIN==='https://app.salesshop.work'
   ?'https://app.salesshop.work':'https://sales-staging.salesshop.work';
+const prod=stagingOrigin==='https://app.salesshop.work';
+const cadUrl=prod?mainCadUrl:'https://cadlitedev.salesshop.work/';
+const frameTitle=prod?'CAD Lite':'CAD Lite Dev';
 const targeted=(project:string)=>['phone-390','desktop-1280'].includes(project);
 
 async function openCadTab(page:Page,mobile:boolean){
@@ -26,11 +29,11 @@ test('CAD Lite is a first-class destination even without iframe access',async({p
   await openCadTab(page,mobile);
   await expect(page).toHaveURL(/\/cad-lite$/);
   const main=page.getByRole('main',{name:'CAD Lite',exact:true});
-  const controls=page.getByRole('group',{name:'CAD Lite Dev controls'});
+  const controls=page.getByRole('group',{name:'CAD Lite controls'});
   const header=page.locator(mobile?'.mobile-app-commandbar':'.app-header');
-  await expect(header.getByRole('group',{name:'CAD Lite Dev controls'})).toBeVisible();
+  await expect(header.getByRole('group',{name:'CAD Lite controls'})).toBeVisible();
   const launch=controls.getByRole('link',{name:'Open CAD Lite in new tab'});
-  await expect(launch).toHaveAttribute('href',cadUrl);
+  await expect(launch).toHaveAttribute('href',mainCadUrl);
   await expect(launch).toHaveAttribute('target','_blank');
   await expect(launch).toHaveAttribute('rel','noopener noreferrer');
   await expect(main.locator('iframe')).toHaveCount(0);
@@ -65,14 +68,15 @@ test('configured same-site host mounts a sandboxed CAD frame only on demand and 
   await openCadTab(page,mobile);
   await expect(page).toHaveURL(stagingOrigin+'/cad-lite');
   const main=page.getByRole('main',{name:'CAD Lite',exact:true});
-  const frame=page.frameLocator('iframe[title="CAD Lite Dev"]');
+  const frame=page.frameLocator(`iframe[title="${frameTitle}"]`);
   await expect(main.locator('iframe')).toHaveCount(0);
   const header=page.locator(mobile?'.mobile-app-commandbar':'.app-header');
-  const controls=header.getByRole('group',{name:'CAD Lite Dev controls'});
+  const controls=header.getByRole('group',{name:frameTitle+' controls'});
   const load=controls.getByRole('button',{name:'Load CAD Lite here'});
   if(mobile)await page.setViewportSize({width:320,height:700});
   await expect(load).toBeInViewport();
-  await expect(controls.getByRole('link',{name:'Open CAD Lite in new tab'})).toBeInViewport();
+  await expect(controls.getByRole('link',{name:'Open CAD Lite in new tab'})).toHaveAttribute('href',cadUrl);
+  if(prod)await expect(main.getByRole('link',{name:'Open DEV to export an older drawing'})).toBeVisible();
   await load.click();
   const [barBounds,frameBounds]=await Promise.all([header.boundingBox(),main.locator('iframe').boundingBox()]);
   expect(barBounds).not.toBeNull();
@@ -91,7 +95,7 @@ test('configured same-site host mounts a sandboxed CAD frame only on demand and 
   if(mobile)await page.getByRole('button',{name:'Open SalesShop navigation'}).click();
   await page.getByRole('navigation',{name:'SalesShop sections'}).getByRole('button',{name:'Home',exact:true}).click();
   await expect(page).toHaveURL(/\/home$/);
-  await expect(page.locator('iframe[title="CAD Lite Dev"]')).toBeHidden();
+  await expect(page.locator(`iframe[title="${frameTitle}"]`)).toBeHidden();
   await expect(controls).toHaveCount(0);
   await openCadTab(page,mobile);
   await expect(frame.getByRole('textbox',{name:'CAD draft name'})).toHaveValue('Live CAD frame state');

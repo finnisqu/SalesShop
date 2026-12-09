@@ -1,8 +1,14 @@
 import {expect,test} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
-const parent='https://sales-staging.salesshop.work',cad='https://cadlitedev.salesshop.work';
+import {pathToFileURL} from 'node:url';
+const prod=process.env.VITE_CAD_LITE_EMBED_ORIGIN==='https://app.salesshop.work';
+const parent=prod?'https://app.salesshop.work':'https://sales-staging.salesshop.work';
+const cad=prod?'https://cad.salesshop.work':'https://cadlitedev.salesshop.work';
+const frameTitle=prod?'CAD Lite':'CAD Lite Dev';
 const output=process.env.CAD_V2_DIST ?? '';
+const workerFile=process.env.CAD_V2_GATEWAY;
+const password='fixture-only-CAD-browser-check-123';
 const types:Record<string,string>={'.html':'text/html','.js':'application/javascript','.css':'text/css','.svg':'image/svg+xml'};
 for(const withSeams of [false,true])test('two real bundles preserve CAD hierarchy and revision'+(withSeams?' with seams':''),async({page,baseURL},info)=>{
  test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
@@ -31,19 +37,55 @@ for(const withSeams of [false,true])test('two real bundles preserve CAD hierarch
  reference.layouts.push({...structuredClone(first),id:'v2-qc-2',name:'Unit B',quantity:3,
   areas:[{id:'v2-bath',name:'Bath'}],activeAreaId:'v2-bath',
   pieces:[{...piece,id:'v2-top-2',areaId:'v2-bath',name:'Vanity',w:48,h:24}]});
+ const worker=workerFile?(await import(pathToFileURL(workerFile).href)).default:undefined;
+ const assets=async (u:URL)=>{
+  const filename=resolve(output,'.'+(u.pathname==='/'?'/index.html':u.pathname));
+  if(!filename.startsWith(output+'/'))return new Response(null,{status:404});
+  try{return new Response(await readFile(filename),{headers:{'Content-Type':types[extname(filename)]||'application/octet-stream'}});}
+  catch{return new Response(null,{status:404});}
+ };
+ const workerEnv={
+  CAD_LITE_PASSWORD:password,CAD_LITE_SALESSHOP_FRAME_ORIGIN:parent,
+  ASSETS:{fetch:(req:Request)=>assets(new URL(req.url))},
+ };
  await page.route('**/*',async r=>{
   const u=new URL(r.request().url());
   if(u.origin===parent)return r.fulfill({response:await r.fetch({url:new URL(u.pathname+u.search,baseURL).href})});
   if(u.origin!==cad)return r.abort();
-  const filename=resolve(output,'.'+(u.pathname==='/'?'/index.html':u.pathname));
-  if(!filename.startsWith(output+'/'))return r.abort();
-  try{return await r.fulfill({body:await readFile(filename),contentType:types[extname(filename)]||'application/octet-stream',headers:{'content-security-policy':"frame-ancestors "+parent}});}catch{return r.fulfill({status:404});}
+  const method=r.request().method();
+  const res:Response=worker?await worker.fetch(new Request(u,{method,headers:await r.request().allHeaders(),
+   ...(method==='POST'?{body:r.request().postData()??''}:{})}),workerEnv):await assets(u);
+  const headers=Object.fromEntries(res.headers.entries());
+  if(!worker)headers['content-security-policy']="frame-ancestors "+parent;
+  await r.fulfill({status:res.status,headers,body:Buffer.from(await res.arrayBuffer())});
  });
+ if(worker){
+  await page.goto(cad+'/');
+  await expect(page.getByRole('button',{name:'Unlock workspace'})).toBeVisible();
+  // Simulated routes do not follow the Worker's Set-Cookie redirect reliably.
+  // Exercise the real Worker login, then install its synthetic session in
+  // Chromium so the exact Worker still gates all embedded page/asset requests.
+  const loginUrl=cad+'/_cad-auth/login';
+  const form:Response=await worker.fetch(new Request(loginUrl),workerEnv);
+  const csrf=/name="csrf" value="([^"]+)"/.exec(await form.text())?.[1];
+  if(!csrf)throw new Error('No test login token');
+  const login:Response=await worker.fetch(new Request(loginUrl,{method:'POST',
+   headers:{'Content-Type':'application/x-www-form-urlencoded'},
+   body:new URLSearchParams({password,csrf})}),workerEnv);
+  expect(login.status).toBe(303);
+  const cookie=login.headers.get('Set-Cookie')?.split(';')[0]??'';
+  const separator=cookie.indexOf('=');
+  if(separator<1)throw new Error('No test CAD session');
+  await page.context().addCookies([{name:cookie.slice(0,separator),value:cookie.slice(separator+1),
+   url:cad,secure:true,httpOnly:true,sameSite:'Lax'}]);
+  await page.reload();
+  await expect(page.getByText('Workspace ready',{exact:true})).toBeVisible();
+ }
  await page.goto(parent+'/home');
  if(info.project.name==='phone-390')await page.getByRole('button',{name:'Open SalesShop navigation'}).click();
  await page.getByRole('navigation',{name:'SalesShop sections'}).getByRole('button',{name:'CAD Lite',exact:true}).click();
  await page.getByRole('button',{name:'Load CAD Lite here'}).click();
- const frame=page.frameLocator('iframe[title="CAD Lite Dev"]');
+ const frame=page.frameLocator(`iframe[title="${frameTitle}"]`);
  await expect(frame.getByText('Workspace ready',{exact:true})).toBeVisible();
  const cadDialog=frame.getByRole('dialog',{name:'Confirm CAD Lite action',exact:true});
  await frame.locator('#lc-project-file-input').setInputFiles({name:'v2-fixture.cadlite.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(reference))});
