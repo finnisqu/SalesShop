@@ -1,4 +1,6 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {QuoteMultifamilyReview} from './QuoteMultifamilyReview';
+import {QuoteSourcingReview} from './QuoteSourcingReview';
+import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import type {Quote} from '../types/quote';
 import {quoteTotal,displayQuoteNumber} from '../types/quote';
@@ -38,6 +40,19 @@ export function QuoteBetaReview({quote,onBack,onFix,onPreview,initialFindingId,
   useEffect(()=>{if(initialFindingId)setReviewStep(2);},[initialFindingId]);
   const reviewSteps=['Area totals','Costs & margin','Pricing questions'] as const;
   const report=useMemo(()=>auditQuoteDraft(quote),[quote]);
+  const costPanelId=useId();
+  const costSections=[
+    ['summary','Quote totals'],['materials','Materials & slabs'],['areas','Area costs'],['tools','Estimating tools'],
+  ] as const;
+  const openCostSection=(id:typeof costSections[number][0])=>{
+    const section=reviewBodyRef.current?.ownerDocument.getElementById(costPanelId+'-'+id);
+    if(section){
+      section.focus({preventScroll:true});
+      section.scrollIntoView({block:'start',inline:'nearest'});
+    }
+  };
+  const needsEstimateReview=report.blockers.some(finding=>
+    finding.id==='quote:sourcing-stale'||finding.id==='quote:unit-billing-stale');
   const areaSummaries=useMemo(()=>quote.sections
     .filter(section=>!isGeneralTakeoffSection(section))
     .map(section=>({section,data:quickAreaSummary(quote,section)})),[quote]);
@@ -124,7 +139,11 @@ export function QuoteBetaReview({quote,onBack,onFix,onPreview,initialFindingId,
             </div>
             <button type="button" className="qmb-audit-resolve" aria-expanded={hasInline?expanded:undefined}
               aria-label={(hasInline?'Resolve ':'Go to ')+finding.title}
-              onClick={()=>hasInline?setExpandedId(expanded?null:finding.id):onFix(finding.destination)}>
+              onClick={()=>{
+               if(finding.id==='quote:sourcing-stale'){setReviewStep(1);return;}
+               if(hasInline)setExpandedId(expanded?null:finding.id);
+               else onFix(finding.destination);
+              }}>
               {hasInline?(expanded?'Close':'Resolve'):'Go ›'}
             </button>
           </div>
@@ -243,12 +262,32 @@ export function QuoteBetaReview({quote,onBack,onFix,onPreview,initialFindingId,
      </div>
      <button type="button" className="qmb-outline" onClick={()=>onFix({view:'build'})}>Edit Areas in Build Quote ›</button>
     </section>}
-    {reviewStep===1&&<section className="qqr-stage">
+    {reviewStep===1&&<section className="qqr-stage" aria-label="Costs and margin">
      <h3>Check buying costs and margin</h3>
-     <p>Private estimates and alternative pricing scenarios. Changes are only applied when you explicitly choose them.</p>
-     <QuotePricingScenarioReview quote={quote} onArea={(areaId,kind)=>onFix(areaId?{view:'area',areaId,tab:kind==='sf'||kind==='area'?'measure':kind==='material'?'materials':'pricing'}:{view:'build'})}/>
-     <QuoteReviewMaterialTotals quote={quote}/>
-     <QuoteReviewAreaCosts key={quote.id} quote={quote}/>
+     <p>Private to your team. Review costs and material quantities before issuing.</p>
+     <nav className="qqr-cost-jumps" aria-label="Jump to cost review section">
+      {costSections.map(([id,label])=><button key={id} type="button"
+       aria-controls={costPanelId+'-'+id} onClick={()=>openCostSection(id)}>{label}</button>)}
+     </nav>
+     {needsEstimateReview&&<div className="qqr-cost-reminder">
+      <span role="status">An applied estimating option needs review before this quote can be issued.</span>
+      <button type="button" className="qmb-outline" onClick={()=>openCostSection('tools')}>Review estimating options</button>
+     </div>}
+     <div id={costPanelId+'-summary'} tabIndex={-1} role="group" aria-label="Quote totals" className="qqr-cost-target">
+      <QuotePricingScenarioReview quote={quote} onArea={(areaId,kind)=>onFix(areaId?{view:'area',areaId,tab:kind==='sf'||kind==='area'?'measure':kind==='material'?'materials':'pricing'}:{view:'build'})}/>
+     </div>
+     <div id={costPanelId+'-materials'} tabIndex={-1} role="group" aria-label="Materials and slabs" className="qqr-cost-target">
+      <QuoteReviewMaterialTotals quote={quote}/>
+     </div>
+     <div id={costPanelId+'-areas'} tabIndex={-1} role="group" aria-label="Area costs" className="qqr-cost-target">
+      <QuoteReviewAreaCosts key={quote.id} quote={quote}/>
+     </div>
+     <section id={costPanelId+'-tools'} tabIndex={-1} aria-label="Estimating tools" className="qqr-cost-target qqr-estimating-tools">
+      <h4>Estimating tools</h4>
+      <p>Compare supplier options and review multifamily billing when the job calls for it.</p>
+      <QuoteSourcingReview quote={quote}/>
+      <QuoteMultifamilyReview quote={quote}/>
+     </section>
      <button type="button" className="qqr-mobile-questions-next"
        onClick={()=>setReviewStep(2)}>Continue to pricing questions ›</button>
     </section>}

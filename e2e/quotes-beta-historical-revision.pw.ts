@@ -1,64 +1,65 @@
 import {test,expect} from '@playwright/test';
+import type {Quote} from '../src/types/quote';
 
-/** Disposable local-QC fixture; no signed-in account or production data. */
-test('issued customer revision remains frozen through revision and newer draft edits',async({page},info)=>{
-  test.skip(info.project.name!=='desktop-1440','Focused historical customer document desktop route');
-  await page.goto('/');
-  await page.evaluate(()=>{
-    localStorage.setItem('salesshop-active-view-v1','quotes');
-    localStorage.setItem('salesshop:quotes-mobile-beta-v1','1');
-  });
-  await page.reload();
-  const beta=page.getByRole('main',{name:'Quotes mobile beta'});
-  await beta.getByRole('button',{name:/^\+ New(?: document)?$/}).first().click();
-  const picker=page.getByRole('dialog',{name:'New Sales Document'});
-  await picker.getByRole('button',{name:/^Quick Quote/}).click();
-  await picker.getByRole('textbox',{name:'Quote name'}).fill('Original Kitchen Version');
-  await picker.getByRole('button',{name:/Create document/}).click();
-  const rail=beta.getByRole('complementary',{name:'Quote workspace navigation'});
-  await rail.getByRole('button',{name:'Add Area from navigator'}).click();
-  await beta.getByRole('textbox',{name:'Area name'}).fill('Kitchen');
-  await beta.getByRole('button',{name:'+ Add piece'}).click();
-  await beta.getByRole('textbox',{name:'Length (in)'}).fill('48');
-  await beta.getByRole('textbox',{name:'Length (in)'}).blur();
-  await beta.getByRole('textbox',{name:'Width (in)'}).fill('24');
-  await beta.getByRole('textbox',{name:'Width (in)'}).blur();
-  await beta.getByRole('button',{name:'Resolve Area pricing issues'}).click();
-  await beta.locator('.qmb-lab-selling').getByRole('spinbutton',{name:'Area selling rate per SF'}).fill('50');
-  await beta.getByRole('complementary',{name:'Live quote summary'})
-    .getByRole('button',{name:'Review and issue quote'}).click();
-  const review=page.getByRole('dialog',{name:'Review and issue quote'});
-  await review.getByRole('button',{name:'Open customer preview ›'}).click();
-  await expect(beta.locator('.customer-quote-paper')).toContainText('Original Kitchen Version');
-  await expect(beta.locator('.customer-quote-total')).toContainText('$400.00');
-  await beta.getByRole('button',{name:'Back to Review',exact:true}).click();
-  const needsAcknowledgement=review.getByRole('checkbox',{name:/I reviewed the remaining items/});
-  if(await needsAcknowledgement.count())await needsAcknowledgement.check();
-  await review.getByRole('checkbox',{name:'Approve customer document for issuing'}).check();
-  await review.getByRole('button',{name:'Issue quote · no message sent'}).click();
-  await expect(review.getByText('Issued customer revision',{exact:true})).toBeVisible();
-  await expect(review.getByLabel('Step 4 share and confirm customer delivery')).toBeVisible();
-  await expect(review.getByLabel('Step 4 share and confirm customer delivery'))
-    .toContainText('Sharing the link is not proof of delivery');
-  await review.getByRole('button',{name:'Create editable revision ›'}).click();
-  await expect(beta.locator('.qmb-quote-footer .qmb-primary')).toHaveText('Review & issue ›');
-  await beta.getByRole('textbox',{name:'Quote title'}).fill('New Island Draft');
-  await rail.getByRole('button',{name:'Customer & deal'}).click();
-  const timeline=beta.getByRole('region',{name:'Quote document and history'});
-  await expect(timeline).toContainText('Revision timeline');
-  await timeline.getByRole('button',{name:'View issued revision 0'}).click();
-  const past=page.getByRole('dialog',{name:'Historical customer quote'});
-  await expect(past).toContainText('Original Kitchen Version');
-  await expect(past).not.toContainText('New Island Draft');
-  await expect(past.locator('.customer-quote-total')).toContainText('$400.00');
-  await past.getByRole('button',{name:'Close historical document'}).click();
-  await expect(beta.getByRole('textbox',{name:'Quote title'})).toHaveValue('New Island Draft');
-  const stored=await page.evaluate(()=>{
-    const doc=JSON.parse(localStorage.getItem('salesshop-react-quotes-v1')||'{}');
-    const active=doc.quotes?.find((q:{id:string})=>q.id===doc.activeQuoteId);
-    return {title:active?.title,revision:active?.revision,
-      frozenTitle:active?.history?.[0]?.title,
-      frozenTotal:active?.history?.[0]?.customerTotal};
-  });
-  expect(stored).toEqual({title:'New Island Draft',revision:1,frozenTitle:'Original Kitchen Version',frozenTotal:400});
+/** Synthetic draft and the current inline Contract Review; never cloud or email. */
+test('issued customer revision remains frozen through revision and newer draft edits',async({page,baseURL},info)=>{
+ test.skip(info.project.name!=='desktop-1440','Focused historical customer document desktop route');
+ const origin=new URL(baseURL!).origin;
+ await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+ const draft:Quote={
+  id:'quote_history_qc',quoteNumber:'Q-HISTORY-QC',documentType:'quote',
+  originalQuoteDate:'2026-12-01',quoteDate:'2026-12-01',revision:0,status:'Draft',
+  title:'Original Kitchen Version',companyName:'Synthetic Countertop Customer',
+  sections:[{id:'kitchen',title:'Kitchen',customerVisible:true,customerDisplayMode:'detail'}],
+  lines:[{id:'stone',sectionId:'kitchen',kind:'item',description:'Countertop',
+   pricingMode:'direct',amount:400,internalCost:121.23,customerVisible:true,includeInTotal:true}],
+  customerColumns:{quantity:false,rate:false,lineAmount:true},
+  customerNotes:'',internalNotes:'PRIVATE HISTORICAL QC',history:[],
+  createdAt:'2026-12-01T12:00:00Z',updatedAt:'2026-12-01T12:00:00Z',
+ };
+ await page.addInitScript(quote=>{
+  if(localStorage.getItem('salesshop-react-quotes-v1'))return;
+  localStorage.setItem('salesshop-react-quotes-v1',JSON.stringify({schemaVersion:2,quotes:[quote],activeQuoteId:quote.id}));
+  localStorage.setItem('salesshop-active-view-v1','quotes');
+  localStorage.setItem('salesshop:quotes-mobile-beta-v1','1');
+ },draft);
+ await page.goto('/quotes/'+draft.id);
+ const beta=page.getByRole('main',{name:'Quotes mobile beta'});
+ const stages=beta.getByRole('navigation',{name:'Jump to quote stage'});
+ await stages.getByRole('button',{name:/^Contract Review:/i}).click();
+ const preview=beta.locator('.customer-quote-paper');
+ await expect(preview).toContainText('Original Kitchen Version');
+ await expect(preview.locator('.customer-quote-total')).toContainText('$400.00');
+ await expect(preview).not.toContainText('PRIVATE HISTORICAL QC');
+ await expect(preview).not.toContainText('$121.23');
+ const approval=beta.getByRole('region',{name:'Contract Review and approval'});
+ await approval.getByRole('checkbox',{name:'I approve this quote'}).check();
+ await approval.getByRole('button',{name:'Issue approved quote',exact:true}).click();
+ const issued=beta.getByRole('region',{name:'Issued revision',exact:true});
+ await expect(issued).toContainText('Quote issued');
+ await issued.getByRole('button',{name:/Create editable revision/}).click();
+ await beta.getByRole('textbox',{name:'Quote title'}).fill('New Island Draft');
+ await page.evaluate(async id=>{
+  const path='/src/store/quoteStore.ts';const {useQuoteStore}=await import(path);
+  useQuoteStore.getState().updateLine(id,'stone',{amount:550});
+ },draft.id);
+ await stages.getByRole('button',{name:/^Contract Review:/i}).click();
+ await expect(preview).toContainText('New Island Draft');
+ await expect(preview.locator('.customer-quote-total')).toContainText('$550.00');
+ await stages.getByRole('button',{name:/^Deal Details:/i}).click();
+ await beta.locator('details[aria-label="Advanced deal and document settings"] > summary').click();
+ const timeline=beta.getByRole('region',{name:'Quote document and history'});
+ await timeline.getByRole('button',{name:'View issued revision 0'}).click();
+ const past=page.getByRole('dialog',{name:'Historical customer quote'});
+ await expect(past).toContainText('Original Kitchen Version');
+ await expect(past).not.toContainText('New Island Draft');
+ await expect(past.locator('.customer-quote-total')).toContainText('$400.00');
+ await expect(past).not.toContainText('PRIVATE HISTORICAL QC');
+ await past.getByRole('button',{name:'Close historical document'}).click();
+ const stored=await page.evaluate(id=>{
+  const doc=JSON.parse(localStorage.getItem('salesshop-react-quotes-v1')||'{}');
+  const q=doc.quotes?.find((item:Quote)=>item.id===id);
+  return {title:q?.title,revision:q?.revision,frozenTitle:q?.history?.[0]?.title,frozenTotal:q?.history?.[0]?.customerTotal};
+ },draft.id);
+ expect(stored).toEqual({title:'New Island Draft',revision:1,frozenTitle:'Original Kitchen Version',frozenTotal:400});
 });

@@ -1,6 +1,8 @@
 import {describe,expect,it} from 'vitest';
 import type {Quote,QuoteSection,QuoteMaterialCostSnapshot} from '../types/quote';
 import {createQuoteSlabPool} from './quoteSharedSlabs';
+import {projectAreaCost} from './quoteAreaCost';
+import {applyReviewCostEdits} from './quoteReviewCostEditing';
 import {quoteReviewMaterialTotals} from './quoteReviewMaterialTotals';
 
 const snapshot:QuoteMaterialCostSnapshot={
@@ -43,6 +45,35 @@ describe('pricing review material totals',()=>{
   expect(quoteReviewMaterialTotals(input)).toMatchObject([
    {measuredSf:52,knownSlabs:1,missingSlabAreas:0},
   ]);
+ });
+ it('reconciles a captured SF-priced slab, a thickness change and a saved fractional override',()=>{
+  const captured:Partial<QuoteMaterialCostSnapshot>={
+   lengthIn:130,widthIn:65,costPerSf:39,thickness:'3 cm',purchaseOptionId:'standard',
+   sourceEffectiveDate:'2026-01-01',
+  };
+  const draft=quote(area('kitchen',20,captured),area('bath',10,captured));
+  const saved=JSON.stringify(draft);
+  const oneSlabCost=2288.54;
+  expect(quoteReviewMaterialTotals(draft)).toMatchObject([
+   {knownSlabs:1,knownBuyingCost:oneSlabCost,priceDates:['2026-01-01']},
+  ]);
+  const projections=draft.sections.map(section=>projectAreaCost(draft,section));
+  expect(projections.reduce((total,projection)=>total+projection.purchasedSf!,0)).toBeCloseTo(130*65/144);
+  expect(projections.reduce((total,projection)=>total+projection.materialCost!,0)).toBeCloseTo(oneSlabCost);
+
+  const differentThickness=JSON.parse(saved) as Quote;
+  differentThickness.sections[1].scope!.takeoffMaterialReference!.snapshot!.thickness='2 cm';
+  expect(quoteReviewMaterialTotals(differentThickness)).toMatchObject([
+   {knownSlabs:1,knownBuyingCost:oneSlabCost},{knownSlabs:1,knownBuyingCost:oneSlabCost},
+  ]);
+
+  const adjusted=applyReviewCostEdits(draft,'bath',[{key:'scope:slabPurchaseQuantityOverride',value:.5}])!;
+  const reloaded=JSON.parse(JSON.stringify(adjusted)) as Quote;
+  expect(quoteReviewMaterialTotals(reloaded)).toMatchObject([{knownSlabs:1.5,knownBuyingCost:3432.81}]);
+  expect(projectAreaCost(reloaded,reloaded.sections[1]).purchaseSlabs).toBe(.5);
+  const restored=applyReviewCostEdits(reloaded,'bath',[{key:'scope:slabPurchaseQuantityOverride',value:undefined}])!;
+  expect(quoteReviewMaterialTotals(restored)).toEqual(quoteReviewMaterialTotals(draft));
+  expect(JSON.stringify(draft)).toBe(saved);
  });
  it('shows differing recorded price dates and does not infer missing cost as zero',()=>{
   const input=quote(makeSized(area('kitchen',40,{sourceEffectiveDate:'2026-01-01'})),

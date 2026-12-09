@@ -1,3 +1,8 @@
+import {isUnitBillingLine,withUnitBilling} from '../services/quoteUnitBilling';
+import {writeQuoteSourcing,type QuoteSourcingEdit} from '../services/quoteSourcing';
+import {sourcingStateLine} from '../services/quoteSourcingState';
+import {projectCostMetadata,writeProjectCost,type ProjectCostInput} from '../services/quoteProjectCosts';
+import {planAreaSellingRate,planQuoteSellingRates,type SellingRateMargins} from '../services/quoteLinkedSellingRate';
 import {isPriceRoundingLine,reconcileQuotePriceRounding,withPriceRounding,type PriceRoundingIncrement} from '../services/quotePriceRounding';
 import {patchAreaFabricationDefaults} from '../services/quoteTakeoffsLite';
 import {applyReviewCostEdits,type ReviewCostEdit} from '../services/quoteReviewCostEditing';
@@ -51,6 +56,8 @@ import {
   type QuotePatch,
   type QuoteSection,
   type QuoteTakeoffLayout,
+  type QuoteLayoutOccurrence,
+  type QuoteUnitBillingOptions,
   type QuoteStatus,
   type QuoteSlabPool,
 } from '../types/quote';
@@ -58,10 +65,10 @@ import type { Company, Contact } from '../types/crm';
 import { useAuthStore } from './authStore';
 import {useRolePerspectiveStore} from './rolePerspectiveStore';
 import {cadTakeoffEditScope,type CadLiteTakeoffGroup} from '../services/cadLiteTakeoffImport';
-import {appendCadHierarchy,appendLayoutArea,changeLayoutQuantity} from '../services/quoteTakeoffHierarchy';
+import {appendCadHierarchy,appendLayoutArea,changeLayoutOccurrences,changeLayoutQuantity} from '../services/quoteTakeoffHierarchy';
 import {applyQuoteScopeRowBatch,type QuoteScopeRowRef,type QuoteScopeBulkOperation} from '../services/quoteScopeRowBatch';
 import {isGeneralTakeoffSection} from '../services/quoteCustomerPresentation';
-import { detachQuoteTakeoff, patchQuoteTakeoff, patchQuoteTakeoffSinks, patchQuoteTakeoffMaterial, sectionTakeoffSf, ensureSmartTakeoffLine, upsertProjectMaterial, splitTakeoffPieces, syncManagedSinkLineEdit, unpriceDeletedTakeoffSink, setQuoteTakeoffSinkCharge } from '../services/quoteTakeoffsLite';
+import { detachQuoteTakeoff, patchQuoteTakeoff, patchQuoteTakeoffSinks, patchQuoteTakeoffMaterial, sectionTakeoffSf, ensureSmartTakeoffLine, upsertProjectMaterial, splitTakeoffPieces, syncManagedSinkLineEdit, unpriceDeletedTakeoffSink, setQuoteTakeoffSinkCharge, validTakeoffRowQuantity } from '../services/quoteTakeoffsLite';
 import type { QuoteTakeoffPiece, QuoteTakeoffSink, QuoteLineMaterialReference, QuoteLineRateReference } from '../types/quote';
 
 interface QuoteState {
@@ -82,6 +89,7 @@ interface QuoteState {
   selectQuote: (quoteId: string) => void;
   setQuoteAssignmentFromCloud: (quoteId: string, patch: Pick<Quote, 'ownerUserId' | 'divisionId' | 'teamId'>) => void;
   updateQuote: (quoteId: string, patch: QuotePatch) => void;
+  saveUnitBilling:(quoteId:string,options:QuoteUnitBillingOptions|undefined,expected:Quote)=>boolean;
   setPriceRounding:(quoteId:string,sectionId:string|undefined,increment:PriceRoundingIncrement|undefined)=>void;
   archiveQuote: (quoteId: string) => void;
   deleteQuote: (quoteId: string) => void;
@@ -121,6 +129,10 @@ interface QuoteState {
   bulkEditAreaMaterials:(quoteId:string,sectionIds:string[],edit:AreaMaterialEdit)=>number;
   undoBulkAreaMaterials:(quoteId:string,after:Quote,undoEntry:Quote)=>boolean;
   saveProductionBaseline:(quoteId:string,rates:ProductionBaselineRates,expected:Quote)=>number;
+  applyQuoteSellingRates:(quoteId:string,areaIds:readonly string[],settings:SellingRateMargins,expected:Quote)=>boolean;
+  applyAreaSellingRate:(quoteId:string,areaId:string,margin:number,expected:Quote)=>boolean;
+  saveQuoteSourcing:(quoteId:string,edit:QuoteSourcingEdit,expected:Quote)=>boolean;
+  saveProjectCost:(quoteId:string,lineId:string|undefined,input:ProjectCostInput|null,expected:Quote)=>boolean;
   saveReviewCostEdits:(quoteId:string,areaId:string|null,edits:ReviewCostEdit[],expected:Quote)=>boolean;
   undoPricingReviewCosts:(quoteId:string,after:Quote,undoEntry:Quote)=>boolean;
   /** Explicit quote-wide pooled physical slab buying. No customer price edits. */
@@ -129,6 +141,7 @@ interface QuoteState {
   setAllCustomerDisplayModes: (quoteId: string, mode: 'detail' | 'summary') => void;
   importCadTakeoffAreas:(quoteId:string,groups:readonly CadLiteTakeoffGroup[],acknowledgeMatches:boolean)=>number;
   addTakeoffLayoutArea:(quoteId:string,layout:QuoteTakeoffLayout,areaName:string)=>boolean;
+  changeTakeoffLayoutOccurrences:(quoteId:string,layoutId:string,rows:readonly QuoteLayoutOccurrence[],variant:string,expected:Quote)=>string|undefined;
   changeTakeoffLayoutQuantity:(quoteId:string,layoutId:string,quantity:number)=>string|undefined;
   updateTakeoffPieces: (quoteId: string, sectionId: string, pieces: QuoteTakeoffPiece[]) => void;
   setAreaFabricationDefaults:(quoteId:string,sectionId:string,defaults:{splashHeightIn:number;edgeProfile:string},pieceIds?:string[])=>void;
@@ -461,9 +474,26 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
     set({ activeQuoteId });
   },
 
+  saveUnitBilling:(quoteId,options,expected)=>{
+    const state=get(),current=state.quotes.find(q=>q.id===quoteId);
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current))return false;
+    const updated=withUnitBilling(current,options,uid('line'));
+    if(!updated||updated===current)return false;
+    const history=historyPatch(state,quoteId,current),timestamp=now();
+    const quotes=state.quotes.map(quote=>quote===current?{...updated,updatedAt:timestamp}:quote);
+    persist(quotes,state.activeQuoteId);
+    set({quotes,...history});
+    const organizationId=cloudOrganizationId();
+    if(!options&&organizationId){
+      for(const line of current.lines.filter(isUnitBillingLine))
+        void deleteNormalizedQuoteLine(organizationId,line.id).catch(reportCloudDeleteError);
+    }
+    return true;
+  },
+
   setPriceRounding:(quoteId,sectionId,increment)=>{
     const current=get().quotes.find(q=>q.id===quoteId);
-    if(!current)return;
+    if(!current||(increment!==undefined&&current.lines.some(isUnitBillingLine)))return;
     const updated=withPriceRounding(current,sectionId,increment,uid('line'));
     if(updated===current)return;
     const history=historyPatch(get(),quoteId,current);
@@ -689,11 +719,19 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
     // Live SF is owned by Takeoffs: a generic line editor cannot desynchronize
     // the measured square feet and the quote amount.
     const sourceLine=current.lines.find(l=>l.id===lineId);
-    if(sourceLine&&isPriceRoundingLine(sourceLine))return;
+    if(sourceLine&&(isPriceRoundingLine(sourceLine)||isUnitBillingLine(sourceLine)||projectCostMetadata(sourceLine)||sourceLine===sourcingStateLine(current)))return;
     if((patch.internalOnlyCost??sourceLine?.internalOnlyCost)===true)
       patch={...patch,internalOnlyCost:true,pricingMode:'none',customerVisible:false};
     if(sourceLine?.quantitySource?.syncMode==='live'
       &&Object.prototype.hasOwnProperty.call(patch,'quantity'))return;
+    // A managed fixture is a whole item count, not an arbitrary rate quantity.
+    // Reject the same invalid counts as the Takeoffs editor before either
+    // representation is changed.
+    if(sourceLine?.takeoffSinkId&&Object.prototype.hasOwnProperty.call(patch,'quantity')){
+      const section=current.sections.find(item=>item.id===sourceLine.sectionId);
+      const sink=section?.scope?.takeoffSinks?.find(item=>item.id===sourceLine.takeoffSinkId);
+      if(!section || !validTakeoffRowQuantity({count:patch.quantity??0,quantityBasis:sink?.quantityBasis},section))return;
+    }
     const history = historyPatch(get(), quoteId, current);
     const synchronized = syncManagedSinkLineEdit(current,lineId,patch);
     const timestamp = now();
@@ -701,7 +739,7 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
       ? {
           ...quote,
           sections: synchronized.sections,
-          lines: quote.lines.map((line) => line.id === lineId ? { ...line, ...patch } : line),
+          lines: synchronized.lines.map((line) => line.id === lineId ? { ...line, ...patch } : line),
           updatedAt: timestamp,
         }
       : quote);
@@ -748,7 +786,7 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
   bulkScopeRows:(quoteId,rows,operation,targetSectionId)=>{
     const current=get().quotes.find(q=>q.id===quoteId);
     if(!current||!quoteIsCommerciallyEditable(current)||!rows.length)return 0;
-    if(rows.some(ref=>ref.kind==='line'&&current.lines.some(line=>line.id===ref.id&&isPriceRoundingLine(line))))return 0;
+    if(rows.some(ref=>ref.kind==='line'&&current.lines.some(line=>line.id===ref.id&&(isPriceRoundingLine(line)||isUnitBillingLine(line)))))return 0;
     const updated=applyQuoteScopeRowBatch(current,rows,operation,targetSectionId);
     if(updated===current)return 0;
     const history=historyPatch(get(),quoteId,current);
@@ -768,7 +806,7 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
   moveLine: (quoteId, lineId, sectionId) => {
     const current = get().quotes.find(quote => quote.id === quoteId);
     if (!current || !quoteIsCommerciallyEditable(current)) return;
-    if(current.lines.some(line=>line.id===lineId&&isPriceRoundingLine(line)))return;
+    if(current.lines.some(line=>line.id===lineId&&(isPriceRoundingLine(line)||isUnitBillingLine(line))))return;
     const updated = moveQuoteLineToArea(current, lineId, sectionId);
     if (updated === current) return;
     const history = historyPatch(get(), quoteId, current);
@@ -780,6 +818,7 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
 
   deleteLine: (quoteId, lineId) => {
     const current = get().quotes.find((quote) => quote.id === quoteId);
+    if (current&&(sourcingStateLine(current)?.id===lineId||current.lines.some(l=>l.id===lineId&&isUnitBillingLine(l))))return;
     if (!current || !quoteIsCommerciallyEditable(current)) return;
     const organizationId = cloudOrganizationId();
     const history = historyPatch(get(), quoteId, current);
@@ -938,6 +977,46 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
     persist(quotes,get().activeQuoteId);set({quotes,...history});
     return plan.areaCount;
   },
+  applyQuoteSellingRates:(quoteId,areaIds,settings,expected)=>{
+    const state=get(),current=state.quotes.find(quote=>quote.id===quoteId);
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current))return false;
+    const plan=planQuoteSellingRates(current,areaIds,settings);
+    if(!plan.changedCount)return false;
+    const history=historyPatch(state,quoteId,current);
+    const quotes=state.quotes.map(quote=>quote.id===quoteId?{...plan.quote,updatedAt:now()}:quote);
+    persist(quotes,state.activeQuoteId);set({quotes,...history});
+    return true;
+  },
+  applyAreaSellingRate:(quoteId,areaId,margin,expected)=>{
+    const state=get(),current=state.quotes.find(quote=>quote.id===quoteId);
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current))return false;
+    const plan=planAreaSellingRate(current,areaId,margin);
+    if(!plan.quote||plan.quote===current)return false;
+    const history=historyPatch(state,quoteId,current);
+    const quotes=state.quotes.map(quote=>quote.id===quoteId?{...plan.quote,updatedAt:now()}:quote);
+    persist(quotes,state.activeQuoteId);set({quotes,...history});
+    return true;
+  },
+  saveQuoteSourcing:(quoteId,edit,expected)=>{
+    const state=get(),current=state.quotes.find(quote=>quote.id===quoteId);
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current))return false;
+    const timestamp=now(),next=writeQuoteSourcing(current,edit,timestamp);
+    if(!next)return false;
+    const history=historyPatch(state,quoteId,current);
+    const quotes=state.quotes.map(quote=>quote.id===quoteId?{...next,updatedAt:timestamp}:quote);
+    persist(quotes,state.activeQuoteId);set({quotes,...history});
+    return true;
+  },
+  saveProjectCost:(quoteId,lineId,input,expected)=>{
+    const state=get(),current=state.quotes.find(quote=>quote.id===quoteId);
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current))return false;
+    const next=writeProjectCost(current,lineId,input);
+    if(!next)return false;
+    const history=historyPatch(state,quoteId,current);
+    const quotes=state.quotes.map(quote=>quote.id===quoteId?{...next,updatedAt:now()}:quote);
+    persist(quotes,state.activeQuoteId);set({quotes,...history});
+    return true;
+  },
   saveReviewCostEdits:(quoteId,areaId,edits,expected)=>{
     const current=get().quotes.find(q=>q.id===quoteId);
     if(!current||current!==expected||!canEditTakeoffHierarchy(current)||!quoteIsCommerciallyEditable(current))return false;
@@ -1083,9 +1162,9 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
   },
   updateTakeoffSinks: (quoteId, sectionId, sinks) => {
     const current=get().quotes.find(quote=>quote.id===quoteId);
-    if(!current||!quoteIsCommerciallyEditable(current)
-       ||!current.sections.some(section=>section.id===sectionId)||sinks.length>100
-       ||sinks.some(sink=>!Number.isInteger(sink.count)||sink.count<1||sink.count>1000
+    const section=current?.sections.find(item=>item.id===sectionId);
+    if(!current||!section||!quoteIsCommerciallyEditable(current)||sinks.length>100
+       ||sinks.some(sink=>!validTakeoffRowQuantity(sink,section)
          ||(sink.unitPrice!==undefined&&(!Number.isFinite(sink.unitPrice)||sink.unitPrice<0))))return;
     const updated=patchQuoteTakeoffSinks(current,sectionId,sinks);
     const history=historyPatch(get(),quoteId,current);
@@ -1120,6 +1199,16 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
     const quotes=get().quotes.map(q=>q.id===quoteId?{...next,updatedAt:now()}:q);
     persist(quotes,get().activeQuoteId);set({quotes,...history});return true;
   },
+  changeTakeoffLayoutOccurrences:(quoteId,layoutId,rows,variant,expected)=>{
+    const state=get(),current=state.quotes.find(q=>q.id===quoteId);
+    if(!current||current!==expected||!canEditTakeoffHierarchy(current))return 'The quote changed. Reopen the assignments and try again.';
+    const result=changeLayoutOccurrences(current,layoutId,rows,variant);
+    if('error' in result)return result.error;
+    if(result.quote===current)return;
+    const history=historyPatch(state,quoteId,current);
+    const quotes=state.quotes.map(q=>q===current?{...result.quote,updatedAt:now()}:q);
+    persist(quotes,state.activeQuoteId);set({quotes,...history});
+  },
   changeTakeoffLayoutQuantity:(quoteId,layoutId,quantity)=>{
     const current=get().quotes.find(q=>q.id===quoteId);
     if(!current||!canEditTakeoffHierarchy(current))return 'This layout is no longer editable.';
@@ -1141,8 +1230,9 @@ export const useQuoteStore = create<QuoteState>((rawSet, get) => {
   },
   updateTakeoffPieces: (quoteId, sectionId, pieces) => {
     const current = get().quotes.find(quote => quote.id === quoteId);
-    if (!current || !quoteIsCommerciallyEditable(current)
-      || !current.sections.some(section => section.id === sectionId)) return;
+    const section=current?.sections.find(item=>item.id===sectionId);
+    if (!current || !section || !quoteIsCommerciallyEditable(current)
+      || pieces.some(piece=>piece.quantityBasis && !validTakeoffRowQuantity(piece,section))) return;
     // Measuring an Area never changes how the salesperson chose to present it.
     // New Areas (including General takeoffs) start itemized by default.
     const measured=patchQuoteTakeoff(current,sectionId,pieces);

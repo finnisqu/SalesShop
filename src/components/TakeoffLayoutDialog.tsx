@@ -36,9 +36,9 @@ export function TakeoffLayoutDialog({mode,onClose,onSave}:{
      {mode.kind!=='quantity'&&<label>{mode.kind==='new'?'First Area name':'Area name'}<input autoFocus={mode.kind==='area'} required maxLength={150}
       value={areaName} onChange={e=>{setAreaName(e.target.value);setError('');}} placeholder="Kitchen"/></label>}
      {mode.kind==='quantity'?<div className="cad-lite-import-warning">
-      <p>Rescales countertop piece totals and live-linked measured quantities in every Area of this layout. Sinks, fixed charges, manually priced quantities and slab overrides do not change. Review those separately.</p>
+      <p>Per-unit takeoffs and their linked charges follow the new layout quantity. Per-job rows, fixed charges, unlinked quantities and slab overrides keep their quantities. Older rows follow the layout when their per-unit count is whole.</p>
       <label className="cad-lite-import-match"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I will review unlinked quantities and charges.</label>
-     </div>:<p>New pieces and sinks default to the layout's repeat count. Takeoff row quantities represent the total for the job, not a second multiplier.</p>}
+     </div>:<p>New pieces and sinks default to one per layout unit. The Takeoffs table shows job totals.</p>}
      {error&&<p role="alert" className="cad-lite-import-error">{error}</p>}
     </div>
     <footer><button type="button" onClick={onClose}>Cancel</button>

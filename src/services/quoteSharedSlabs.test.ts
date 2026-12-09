@@ -39,6 +39,11 @@ describe('explicit shared physical slab buying',()=>{
   expect(k.materialCost).toBe(projected.allocation.kitchen);
   expect(v.materialCost).toBe(projected.allocation.vanity);
   expect(k.materialCost!+v.materialCost!).toBe(600);
+  expect(k.purchasedSf!+v.purchasedSf!).toBeCloseTo(80,8);
+  expect(k.assumedPurchaseYield).toBe(.65);
+  expect(k.resultingYield).toBeCloseTo(.65,8);
+  expect(v.resultingYield).toBeCloseTo(.65,8);
+  expect(k.purchasePoolLabel).toBe(pool.label);
   expect(allocatedSharedSlabCost(quote,'kitchen')?.physicalSlabs).toBe(1);
   expect(quoteTotal(quote)).toBe(originalSelling);
  });

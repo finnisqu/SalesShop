@@ -1,3 +1,4 @@
+import {projectCostLines} from '../services/quoteProjectCostProjection';
 import { useEffect, useState } from 'react';
 import { summarizeQuoteInternalPricing } from '../services/quoteInternalPricing';
 import type { Quote, QuoteLine } from '../types/quote';
@@ -40,18 +41,19 @@ function PricingMetrics({ lines, compact = false }: { lines: QuoteLine[]; compac
 export function QuoteInternalPricingSummary({ quote }: { quote: Quote }) {
   const [open, setOpen] = useState(false);
   const validAreaIds = new Set(quote.sections.map((section) => section.id));
-  const generalLines = quote.lines.filter((line) => !line.sectionId || !validAreaIds.has(line.sectionId));
+  const lines = projectCostLines(quote);
+  const generalLines = lines.filter((line) => !line.sectionId || !validAreaIds.has(line.sectionId));
   const groups = [
     ...(generalLines.length ? [{ id: 'general', title: 'General', lines: generalLines }] : []),
     ...quote.sections
       .map((section) => ({
         id: section.id,
         title: section.title || 'Untitled area',
-        lines: quote.lines.filter((line) => line.sectionId === section.id),
+        lines: lines.filter((line) => line.sectionId === section.id),
       }))
       .filter((group) => group.lines.length),
   ];
-  const overall = summarizeQuoteInternalPricing(quote.lines);
+  const overall = summarizeQuoteInternalPricing(lines);
   const trackedCosts = overall.lines.some((line) => line.internalCost !== undefined || line.requiresCost);
 
   useEffect(() => {
@@ -79,7 +81,7 @@ export function QuoteInternalPricingSummary({ quote }: { quote: Quote }) {
         <header>
           <small>Line-item costs only, from private overrides and saved Material, Sink and Rate Book snapshots. This spread is not a fully-loaded margin: Area fabrication and installation costs are calculated separately in Quotes Beta Calculator. Customer pricing is unchanged.</small>
         </header>
-        <PricingMetrics lines={quote.lines} />
+        <PricingMetrics lines={lines} />
         {groups.length > 1 && (
           <div className="quote-internal-area-list">
             {groups.map((group) => (

@@ -81,6 +81,10 @@ export const QUOTE_AREA_SCOPE_FIELDS = [
   'vanitySinkCount',
   'cutoutCount',
   'miterInches',
+  'miterLf',
+  'sinkCutoutCount',
+  'faucetDrillingCount',
+  'sinkHardwareCount',
 ] as const;
 export type QuoteAreaScopeField = (typeof QUOTE_AREA_SCOPE_FIELDS)[number];
 
@@ -90,10 +94,19 @@ export type QuoteSplashEdge = 'back'|'left'|'right';
 /** Optional repeatable floor plan shared by the Areas that belong to it.
  * Quantity is a repeat count, NOT an additional pricing multiplier: existing
  * takeoff row counts always hold the total count for the job. */
-export interface QuoteTakeoffLayout { id:string; name:string; quantity:number }
+export interface QuoteLayoutOccurrence { building:string; floor:string; units:number }
+export interface QuoteTakeoffLayout {
+  id:string;
+  name:string;
+  quantity:number;
+  variant?:string;
+  occurrences?:QuoteLayoutOccurrence[];
+}
 export interface QuoteTakeoffGroup { id:string; name:string }
 export interface QuoteTakeoffSeam { kind:'planned'|'cut'; axis:'length'|'width'; offsetIn:number }
 export interface QuoteCadSeams { sourceLengthIn:number; sourceWidthIn:number; seams:QuoteTakeoffSeam[] }
+
+export type TakeoffQuantityBasis = 'per-job' | 'per-unit';
 
 /** A rectangular countertop piece measured in inches. */
 export interface QuoteTakeoffPiece {
@@ -106,6 +119,7 @@ export interface QuoteTakeoffPiece {
   lengthIn?: number;
   widthIn?: number;
   count: number;
+  quantityBasis?: TakeoffQuantityBasis;
   backsplash?: boolean;
   leftSplash?: boolean;
   rightSplash?: boolean;
@@ -132,6 +146,10 @@ export interface QuoteTakeoffSink {
   category: SinkCategory;
   name: string;
   count: number;
+  quantityBasis?: TakeoffQuantityBasis;
+  sinkCutout?: boolean;
+  includeFaucetDrilling?: boolean;
+  hardwarePerSink?: number;
   /** Optional private supplier cost per sink (overrides catalog cost). */
   internalCostOverride?: number;
   /** Optional sell price per sink, not cost. */
@@ -151,7 +169,54 @@ export interface QuoteProjectMaterial {
   label: string;
   reference?: QuoteLineMaterialReference;
 }
+export interface QuoteSourcingOffer {
+  id: string;
+  supplier: string;
+  reference: string;
+  priceDate: string;
+  areaIds: string[];
+  basis: 'slab'|'measured-sf'|'lot';
+  cost: number;
+  slabSf?: number;
+  yieldPercent?: number;
+  purchaseUnits?: number;
+  /** Explicit quote inputs, never regulatory defaults. */
+  freight: number;
+  tariffPercent: number;
+  fabricationPerSf?: number;
+}
+export interface QuoteSourcingOption {
+  id: string;
+  name: string;
+  method: 'domestic'|'cut-to-size'|'other';
+  offers: QuoteSourcingOffer[];
+  targetMarginPercent: number;
+}
+export interface QuoteSourcingSelection {
+  option: QuoteSourcingOption;
+  geometryKey: string;
+  selectedAt: string;
+}
+export interface QuoteSourcingState {
+  options: QuoteSourcingOption[];
+  selected?: QuoteSourcingSelection;
+}
+export interface QuoteSourcingAward {
+  offerId: string;
+  supplier: string;
+  reference: string;
+  priceDate: string;
+  material: number;
+  freight: number;
+  tariff: number;
+  fabrication?: number;
+  purchaseUnits?: number;
+  purchasedSf?: number;
+  assumedYield?: number;
+}
 export interface QuoteAreaScope {
+  /** Private selected supplier allocation, captured with the quote revision. */
+  sourcingAward?: QuoteSourcingAward;
   /** Shared layout identity stored in the existing Area scope JSON. */
   takeoffLayout?: QuoteTakeoffLayout;
   /** Optional Takeoffs Lite measurements. Presence means Takeoffs Lite owns countertopSf. */
@@ -200,8 +265,13 @@ export interface QuoteAreaScope {
   kitchenSinkCount?: number;
   vanitySinkCount?: number;
   cutoutCount?: number;
+  sinkCutoutCount?: number;
+  faucetDrillingCount?: number;
+  sinkHardwareCount?: number;
   /** Sum of opted-in miter edges, following source-piece geometry. */
   miterInches?: number;
+  /** Billable miter edge length in linear feet. */
+  miterLf?: number;
 }
 
 /** Explicit quote-wide internal slab buying group; never automatically changes customer prices. */
@@ -270,7 +340,32 @@ export interface QuoteRateSnapshot {
   sourceUpdatedAt?: string;
 }
 
+export type ProjectCostCategory = 'freight'|'tariff'|'handling'|'equipment'|'overhead'|'other';
+export type ProjectCostBasis = 'flat'|'sf'|'slab'|'each'|'lf'|'container'|'building'|'measured-sf'|'material-percent'
+  |'purchased-slabs'|'splash-lf'|'sink-each'|'production-percent'|'ledger-percent';
+export type ProjectCostAllocation =
+  | {mode:'sf';areaIds:string[]}
+  | {mode:'weighted';weights:{areaId:string;weight:number}[]};
+export interface ProjectCostMetadata {
+  category: ProjectCostCategory;
+  basis: ProjectCostBasis;
+  status: 'estimated'|'confirmed';
+  baseLineIds?: string[];
+  allocation?: ProjectCostAllocation;
+}
+export interface QuoteUnitBillingOptions {
+  roundUnitSf: boolean;
+  roundUnitDollars: boolean;
+}
+export interface QuoteUnitBillingSelection {
+  version: 1;
+  options: QuoteUnitBillingOptions;
+  basisKey: string;
+}
 export interface QuoteEstimateLineMetadata {
+  unitBilling?: QuoteUnitBillingSelection;
+  sourcing?: QuoteSourcingState;
+  projectCost?: ProjectCostMetadata;
   costCategory?: QuoteChargeCategory;
   productCode?: string;
   supplierName?: string;

@@ -1,3 +1,4 @@
+import {isUnitBillingLine} from '../services/quoteUnitBilling';
 import {isPriceRoundingLine} from '../services/quotePriceRounding';
 import {useState} from 'react';
 import type {Quote} from '../types/quote';
@@ -87,10 +88,10 @@ export function QuoteBetaCustomerOptions({quote,id,onClose}:{quote:Quote;id:stri
             {!group.shown&&<small>Area hidden · priced work is shown under General project scope.</small>}
             {group.shown&&!group.itemized&&<small>Lump sum · these descriptions will not appear separately.</small>}
             {group.lines.map(line=><label key={line.id}>
-              <input type="checkbox" checked={line.customerVisible} disabled={!editable||isPriceRoundingLine(line)}
+              <input type="checkbox" checked={line.customerVisible} disabled={!editable||isPriceRoundingLine(line)||isUnitBillingLine(line)}
                 aria-label={'Show '+(line.description||'Untitled line')+' in '+group.title}
                 onChange={e=>updateLine(quote.id,line.id,{customerVisible:e.target.checked})}/>
-              <span>{line.description||'Untitled line'}{isPriceRoundingLine(line)?' · managed by Round up':''}</span>
+              <span>{line.description||'Untitled line'}{isPriceRoundingLine(line)?' · managed by Round up':isUnitBillingLine(line)?' · managed in Multifamily rollup':''}</span>
             </label>)}
           </div>)}
           {!lineGroups.length&&<small>No charge lines to configure yet.</small>}

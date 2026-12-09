@@ -12,7 +12,7 @@ async function pricingReview(page:Page){
  return panel;
 }
 test('Pricing Review previews, saves and undoes missing production rates without rewriting selling prices',async({page,baseURL},info)=>{
- test.skip(!['phone-390','desktop-1280'].includes(info.project.name));
+ test.skip(!['phone-320','phone-390','desktop-1280','desktop-1440'].includes(info.project.name));
  const origin=new URL(baseURL!).origin;
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  await page.goto('/home');
@@ -45,6 +45,36 @@ test('Pricing Review previews, saves and undoes missing production rates without
  const panel=await pricingReview(page);
  const before=await state();
  expect(before.total).toBe(1056);
+ const stage=page.getByRole('region',{name:'Costs and margin',exact:true});
+ const jumps=stage.getByRole('navigation',{name:'Jump to cost review section'});
+ await expect(jumps.getByRole('button')).toHaveText(['Quote totals','Materials & slabs','Area costs','Estimating tools']);
+ const groups=await stage.locator('.qqr-cost-target').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')));
+ expect(groups).toEqual(['Quote totals','Materials and slabs','Area costs','Estimating tools']);
+ expect(await jumps.evaluate(nav=>nav.scrollWidth<=nav.clientWidth+1)).toBe(true);
+ const layout=await jumps.evaluate(nav=>({
+  viewport:document.documentElement.clientWidth,
+  pageWidth:document.documentElement.scrollWidth,
+  targets:[...nav.querySelectorAll('button')].map(button=>{
+   const rect=button.getBoundingClientRect();
+   return {height:rect.height,left:rect.left,right:rect.right};
+  }),
+ }));
+ expect(layout.pageWidth).toBeLessThanOrEqual(layout.viewport+1);
+ for(const target of layout.targets){
+  expect(target.left).toBeGreaterThanOrEqual(0);
+  expect(target.right).toBeLessThanOrEqual(layout.viewport+1);
+  if(info.project.name.startsWith('phone'))expect(target.height).toBeGreaterThanOrEqual(44);
+ }
+ await jumps.getByRole('button',{name:'Area costs',exact:true}).press('Enter');
+ await expect(stage.getByRole('group',{name:'Area costs',exact:true})).toBeFocused();
+ await expect(stage.getByRole('button',{name:'Edit costs for Kitchen'})).toBeVisible();
+ await jumps.getByRole('button',{name:'Estimating tools',exact:true}).click();
+ await expect(stage.getByRole('region',{name:'Estimating tools',exact:true})).toBeFocused();
+ await expect(stage.getByText('Sourcing alternatives',{exact:true})).toBeVisible();
+ await expect(stage.getByText('Multifamily rollup',{exact:true})).toHaveCount(0);
+ await jumps.getByRole('button',{name:'Materials & slabs',exact:true}).click();
+ await expect(stage.getByRole('group',{name:'Materials and slabs',exact:true})).toBeFocused();
+ expect(await state()).toEqual(before);
  const material=page.getByRole('region',{name:'Material and slab totals'});
  const quartz=material.getByRole('row').filter({hasText:'QC Quartz'});
  await expect(quartz.getByRole('cell',{name:'24.00',exact:true})).toBeVisible();

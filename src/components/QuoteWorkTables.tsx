@@ -442,6 +442,7 @@ function ScopeRows({quote,section,general=false,view,showColumns=false,selected,
            value={line.unitLabel??''} maxLength={12} disabled={!editable}
            onChange={e=>changes({unitLabel:e.target.value})}/>}
          {line.quantitySource?.field==='miterInches'&&<small>Linked IN</small>}
+         {line.quantitySource?.field==='miterLf'&&<small>Linked LF</small>}
         </div>:<span>—</span>}
        <div className="qwt-detail">{line.pricingMode==='none'?<span>—</span>:
         line.pricingMode==='quantity-rate'
