@@ -25,3 +25,30 @@ npx playwright test -c playwright.cad-preview-local.config.ts e2e/cad-lite-revis
 ```
 
 The comparison shows exact old and new measurements, quantity, and seam positions, with summary counts and one row for the two-piece seamed top. Use the sample selector to check a no-op resend, an issued quote, a different saved drawing, unsupported geometry, or an older revision. None of these scenarios opens a real drawing or quote, touches local quote storage, calculates prices, or writes anything. Integrating the live sender and persisting source identity remain separate, gated batches.
+
+## Offline paired evidence
+
+This fixture imports the real CAD stable-ID measurement source (CAD Lite App checkout
+`d9523d2203aefe2b430eea85396a5ec4edab4e80`) and the real SalesShop draft planner
+(the `9c10cd0` preview). It uses only fabricated records, runs in Node, and needs no
+app servers, Supabase, browser sessions, or customer files. Run from SalesShop:
+
+```sh
+CAD_LITE_REVIEW_CHECKOUT=/path/to/cad-lite-review npx vitest run -c scripts/qc/cad-revision-paired.config.ts
+```
+
+The JSON round trip verifies exactly which fields CAD emits; it is **not** a new
+runtime message format or validation of arbitrary messages as trustworthy. The test
+covers reorder, identical resend, a 0.001-inch edit, changed seam position with
+stable assembly membership, a split that must be reviewed as separate removed/added
+entries, older/same-number conflicts, unsupported geometry, copied or unsaved
+drawings, and issued quotes. One seamed top with a repeat count of two is still one
+top row, not one row per slab fragment. The v3 control stays positional and does not
+expose native piece IDs.
+
+The comparison does not read manual edits, prices, or quote rows. Detecting manually
+changed SalesShop values is explicitly **not verified or supported** by this test;
+applying a revision stays out of scope until a separate review defines and tests a
+conflict rule and private draft source tracking. Before exposing any runtime preview,
+verify schema rejection for untrusted payloads, exact source and destination
+authorization, privacy boundaries, and no mutation of quotes or their history.
