@@ -4,6 +4,7 @@ import {createPiece,prepareFabricationSplit} from '@cad-review/domain/pieces';
 import {measureSavedDrawingRevision} from '@cad-review/browser/sales-shop-revision-measurements';
 import {buildTakeoffRequest} from '@cad-review/browser/sales-shop-takeoff';
 import {planCadTakeoffRevision} from '../../src/services/cadTakeoffRevisionPlan';
+import {reviewFixtureCadRevision} from './cad-revision-boundary';
 
 const drawing='a1234567-1234-1234-1234-123456789012';
 const copied='b1234567-1234-1234-1234-123456789012';
@@ -140,4 +141,26 @@ it('offline real split measurements do not replace a manual CRM change or remove
   expect(()=>measured([],4)).toThrow('There are no countertop pieces to send.');
   expect(current).toMatchObject({count:3,unitPrice:820.13});
   expect(JSON.stringify([moved,removed])).not.toMatch(/820.13|unitPrice/);
+});
+
+it('real CAD measured data passes the prospective boundary and private source text does not',()=>{
+  const prior=measured(split(31.247));
+  const incoming=measured(split(32.123),4);
+  const [top]=prior.tops;
+  const requestId='ffeeddcc-1234-1234-1234-123456789012';
+  const result=reviewFixtureCadRevision({requestId,snapshot:incoming},{
+    source:'expected-direct-frame',
+    actor:{kind:'verified-fixture',userId:'fixture-owner',organizationId:'fixture-organization'},
+    selection:{draftId:'fixture-draft',draftVersion:2,requestId},
+    draft:{
+      id:'fixture-draft',ownerUserId:'fixture-owner',organizationId:'fixture-organization',
+      version:2,state:'draft',prior,
+      linkedRows:[{rowId:'fixture-assembly-row',provenance:{kind:'verified',source:{
+        drawingId:prior.drawingId,revision:prior.revision,layoutId:top.layoutId,pieceIds:top.pieceIds,
+      }},current:top,crmOnlyEdits:'unknown'}],
+    },
+    consumedRequestIds:new Set(),
+  });
+  expect(result).toMatchObject({kind:'review',rows:[{action:'review-change',rowId:'fixture-assembly-row'}]});
+  expect(JSON.stringify([incoming,result])).not.toMatch(/PRIVATE_|price|notes/);
 });

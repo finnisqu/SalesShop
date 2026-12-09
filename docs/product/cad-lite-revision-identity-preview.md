@@ -81,3 +81,44 @@ Observed boundary: the current CAD measurement candidate rejects a drawing with 
 countertops rather than emitting an empty revision. The paired fixture removes an
 assembly while another top remains. Removing the final CAD top will need an explicit
 future policy; it may not be inferred from an empty or failed transfer.
+
+## Prospective read-only boundary (fixture only)
+
+The standalone boundary fixture validates exact own data fields and bounded lists, enforces
+CAD ID namespaces, and projects the minimal snapshot shape before comparison. It has no
+user, organization, draft, or trust claims in the message. A *separate simulated local
+context* must already bind the direct CAD frame, the pending request, the selected draft
+and its current version, and the verified owner and organization. Wrong draft or owner,
+untrusted or unknown actors, stale versions, replay, cross-drawing IDs, issued quotes,
+and unsupported or malformed measurements fail closed. Replay information is read from a
+fixture set; the test does not consume, persist, or atomically reserve a request. The
+positive case uses the real CAD measurement helper. Neither label/notes data from CAD nor
+private pricing from SalesShop is used in the result.
+
+Run standalone boundary tests with `npx vitest run scripts/qc/cad-revision-boundary.test.ts`.
+The paired command above covers the same adapter with actual CAD-derived fixtures.
+The simulated actor, frame and draft claims are **not authentication**. This is not a
+ratified wire format or an adapter for any browser/production code.
+
+### Live integration gate: owner review before making this operational
+
+1. Choose the trusted source of private lineage. Decide whether revision linkage is
+   session-only (cannot reconcile after reload/signout or on another device), or persists
+   with private quote data for repeat use. Durable linkage needs an explicit storage/access
+   design and migration approval before any writes. Do not use CAD messages or URL params
+   to assert ownership, previous CAD state, link freshness, permissions, or manual-edit flags.
+2. For a read-only prototype, bind the existing exact CAD host and real iframe WindowProxy
+   to one authenticated SalesShop tab and a locally selected draft; resolve ownership and
+   quote state through the chosen trusted CRM authorization/storage boundary. A worker/API
+   if required must authorize independently for each targeted quote and keep CRM fields
+   off the browser message. Define strict versioned schema, limits, one-time request lifecycle,
+   and non-oracular errors without changing v2/v3. Do not assume the fixture trust flags
+   have any live meaning.
+3. In isolated signed-in staging, prove own draft vs different user/organization, issued
+   and stale draft denial, known-origin/frame rejection, repeat/reorder, refresh and logout,
+   exact seam/quantity, manual conflicts, and no customer/PDF/receipt data leakage. Show
+   preview/cancel only first. No quote write, price calculation, or permissions change.
+4. Design and approve Apply separately: explicit choices for conflicts, atomic recheck of
+   owner, draft version, and request freshness, issued history immutability, rollback and
+   safe stale handling. Decide last-top removal explicitly or keep it unsupported. Avoid
+   deleting manual rows or replacing manual prices. No automatic write from a message.
