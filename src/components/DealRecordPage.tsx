@@ -417,7 +417,7 @@ export function DealRecordPage({ dealId, onBack, backLabel }: { dealId: string; 
 <RecordTasksPanel kind="deal" id={deal.id} name={deal.name} editing={unlinking}
         quickActions={<DealBidReminder deal={deal}/>}/>
  </>},
- ...(import.meta.env.DEV || import.meta.env.VITE_SALES_SHOP_PROJECT_ACTIONS === '1'
+ ...(import.meta.env.VITE_SALES_SHOP_PROJECT_ACTIONS !== '0'
    ? [{id:'project-actions',label:'Project Actions',internalToolbar:true,
        content:<DealProjectActions dealId={deal.id} editable={canEditCrm}/>}]
    : []),

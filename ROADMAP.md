@@ -1,4 +1,4 @@
-> **December 10 — Deal Project Actions (review, not live):** [Phase and building checklists](docs/crm/deal-project-actions.md) with deadlines, notes, next milestone and opt-in personal Tasks. Signed-in persistence is staged in review SQL; no live migration or deployment.
+> **December 10 — Deal Project Actions (production release approved):** [Phase and building checklists](docs/crm/deal-project-actions.md) with deadlines, notes, next milestone and opt-in personal Tasks. The additive storage migration was installed before enabling the tab; verify the exact Cloudflare release. No existing Deal records were changed.
 
 > **December 7 — Quick Quote Pricing Review (review):** [Production baseline, editable costs, and material/slab totals](docs/product/quick-quote-pricing-review-baseline.md) in one private review step. Preserve selling prices and make unknowns visible.
 

@@ -28,7 +28,7 @@ try{
             and current_setting('fixture.role',true) = 'editor'$$;
     grant usage on schema private to authenticated;
   `);
-  await db.exec(await readFile(new URL('../supabase/review/deal_project_action_lists.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261210183738_deal_project_action_lists.sql',import.meta.url),'utf8'));
   const enter=async (orgId,role)=>{
     await db.exec('reset role;');
     await db.query("select set_config('fixture.org',$1,false),set_config('fixture.role',$2,false)",[orgId,role]);

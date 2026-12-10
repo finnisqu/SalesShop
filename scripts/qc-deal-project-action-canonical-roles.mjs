@@ -15,7 +15,7 @@ function definition(source,name) {
 const [members,areas,checklists]=await Promise.all([
   text('../supabase/migrations/20261005_harden_security_definer_surface.sql'),
   text('../supabase/migrations/20261008_industry_member_departments.sql'),
-  text('../supabase/review/deal_project_action_lists.sql'),
+  text('../supabase/migrations/20261210183738_deal_project_action_lists.sql'),
 ]);
 const db=new PGlite();
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');

@@ -1,6 +1,7 @@
--- REVIEW ONLY. Not part of the migration chain. Do not apply to a hosted
--- database until specifically authorized and validated with synthetic users.
+-- Add a separate Project Actions list per Deal. Existing CRM rows and policies are unchanged.
 begin;
+set local lock_timeout = '3s';
+set local statement_timeout = '20s';
 
 create table public.deal_project_action_lists (
   organization_id uuid not null,
@@ -56,4 +57,5 @@ create policy deal_project_actions_update on public.deal_project_action_lists
 comment on table public.deal_project_action_lists is
   'One internal milestone checklist per Deal; inherits Deal visibility and CRM editor permissions. Not a public quote or payment record.';
 
+notify pgrst, 'reload schema';
 commit;
