@@ -21,7 +21,13 @@ const schema = `
   create table qc_cad.quotes (
     org text, id text, owner_id text, state text not null, version bigint not null,
     total_cents bigint not null, issued_pdf_text text not null, private_note text not null,
+    archived boolean not null default false, document_type text not null default 'quote',
     primary key(org,id)
+  );
+  create table qc_cad.geometry_rows (
+    org text, quote_id text, id text, measure jsonb not null,
+    primary key(org,quote_id,id),
+    foreign key(org,quote_id) references qc_cad.quotes(org,id)
   );
   create table qc_cad.editors (
     org text, actor text, active boolean not null, can_edit_quotes boolean not null,
@@ -41,8 +47,15 @@ const schema = `
   alter table qc_cad.links force row level security;
   grant usage on schema qc_cad to qc_cad_reader;
   grant select on qc_cad.links to qc_cad_reader;
-  grant select (org,id,owner_id,state,version) on qc_cad.quotes to qc_cad_reader;
+  grant select (org,id,owner_id,state,version,archived,document_type) on qc_cad.quotes to qc_cad_reader;
   grant select on qc_cad.editors to qc_cad_reader;
+  alter table qc_cad.geometry_rows enable row level security;
+  alter table qc_cad.geometry_rows force row level security;
+  grant select on qc_cad.geometry_rows to qc_cad_reader;
+  create policy geometry_for_visible_link on qc_cad.geometry_rows
+  for select to qc_cad_reader using (
+    exists(select 1 from qc_cad.links l where l.org=geometry_rows.org and l.quote_id=geometry_rows.quote_id)
+  );
   create policy own_current_draft on qc_cad.links
   for select to qc_cad_reader using (
     not invalidated and linked_owner = nullif(current_setting('qc.actor',true),'') and
@@ -50,7 +63,7 @@ const schema = `
     exists(select 1 from qc_cad.quotes q join qc_cad.editors m
       on m.org=q.org and m.actor=q.owner_id
       where q.org=links.org and q.id=links.quote_id and q.owner_id=links.linked_owner
-        and q.state='draft' and m.active and m.can_edit_quotes)
+        and q.state='Draft' and not q.archived and q.document_type='quote' and m.active and m.can_edit_quotes)
   );
   -- Fixture write is privileged owner activity; the preview reader never calls this.
   create function qc_cad.invalidate_reassigned_link() returns trigger
@@ -68,13 +81,21 @@ const schema = `
     ('org-a','owner-a',true,true),('org-a','admin-a',true,true),
     ('org-a','expired-a',false,true),('org-a','viewer-a',true,false),
     ('org-b','owner-a',true,true);
-  insert into qc_cad.quotes values
-    ('org-a','draft-1','owner-a','draft',12,24200,'draft','canary:private-notes'),
-    ('org-a','issued-1','owner-a','issued',20,42000,'canary:frozen-pdf','canary:private-notes'),
-    ('org-a','draft-expired','expired-a','draft',4,10,'draft','private'),
-    ('org-a','draft-viewer','viewer-a','draft',4,10,'draft','private'),
-    ('org-a','old-unlinked','owner-a','draft',4,10,'draft','private'),
-    ('org-b','draft-1','owner-a','draft',12,22,'draft','canary:other-org');
+  insert into qc_cad.quotes (org,id,owner_id,state,version,total_cents,issued_pdf_text,private_note) values
+    ('org-a','draft-1','owner-a','Draft',12,24200,'Draft','canary:private-notes'),
+    ('org-a','issued-1','owner-a','Sent',20,42000,'canary:frozen-pdf','canary:private-notes'),
+    ('org-a','draft-expired','expired-a','Draft',4,10,'Draft','private'),
+    ('org-a','draft-viewer','viewer-a','Draft',4,10,'Draft','private'),
+    ('org-a','old-unlinked','owner-a','Draft',4,10,'Draft','private'),
+    ('org-b','draft-1','owner-a','Draft',12,22,'Draft','canary:other-org'),
+    ('org-a','ready-1','owner-a','Ready',12,10,'Draft','private'),
+    ('org-a','archived-1','owner-a','Draft',12,10,'Draft','private'),
+    ('org-a','change-1','owner-a','Draft',12,10,'Draft','private');
+  update qc_cad.quotes set archived=true where id='archived-1';
+  update qc_cad.quotes set document_type='change-order' where id='change-1';
+  insert into qc_cad.geometry_rows values
+    ('org-a','draft-1','fixture-row-id','{"lengthIn":81.997,"widthIn":25.5,"count":2,"seamOffsetIn":36.125}'),
+    ('org-b','draft-1','fixture-row-id','{"lengthIn":42,"widthIn":12,"count":1}');
 `;
 
 function runChildren(){
@@ -110,11 +131,33 @@ async function runPhase(phase,path){
       where l.org=$1 and l.quote_id=$2 and l.drawing_id=$3 and q.version=$4 and l.source_scope=$5
     `,[org,id,drawing,version,scope])).rows;
   });
+  // Model a consistent server-derived comparison fence, not an authorization
+  // token and not a ratified runtime implementation. A separately committed
+  // geometry write can change this value even when the quote header is unchanged.
+  const fence=({actor='owner-a',org='org-a',id='draft-1',compare=null}={})=>db.transaction(async tx=>{
+    await tx.exec('set transaction isolation level repeatable read read only; set local role qc_cad_reader');
+    await tx.query("select set_config('qc.actor',$1,true), set_config('qc.org',$2,true)",[actor,org]);
+    return (await tx.query(`
+      with scoped as (
+        select encode(sha256(convert_to(jsonb_build_array(
+          q.version,l.drawing_id,l.source_scope,l.revision,l.row_keys,
+          coalesce((select jsonb_agg(jsonb_build_array(r.id,r.measure) order by r.id)
+                    from qc_cad.geometry_rows r where r.org=l.org and r.quote_id=l.quote_id),'[]'::jsonb)
+        )::text,'UTF8')),'hex') as stamp
+        from qc_cad.links l join qc_cad.quotes q on q.org=l.org and q.id=l.quote_id
+        where q.org=$1 and q.id=$2
+      )
+      select stamp from scoped where $3::text is null or stamp=$3
+    `,[org,id,compare])).rows[0]?.stamp??null;
+  });
   try{
     if(phase==='seed'){
       await db.exec(schema);
       await seedLink('draft-1');
       await seedLink('issued-1');
+      await seedLink('ready-1');
+      await seedLink('archived-1');
+      await seedLink('change-1');
       await seedLink('draft-expired','expired-a');
       await seedLink('draft-viewer','viewer-a');
       await seedLink('draft-1','owner-a',{...snapshot,drawingId:copy},'org-b');
@@ -131,6 +174,19 @@ async function runPhase(phase,path){
       assert.deepEqual(await read({scope:'cad-dev'}),[]);
       assert.deepEqual(await read({version:11}),[]);
       assert.deepEqual(await read({id:'issued-1',version:20}),[]);
+      for(const id of ['ready-1','archived-1','change-1'])assert.deepEqual(await read({id}),[]);
+      const selection=await fence();
+      assert.match(selection,/^[0-9a-f]{64}$/);
+      assert.equal(await fence({actor:'admin-a'}),null);
+      assert.equal(await fence({compare:selection}),selection);
+      await db.exec(`update qc_cad.geometry_rows set measure=jsonb_set(measure,'{lengthIn}','81.998')
+        where org='org-a' and quote_id='draft-1'`);
+      assert.deepEqual(await read(),rows); // Header version did not change.
+      assert.equal(await fence({compare:selection}),null);
+      const fresh=await fence();
+      assert.ok(fresh&&fresh!==selection);
+      assert.equal(await fence({compare:fresh}),fresh);
+      console.log('Stage gate proof: a 0.001-inch separately saved measurement invalidated the selection without a header change.');
       assert.deepEqual(await read({id:'draft-expired',actor:'expired-a',version:4}),[]);
       assert.deepEqual(await read({id:'draft-viewer',actor:'viewer-a',version:4}),[]);
       assert.deepEqual(await read({id:'old-unlinked',version:4}),[]);

@@ -87,3 +87,8 @@ Check issued PDF contents/total and absence of stored link fields on public
 surfaces. No hosted schema work, feature wiring or deployment is authorized by
 this design proof. See [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security)
 and [Data API exposure controls](https://supabase.com/docs/guides/api/securing-your-api).
+
+The [staging acceptance brief](cad-revision-staging-gate.md) records the
+normalized quote sync findings and the exact read-only test order. It also
+extends the disposable proof to reject archived, Ready and non-quote documents
+and stale selections after separately committed geometry changes.
