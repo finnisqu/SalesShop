@@ -1,3 +1,5 @@
+> **December 10 — Deal Project Actions (review, not live):** [Phase and building checklists](docs/crm/deal-project-actions.md) with deadlines, notes, next milestone and opt-in personal Tasks. Signed-in persistence is staged in review SQL; no live migration or deployment.
+
 > **December 7 — Quick Quote Pricing Review (review):** [Production baseline, editable costs, and material/slab totals](docs/product/quick-quote-pricing-review-baseline.md) in one private review step. Preserve selling prices and make unknowns visible.
 
 > **December 7 — Quick Quote Bulk Area Materials (review):** [Select Areas and choose Material](docs/product/quick-quote-bulk-materials.md) to assign, copy, or clear a material in one undoable edit without changing selling prices.

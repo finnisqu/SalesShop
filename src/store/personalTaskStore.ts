@@ -59,6 +59,8 @@ export interface PersonalTask {
   /** Trusted quote delivery/external-submission proof for generated bid Tasks. */
   submissionConfirmedAt?:string;
 }
+export const projectActionTaskId=(scope:string,dealId:string,actionId:string)=>
+  'task_project_action:'+encodeURIComponent(scope)+':'+encodeURIComponent(dealId)+':'+actionId;
 export type TaskChanges=Partial<Omit<PersonalTask,'id'|'createdAt'|'updatedAt'>>;
 export type NotebookPromotionKind='task'|'touchpoint'|'deal'|'contact'|'company';
 export interface TaskPromotion {
@@ -73,6 +75,7 @@ interface TaskState {
   setSyncStatus:(status:TaskState['syncStatus'],error?:string|null)=>void;
   receiveCloud:(scope:string,tasks:PersonalTask[])=>void;
   load:(scope:string|null)=>void;
+  promoteProjectAction:(scope:string,dealId:string,actionId:string,title:string,dueDate?:string)=>string|null;
   add:(title:string,dueDate?:string,linked?:TaskLink)=>string|null;
   createTask:(title:string,changes?:TaskChanges)=>string|null;
   updateTask:(id:string,changes:TaskChanges)=>void;
@@ -169,6 +172,24 @@ export const usePersonalTaskStore=create<TaskState>((set,get)=>({
       createdAt:now,updatedAt:now};
     const tasks=[task,...get().tasks];
     set({tasks});persist(scope,tasks);return task.id;
+  },
+  promoteProjectAction:(expectedScope,dealId,actionId,title,dueDate)=>{
+    const {scope,tasks}=get();
+    const clean=trim(title);
+    if(!scope||scope!==expectedScope||!clean)return null;
+    const id=projectActionTaskId(scope,dealId,actionId);
+    const existing=tasks.find(task=>task.id===id);
+    // The same action has one identity across tabs/devices. Never recreate
+    // a deliberately removed Task or replace its independent edits.
+    if(existing)return existing.deletedAt?null:id;
+    const now=new Date().toISOString();
+    const linked:TaskLink={type:'project',id:dealId};
+    const deadline=validDate(dueDate)?dueDate:undefined;
+    const task:PersonalTask={id,title:clean,workspaceScope:scope,linked,associations:[linked],
+      sourceObjectId:'project-action:'+actionId,dueDate:deadline,originalDueDate:deadline,
+      dueDateHistory:[],createdAt:now,updatedAt:now,type:'todo',priority:'normal',status:'open'};
+    const next=[task,...tasks];
+    set({tasks:next});persist(scope,next);return id;
   },
   add:(title,dueDate,linked)=>get().createTask(title,{dueDate,linked}),
   updateTask:(id,changes)=>{

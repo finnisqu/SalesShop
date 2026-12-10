@@ -10,6 +10,7 @@ import {RecordRelationshipPicker} from './RecordRelatedActions';
 import {RecordUnlinkAction} from './RecordUnlinkAction';
 import {UnifiedRecordPicker} from './UnifiedRecordPicker';
 import {RecordTasksPanel} from './RecordTasksPanel';
+import {DealProjectActions} from './DealProjectActions';
 import {RecordFilesPanel} from './RecordFilesPanel';
 import {RecordEmailThreadsPanel} from './RecordEmailThreadsPanel';
 import {DealBidReminder} from './DealBidReminder';
@@ -416,6 +417,10 @@ export function DealRecordPage({ dealId, onBack, backLabel }: { dealId: string; 
 <RecordTasksPanel kind="deal" id={deal.id} name={deal.name} editing={unlinking}
         quickActions={<DealBidReminder deal={deal}/>}/>
  </>},
+ ...(import.meta.env.DEV || import.meta.env.VITE_SALES_SHOP_PROJECT_ACTIONS === '1'
+   ? [{id:'project-actions',label:'Project Actions',internalToolbar:true,
+       content:<DealProjectActions dealId={deal.id} editable={canEditCrm}/>}]
+   : []),
  {id:'company',label:'Company',tools:canEditCrm?<button type="button" aria-label={unlinking?'Done managing links':'Manage links'}
     onClick={()=>setUnlinking(v=>!v)}>{unlinking?'Done':'Manage'}</button>:undefined,
   toolbar:{label:'Company',meta:related.company?'1 linked':'No company',
