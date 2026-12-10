@@ -291,14 +291,16 @@ export async function gmailThreadSummary(token:string,id:string,signal?:AbortSig
   '&metadataHeaders=Reply-To&metadataHeaders=Date&metadataHeaders=Subject',signal);
  return summarizeGmailThread(response);
 }
+export const GMAIL_CONVERSATIONS_PER_PAGE=50;
 export interface GmailPage {threads:GmailThreadSummary[];nextPageToken?:string}
 export async function gmailThreadPage(token:string,query:string,pageToken?:string,
- signal?:AbortSignal):Promise<GmailPage>{
+ signal?:AbortSignal,pageSize=20):Promise<GmailPage>{
  const search=query.trim().slice(0,900)||'newer_than:90d';
- const params=new URLSearchParams({q:search,maxResults:'20'});
+ const params=new URLSearchParams({q:search,maxResults:String(pageSize)});
  if(pageToken)params.set('pageToken',pageToken);
  const result=await gmailGet<GmailListResponse>(token,'threads?'+params.toString(),signal);
- const references=(result.threads??[]).map(row=>row.id).filter((id):id is string=>Boolean(id));
+ const references=[...new Set((result.threads??[]).map(row=>row.id)
+  .filter((id):id is string=>Boolean(id)))];
  const summaries:GmailThreadSummary[]=[];
  // Bound concurrency to avoid creating a burst of 20 parallel Gmail API calls.
  for(let i=0;i<references.length;i+=4){

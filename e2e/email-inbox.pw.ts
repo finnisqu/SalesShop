@@ -34,6 +34,7 @@ async function connectFixture(page:Page) {
 }
 test('Email is a compact inbox with on-demand help and preserved CRM actions',async ({page},testInfo)=>{
  const queries:string[]=[];
+ const sizes:string[]=[];
  const requests:string[]=[];
  await page.route('**/*',route=>{
   const host=new URL(route.request().url()).hostname;
@@ -44,8 +45,9 @@ test('Email is a compact inbox with on-demand help and preserved CRM actions',as
   requests.push(route.request().method());
   if(url.pathname.endsWith('/threads')){
    queries.push(url.searchParams.get('q')??'');
-   await route.fulfill({json:{threads:url.searchParams.has('pageToken')?[{id:'page2-1'}]:
-    [{id:'thread-1'},...Array.from({length:15},(_,i)=>({id:'thread-extra-'+(i+1)}))],...(
+   sizes.push(url.searchParams.get('maxResults')??'');
+   await route.fulfill({json:{threads:url.searchParams.has('pageToken')?[{id:'thread-1'},{id:'page2-51'}]:
+    [{id:'thread-1'},...Array.from({length:49},(_,i)=>({id:'thread-extra-'+(i+1)}))],...(
     url.searchParams.has('pageToken')?{}:{nextPageToken:'page-2'})}});
    return;
   }
@@ -76,6 +78,9 @@ test('Email is a compact inbox with on-demand help and preserved CRM actions',as
  await connectFixture(page);
  const row=workspace.getByRole('button',{name:/Morgan Cabinetry.*Jamestown cabinet schedule/});
  await expect(row).toBeVisible();
+ const rows=workspace.locator('.ss-email-thread-row');
+ await expect(rows).toHaveCount(50);
+ await expect(workspace.getByRole('textbox',{name:'Gmail search'})).toHaveValue('');
  await expect(workspace.getByRole('button',{name:'Disconnect'})).toBeHidden();
  await workspace.getByText(mailbox,{exact:true}).first().click();
  await expect(workspace.getByText(/read-only · Auto-renewing/)).toBeVisible();
@@ -89,6 +94,16 @@ test('Email is a compact inbox with on-demand help and preserved CRM actions',as
  await workspace.getByRole('button',{name:'Load more conversations'}).click();
  await expect.poll(()=>queries.length).toBe(3);
  expect(queries[2]).toBe('in:inbox newer_than:90d');
+ await expect(rows).toHaveCount(51);
+ await expect(row).toHaveCount(1);
+ await workspace.getByRole('button',{name:'Refresh mail',exact:true}).click();
+ await expect.poll(()=>queries.length).toBe(4);
+ expect(queries[3]).toBe('in:inbox newer_than:90d');
+ await expect(rows).toHaveCount(50);
+ await expect(workspace.getByRole('textbox',{name:'Gmail search'})).toHaveValue('draft text not yet submitted');
+ await workspace.getByRole('button',{name:'Unread',exact:true}).click();
+ await expect.poll(()=>queries.at(-1)).toBe('is:unread newer_than:90d');
+ await expect(workspace.getByRole('heading',{name:'Unread',exact:true})).toBeVisible();
  await workspace.getByRole('button',{name:'Sent',exact:true}).click();
  await expect.poll(()=>queries.at(-1)).toBe('in:sent newer_than:90d');
  await workspace.getByRole('textbox',{name:'Gmail search'}).fill('subject:Jamestown');
@@ -99,6 +114,14 @@ test('Email is a compact inbox with on-demand help and preserved CRM actions',as
  await page.screenshot({path:testInfo.outputPath('inbox.png')});
  await row.click();
  const reader=workspace.getByRole('region',{name:'Selected conversation'});
+ await expect(reader.getByText(body)).toBeVisible();
+ const previous=reader.getByRole('button',{name:'Previous conversation',exact:true});
+ const next=reader.getByRole('button',{name:'Next conversation',exact:true});
+ await expect(previous).toBeDisabled();
+ await next.click();
+ await expect(reader.getByRole('heading',{name:'Building 5 delivery window',exact:true})).toBeVisible();
+ await previous.click();
+ await expect(reader.getByRole('heading',{name:subject,exact:true})).toBeVisible();
  await expect(reader.getByText(body)).toBeVisible();
  await expect(reader.getByRole('textbox',{name:'Gmail search'})).toHaveCount(0);
  await expect(reader.getByRole('button',{name:'New task'})).toBeEnabled();
@@ -125,4 +148,5 @@ test('Email is a compact inbox with on-demand help and preserved CRM actions',as
  }
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  expect(requests.every(method=>method==='GET')).toBe(true);
+ expect(sizes.every(size=>size==='50')).toBe(true);
 });

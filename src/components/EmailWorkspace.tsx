@@ -6,7 +6,7 @@ import {useDealPeopleStore,dealPeopleScope} from '../store/dealPeopleStore';
 import {useGmailSessionStore,validGmailToken} from '../store/gmailSession359a';
 import {useEmailThreadLinkStore} from '../store/emailThreadLinkStore359a';
 import {emailWorkspaceScope,type EmailTarget,type EmailTargetKind} from '../services/emailThreadLinks359a';
-import {gmailClientId,gmailThreadDetails,
+import {gmailClientId,gmailThreadDetails,GMAIL_CONVERSATIONS_PER_PAGE,
  type GmailThreadDetails,type GmailThreadSummary} from '../services/gmailRead359a';
 import {emailTargetSuggestions} from '../services/emailThreadMatching359a';
 import {gmailAddressesInDetails395,gmailAddressFindings395,
@@ -38,12 +38,17 @@ import './email-workspace.css';
 const MAIL_VIEWS=[
  {title:'Recent mail',query:'newer_than:90d',icon:'mail'},
  {title:'Inbox',query:'in:inbox newer_than:90d',icon:'inbox'},
+ {title:'Unread',query:'is:unread newer_than:90d',icon:'unread'},
  {title:'Sent',query:'in:sent newer_than:90d',icon:'send'},
 ] as const;
 const MAIL_ICONS={
  mail:'M3 5h18v14H3z M3 6l9 7 9-7',
  inbox:'M3 13l3-8h12l3 8v6H3z M3 13h5l2 3h4l2-3h5',
  send:'M22 2 9 15 M22 2l-8 20-5-7-7-5z',
+ unread:'M3 6h18v13H3z M3 7l9 6 9-6 M17 3h4',
+ refresh:'M20 9a8 8 0 1 0 0 6 M20 4v5h-5',
+ previous:'M15 5l-7 7 7 7',
+ next:'M9 5l7 7-7 7',
  search:'M21 21l-5-5 M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
 } as const;
 function MailIcon({name}:{name:keyof typeof MAIL_ICONS}){
@@ -60,6 +65,9 @@ function threadDate(date:string){
   ...(parsed.getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})});
 }
 
+function editableQuery(value:string){
+ return MAIL_VIEWS.some(view=>view.query===value)?'':value;
+}
 function gmailBodyKey395(thread:GmailThreadSummary):string{
  return thread.latestMessageId??thread.messageCount+'|'+thread.date;
 }
@@ -89,10 +97,13 @@ export function EmailWorkspace({contacts,deals,companies}:{
  const linkThread=useEmailThreadLinkStore(s=>s.link),unlinkThread=useEmailThreadLinkStore(s=>s.unlink);
  const dealPeople=useDealPeopleStore(s=>s.links),dealPeopleStoreScope=useDealPeopleStore(s=>s.scope);
  const appliedQuery=useGmailSessionStore(s=>s.query);
- const [query,setQuery]=useState(()=>useGmailSessionStore.getState().query||MAIL_VIEWS[0].query);
+ const [query,setQuery]=useState(()=>editableQuery(useGmailSessionStore.getState().query));
  const headerRef=useRef<HTMLElement>(null);
  const readerHeading=useRef<HTMLHeadingElement>(null);
- const threadTrigger=useRef<HTMLButtonElement|null>(null);
+ const threadList=useRef<HTMLDivElement>(null);
+ const searchInput=useRef<HTMLInputElement>(null);
+ const readerBody=useRef<HTMLDivElement>(null);
+ const initialReaderFocus=useRef(false);
  const [triageFilter,setTriageFilter]=useState<GmailTriageFilter|'aside'|'followups'>('all');
  const [ruleStorage,setRuleStorage]=useState<{
   identity:string|null;rules:GmailReviewRules
@@ -175,7 +186,15 @@ export function EmailWorkspace({contacts,deals,companies}:{
  const current=matchingThreads.find(t=>t.id===activeId);
  const viewTitle=MAIL_VIEWS.find(view=>view.query===appliedQuery)?.title??'Search results';
  useEffect(()=>{
-  if(current?.id&&window.matchMedia('(max-width:780px)').matches) readerHeading.current?.focus();
+  if(!current?.id)return;
+  if(readerBody.current)readerBody.current.scrollTop=0;
+  if(window.matchMedia('(max-width:780px)').matches){
+   if(initialReaderFocus.current)readerHeading.current?.focus();
+   else readerHeading.current?.scrollIntoView({block:'nearest'});
+  }else{
+   threadList.current?.querySelector('.ss-email-thread.is-selected')?.scrollIntoView({block:'nearest'});
+  }
+  initialReaderFocus.current=false;
  },[current?.id]);
  const findings=useMemo(()=>details&&current&&mailbox&&
   details.summary.id===current.id&&
@@ -210,6 +229,7 @@ export function EmailWorkspace({contacts,deals,companies}:{
    !currentGmailReviewDecision(item.thread,reviewDecisions));
   return filterGmailTriage(triage,triageFilter);
  },[triage,triageFilter,reviewDecisions,threadWork]);
+ const activeRow=shownTriage.findIndex(item=>item.thread.id===activeId);
  const selectedTriage=triage.find(item=>item.thread.id===activeId);
  const selectedWork=activeId?threadWork.get(activeId):undefined;
  const selectedDecision=current&&selectedTriage?.reviewReply?
@@ -278,7 +298,7 @@ export function EmailWorkspace({contacts,deals,companies}:{
   setPersonSeed('');
   setActiveId(null);setDetails(null);setDetailError('');setSelectedTarget('');setNotice('');
   setTriageFilter('all');
-  setQuery(useGmailSessionStore.getState().query||MAIL_VIEWS[0].query);
+  setQuery(editableQuery(useGmailSessionStore.getState().query));
  },[mailbox,expectedScope]);
  // The token popup is the primary connection because it works without the
  // optional server-side redirect secret. Keep redirect as an explicit fallback.
@@ -297,7 +317,7 @@ export function EmailWorkspace({contacts,deals,companies}:{
     // Preserve the proven temporary token popup as a safe fallback while
     // #396 secrets and staged SQL are not enabled on the Worker.
     await connect();
-    await useGmailSessionStore.getState().search(query);
+    await useGmailSessionStore.getState().search(query.trim()||MAIL_VIEWS[0].query);
    }
   }catch{/* The Gmail session store displays the authorization failure. */}
  };
@@ -311,21 +331,24 @@ export function EmailWorkspace({contacts,deals,companies}:{
    setNotice(e instanceof Error?e.message:'Could not disconnect Gmail.');
   }
  };
- const runSearch=(searchQuery:string)=>{
+ const runSearch=(searchQuery:string,updateInput=true)=>{
   if(!connected||loading)return;
   ++bodyScanEpoch.current;
   setBodyScan({working:false,done:0,total:0});
-  setQuery(searchQuery);
+  if(updateInput)setQuery(editableQuery(searchQuery));
+  if(threadList.current)threadList.current.scrollTop=0;
+  setEmailAction(null);
   requestVersion.current+=1;
   setActiveId(null);setDetails(null);setDetailError('');setDetailsLoading(false);
   setSelectedTarget('');
   void searchGmail(searchQuery);
  };
  const closeReader=()=>{
+  const trigger=threadList.current?.querySelector<HTMLButtonElement>('.ss-email-thread.is-selected');
   requestVersion.current+=1;
   setActiveId(null);setDetails(null);setDetailError('');setDetailsLoading(false);
   setEmailAction(null);setSelectedTarget('');
-  requestAnimationFrame(()=>threadTrigger.current?.focus());
+  requestAnimationFrame(()=>trigger?.focus());
  };
  const openMailView=(searchQuery:string)=>{
   setTriageFilter('all');
@@ -333,7 +356,9 @@ export function EmailWorkspace({contacts,deals,companies}:{
  };
  const findThreads=(event:FormEvent)=>{
   event.preventDefault();
-  runSearch(query);
+  const folder=MAIL_VIEWS.find(view=>view.query===appliedQuery);
+  setTriageFilter('all');
+  runSearch(query.trim()||folder?.query||MAIL_VIEWS[0].query);
  };
  const updateReviewRules=(change:Partial<GmailReviewRules>)=>{
   const session=validGmailToken(expectedScope);
@@ -418,7 +443,8 @@ export function EmailWorkspace({contacts,deals,companies}:{
    setNotice(error instanceof Error?error.message:'Could not save batch review choices.');
   }
  };
- const showThread=async(id:string)=>{
+ const showThread=async(id:string,focusHeading=false)=>{
+  initialReaderFocus.current=focusHeading;
   const request=++requestVersion.current;
   setActiveId(id);setDetails(null);setDetailError('');setDetailsLoading(true);setEmailAction(null);
   setSelectedTarget('');setPersonSeed('');
@@ -535,8 +561,10 @@ export function EmailWorkspace({contacts,deals,companies}:{
    {connected&&<form onSubmit={findThreads} className="ss-email-search" role="search">
     <label className="ss-email-visually-hidden" htmlFor="ss-email-query">Gmail search</label>
     <MailIcon name="search"/>
-    <input id="ss-email-query" value={query} maxLength={180}
+    <input id="ss-email-query" ref={searchInput} value={query} maxLength={180}
      onChange={e=>setQuery(e.target.value)} placeholder="Search mail"/>
+    {query&&<button type="button" className="ss-email-clear-search" aria-label="Clear search text"
+     onClick={()=>{setQuery('');searchInput.current?.focus();}}>×</button>}
     <button type="submit" disabled={loading}>Search</button>
    </form>}
    <div className="ss-email-top-actions">
@@ -622,6 +650,7 @@ export function EmailWorkspace({contacts,deals,companies}:{
        <option value="newer_than:7d">Last 7 days</option>
        <option value="newer_than:30d">Last 30 days</option>
        <option value="newer_than:90d">Last 90 days</option>
+       <option value="has:attachment newer_than:90d">With attachments</option>
        <option value="in:sent newer_than:90d">Sent in last 90 days</option>
       </select>
      </div>
@@ -661,9 +690,16 @@ export function EmailWorkspace({contacts,deals,companies}:{
     </small>}
    </aside>
    <div className="ss-email-threads" role="region" aria-label="Gmail search results" aria-busy={loading}>
-    <h3>{viewTitle} <small>{MAIL_VIEWS.some(view=>view.query===appliedQuery)?'Last 90 days · ':''}{shownTriage.length} shown · {threads.length} loaded</small></h3>
+    <div className="ss-email-list-toolbar">
+     <h3>{viewTitle}</h3>
+     <span className="ss-email-result-count" role="status">{loading?'Loading…':
+      shownTriage.length===threads.length?threads.length+(threads.length===1?' conversation':' conversations'):
+       shownTriage.length+' of '+threads.length+' shown'}</span>
+     <button type="button" aria-label="Refresh mail" title="Refresh mail" disabled={loading||!!emailAction}
+      onClick={()=>runSearch(appliedQuery||MAIL_VIEWS[0].query,false)}><MailIcon name="refresh"/></button>
+    </div>
     <div className="ss-email-list-columns" aria-hidden="true"><span>Sender</span><span>Subject</span><span>Date</span></div>
-    <div className="ss-email-thread-list" role="list">
+    <div className="ss-email-thread-list" role="list" ref={threadList}>
     {triageFilter==='review'&&shownTriage.length>1&&
      <details className="ss-email-bulk-triage">
       <summary>Batch actions · {shownTriage.length} visible</summary>
@@ -685,7 +721,7 @@ export function EmailWorkspace({contacts,deals,companies}:{
      const work=threadWork.get(t.id);
      return <div key={t.id} className="ss-email-thread-row" role="listitem">
       <button type="button" className={'ss-email-thread'+(activeId===t.id?' is-selected':'')}
-       aria-pressed={activeId===t.id} onClick={event=>{threadTrigger.current=event.currentTarget;void showThread(t.id);}}>
+       aria-pressed={activeId===t.id} onClick={()=>{void showThread(t.id,true);}}>
        <span className="ss-email-sender" title={t.from}>{senderLabel(t.from)}
         {t.messageCount>1&&<small> {t.messageCount}</small>}</span>
        <span className="ss-email-subject"><strong>{t.subject}</strong>
@@ -709,14 +745,29 @@ export function EmailWorkspace({contacts,deals,companies}:{
       </button>
      </div>;
     })}
-    {nextPage&&<button type="button" disabled={loading} className="ss-email-more"
-      onClick={()=>{void searchGmail(appliedQuery,nextPage);}}>Load more conversations</button>}
     </div>
+    {nextPage&&<footer className="ss-email-list-footer">
+     <span>More results available</span>
+     <button type="button" disabled={loading} aria-label="Load more conversations"
+      onClick={()=>{void searchGmail(appliedQuery,nextPage);}}>
+      {loading?'Loading…':'Load up to '+GMAIL_CONVERSATIONS_PER_PAGE+' more'}</button>
+    </footer>}
    </div>
    <section className="ss-email-detail" aria-label="Selected conversation">
-    {!activeId&&<div className="ss-email-empty">Choose a conversation to read messages and link it to a record.</div>}
+    {!current&&<div className="ss-email-empty">Choose a conversation to read messages and link it to a record.</div>}
     {current&&<><div className="ss-email-detail-heading">
-     <button type="button" className="ss-email-back" onClick={closeReader}>← Back to mail</button>
+     <div className="ss-email-reader-nav">
+      <button type="button" className="ss-email-back" onClick={closeReader}>← Back to mail</button>
+      {activeRow>=0&&<div className="ss-email-reader-pagination" role="group" aria-label="Navigate conversations">
+       <span>{activeRow+1} / {shownTriage.length}</span>
+       <button type="button" aria-label="Previous conversation" title="Previous conversation"
+        disabled={activeRow===0||!!emailAction}
+        onClick={()=>{void showThread(shownTriage[activeRow-1].thread.id);}}><MailIcon name="previous"/></button>
+       <button type="button" aria-label="Next conversation" title="Next conversation"
+        disabled={activeRow===shownTriage.length-1||!!emailAction}
+        onClick={()=>{void showThread(shownTriage[activeRow+1].thread.id);}}><MailIcon name="next"/></button>
+      </div>}
+     </div>
      <h3 tabIndex={-1} ref={readerHeading}>{current.subject}</h3>
      <small>{current.messageCount} {current.messageCount===1?'message':'messages'} · {current.participants.join(', ')}</small>
     </div>
@@ -797,7 +848,7 @@ export function EmailWorkspace({contacts,deals,companies}:{
       </>}
      </div>
     </div>}
-    <div className="ss-email-reader-body">
+    <div className="ss-email-reader-body" ref={readerBody}>
     {details?.summary.id===current.id&&<details key={current.id} className="ss-email-found-addresses">
      <summary>People &amp; addresses · {findings.length}</summary>
      {knownFindings.length>0&&<div className="ss-email-known-people">

@@ -15,7 +15,7 @@ describe('#394 — Gmail connection method priority',()=>{
   expect(workspace).toMatch(/onClick=\{\(\)=>\{void connectPopup\(\);\}\}>Connect Gmail<\/button>/);
   expect(workspace).not.toMatch(/onClick=\{\(\)=>\{void connectRedirect\(\);\}\}>Connect Gmail<\/button>/);
   expect(workspace).toContain('await connect();');
-  expect(workspace).toContain('await useGmailSessionStore.getState().search(query);');
+  expect(workspace).toContain('await useGmailSessionStore.getState().search(query.trim()||MAIL_VIEWS[0].query);');
  });
  it('keeps the Worker redirect available but clearly marked as an alternative',()=>{
   expect(workspace).toMatch(/onClick=\{\(\)=>\{void connectRedirect\(\);\}\}>Try redirect instead<\/button>/);

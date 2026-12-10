@@ -1,5 +1,5 @@
 import {create} from 'zustand';
-import {authorizeGmail,gmailProfile,gmailThreadPage,revokeGmailToken,
+import {authorizeGmail,gmailProfile,gmailThreadPage,revokeGmailToken,GMAIL_CONVERSATIONS_PER_PAGE,
  type GmailThreadSummary,type GmailPage} from '../services/gmailRead359a';
 import {beginGmailRedirect,consumeGmailRedirect,isGmailRedirectCallback,
  exchangeGmailRedirect} from '../services/gmailRedirect389';
@@ -229,10 +229,13 @@ export const useGmailSessionStore=create<GmailState>((set,get)=>({
   const q=query.trim().slice(0,180);
   set({loading:true,error:null});
   try{
-   const response:GmailPage=await gmailThreadPage(token,q,pageToken);
+   const response:GmailPage=await gmailThreadPage(token,q,pageToken,undefined,GMAIL_CONVERSATIONS_PER_PAGE);
    if(get().scope!==scope||get().token!==token)return;
-   set({loading:false,query:q,threads:pageToken?[...get().threads,...response.threads]:
-    response.threads,nextPageToken:response.nextPageToken});
+   const existing=pageToken?get().threads:[];
+   const existingIds=new Set(existing.map(thread=>thread.id));
+   const incoming=response.threads.filter(thread=>!existingIds.has(thread.id));
+   set({loading:false,query:q,threads:pageToken?[...existing,...incoming]:incoming,
+    nextPageToken:response.nextPageToken===pageToken?undefined:response.nextPageToken});
   }catch(error){
    if(get().scope===scope&&get().token===token)
     set({loading:false,error:error instanceof Error?error.message:'Could not load Gmail conversations.'});

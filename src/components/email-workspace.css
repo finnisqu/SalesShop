@@ -383,6 +383,12 @@
  min-width:0;border:1px solid var(--ss-theme-border);border-radius:22px;
  background:var(--ss-theme-base);color:var(--ss-theme-muted)
 }
+.ss-email-workspace .ss-email-search:has(.ss-email-clear-search){
+ grid-template-columns:auto minmax(0,1fr) auto auto
+}
+.ss-email-workspace .ss-email-search .ss-email-clear-search{
+ min-width:31px;padding:0;border:0;color:var(--ss-theme-muted);background:transparent;font-size:18px
+}
 .ss-email-workspace .ss-email-search:focus-within{border-color:var(--ss-theme-accent)}
 .ss-email-workspace .ss-email-search input{
  padding:6px 4px;border:0;background:transparent;border-radius:4px;font-weight:500
@@ -457,7 +463,31 @@
 }
 .ss-email-workspace .ss-email-detail{position:relative;border-radius:0 12px 12px 0}
 .ss-email-workspace .ss-email-threads{border-right:1px solid var(--ss-theme-border)}
-.ss-email-threads>h3{flex:none;margin:0;padding:10px 12px;gap:8px}
+.ss-email-list-toolbar{
+ display:flex;align-items:center;flex:none;gap:7px;padding:5px 9px 5px 12px;min-height:40px;
+ background:var(--ss-theme-card);box-sizing:border-box
+}
+.ss-email-list-toolbar h3{margin:0;margin-right:auto;min-width:0}
+.ss-email-result-count{color:var(--ss-theme-muted);font-size:11px;white-space:nowrap}
+.ss-email-workspace :is(.ss-email-list-toolbar,.ss-email-reader-pagination) button{
+ display:grid;place-items:center;width:32px;min-height:32px;padding:0;border-color:transparent;
+ background:transparent
+}
+.ss-email-workspace :is(.ss-email-list-toolbar,.ss-email-reader-pagination) button:not(:disabled):hover{
+ background:var(--ss-theme-tint);border-color:var(--ss-theme-border)
+}
+.ss-email-list-footer{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;padding:6px 9px 6px 12px;
+ border-top:1px solid var(--ss-theme-border);color:var(--ss-theme-muted);font-size:11px;
+ background:var(--ss-theme-card)
+}
+.ss-email-workspace .ss-email-list-footer button{min-height:32px}
+.ss-email-reader-nav{display:flex;align-items:center;gap:6px}
+.ss-email-reader-pagination{
+ display:flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap;
+ font-size:11px;font-variant-numeric:tabular-nums;color:var(--ss-theme-muted)
+}
+.ss-email-reader-pagination>span{padding-right:3px}
 .ss-email-list-columns{
  display:grid;grid-template-columns:var(--mail-row-columns);gap:8px;padding:7px 12px;
  border-block:1px solid var(--ss-theme-border);background:var(--ss-theme-base);
@@ -469,7 +499,7 @@
 .ss-email-workspace .ss-email-thread-row{display:block;border-bottom:1px solid var(--ss-theme-border)}
 .ss-email-workspace .ss-email-threads .ss-email-thread-row>.ss-email-thread{
  display:grid;grid-template-columns:var(--mail-row-columns);align-items:baseline;
- gap:3px 8px;min-height:50px;width:100%;padding:7px 11px;
+ gap:3px 8px;min-height:43px;width:100%;padding:7px 11px;
  border:0;border-radius:0;background:transparent;text-align:left;
  font-weight:500
 }
@@ -488,7 +518,6 @@
 .ss-email-thread .ss-email-snippet{font-weight:500;color:var(--ss-theme-muted)}
 .ss-email-thread time{color:var(--ss-theme-muted);text-align:right;white-space:nowrap;font-size:10px}
 .ss-email-thread .ss-email-triage-thread-meta{grid-column:2/-1;font-weight:500}
-.ss-email-more{display:block;margin:9px auto}
 .ss-email-empty{padding:14px;color:var(--ss-theme-muted);font-size:12px}
 .ss-email-detail>.ss-email-empty{margin:auto;text-align:center;max-width:32ch}
 .ss-email-detail-heading{flex:none;padding:12px 13px 9px}
@@ -566,7 +595,10 @@
  .ss-email-workspace .ss-email-threads .ss-email-thread-row>.ss-email-thread{padding:10px 12px;gap:4px 8px}
  .ss-email-thread .ss-email-sender,.ss-email-thread .ss-email-subject strong{font-size:12px}
  .ss-email-workspace :is(.ss-email-header-menu>summary,.ss-email-inbox-options>summary,
- .ss-email-folders>button,.ss-email-triage-tab,.ss-email-search button,.ss-email-action-toolbar>button){min-height:44px}
+ .ss-email-folders>button,.ss-email-triage-tab,.ss-email-search button,.ss-email-action-toolbar>button,
+ .ss-email-list-toolbar button,.ss-email-reader-pagination button,.ss-email-list-footer button){min-height:44px}
+ .ss-email-workspace .ss-email-reader-pagination button{width:44px}
+ .ss-email-workspace .ss-email-list-toolbar button{width:44px}
 }
 @media(max-width:420px){
  .ss-email-heading h2{font-size:15px;gap:5px}

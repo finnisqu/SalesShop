@@ -1,6 +1,6 @@
 import {describe,it,expect,vi,beforeEach} from 'vitest';
 import {readFileSync} from 'node:fs';
-import {extractAddresses,summarizeGmailThread,displayGmailThread,gmailThreadPage,gmailThreadDetails} from './gmailRead359a';
+import {extractAddresses,summarizeGmailThread,displayGmailThread,gmailThreadPage,gmailThreadDetails,GMAIL_CONVERSATIONS_PER_PAGE} from './gmailRead359a';
 import {emailWorkspaceScope,emailLinksKey,normalizeMailbox,validateEmailLink,
  loadEmailLinks,saveEmailLinks} from './emailThreadLinks359a';
 import {emailTargetSuggestions} from './emailThreadMatching359a';
@@ -72,9 +72,34 @@ describe('Gmail provider / CRM linking #359a',()=>{
   expect(requests).toHaveLength(2);
   expect(requests.every(r=>r.auth==='Bearer memory-only-token')).toBe(true);
   expect(requests[0].url).toContain('q=from%3Abuilder%40customer.com');
+  expect(requests[0].url).toContain('maxResults=20');
   expect(requests[1].url).toContain('format=metadata');
   await gmailThreadDetails('memory-only-token','18df9');
   expect(requests[2].url).toContain('format=full');
+ });
+ it('loads up to 50 inbox conversations with bounded metadata requests and no duplicate reads',async()=>{
+  const refs=Array.from({length:50},(_,i)=>({id:'thread-'+i}));
+  let active=0,peak=0,reads=0;
+  vi.stubGlobal('fetch',async (input:string)=>{
+   const url=new URL(input);
+   if(url.pathname.endsWith('/threads')){
+    expect(url.searchParams.get('maxResults')).toBe('50');
+    expect(url.searchParams.get('pageToken')).toBe('next-cursor');
+    return {ok:true,status:200,json:async()=>({threads:[...refs,refs[0]],nextPageToken:'third-page'})};
+   }
+   expect(url.searchParams.get('format')).toBe('metadata');
+   peak=Math.max(peak,++active);
+   reads++;
+   await Promise.resolve();
+   active--;
+   return {ok:true,status:200,json:async()=>({...sample,id:url.pathname.split('/').at(-1)})};
+  });
+  const page=await gmailThreadPage('synthetic-token','in:inbox','next-cursor',
+   undefined,GMAIL_CONVERSATIONS_PER_PAGE);
+  expect(page.threads).toHaveLength(50);
+  expect(reads).toBe(50);
+  expect(peak).toBe(4);
+  expect(page.nextPageToken).toBe('third-page');
  });
  it('has a real Connected Email page and record-scoped conversation readers',()=>{
   expect(read('components/ToolsWorkspace.tsx')).toContain("id:'email',label:'Email'");
