@@ -61,11 +61,14 @@ describe('#388a — Gmail popup OAuth diagnosis and recovery',()=>{
   expect(info.embedded).toBe(true);
   expect(info.coopStatus).toBe('missing');
  });
- it('exposes diagnostics only on demand after a failed authorization',()=>{
+ it('puts diagnostics behind the Help control without probing automatically',()=>{
   const ui=src('components/EmailWorkspace.tsx');
   const panel=src('components/GmailConnectionChecks388.tsx');
   const client=src('services/gmailRead359a.ts');
-  expect(ui).toContain('{error&&<GmailConnectionChecks388/>}');
+  const help=ui.indexOf('<summary>Help &amp; diagnostics</summary>');
+  expect(help).toBeGreaterThan(-1);
+  expect(ui.indexOf('<GmailConnectionChecks388/>',help)).toBeGreaterThan(help);
+  expect(panel).toContain('onClick={()=>{void run();}}');
   expect(panel).toContain('Check this browser');
   expect(panel).toContain('Google Auth Platform');
   expect(panel).toContain('Copy safe report');

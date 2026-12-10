@@ -25,8 +25,7 @@ export function GmailConnectionChecks388(){
  return <details className="ss-gmail-connection-checks">
   <summary>Connection checks</summary>
   <div className="ss-gmail-connection-checks-body">
-   <p>Google reported a popup problem, but that alone does not prove which setting
-    caused it. Check this browser and compare its public configuration with Google Cloud.</p>
+   <p>If Gmail won’t connect, check the browser and compare its public configuration with Google Cloud.</p>
    <button type="button" onClick={()=>{void run();}} disabled={checking}>
     {checking?'Checking…':'Check this browser'}
    </button>

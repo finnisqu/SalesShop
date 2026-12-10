@@ -1,0 +1,128 @@
+import {expect,test,type Page} from '@playwright/test';
+
+const mailbox='owner@example.test';
+const subject='Jamestown cabinet schedule';
+const snippet='Cabinet drawings are ready for review.';
+const body='Synthetic email body. Millwork delivery is Friday.';
+const from='"Morgan Cabinetry" <morgan@example.test>';
+
+async function openEmail(page:Page) {
+ await page.addInitScript(()=>sessionStorage.setItem('salesshop-tools-section-v1','email'));
+ await page.goto('/tools');
+ await expect(page.getByRole('region',{name:'Connected Email'})).toBeVisible();
+}
+async function connectFixture(page:Page) {
+ // Inject a disposable in-memory Gmail session only after the local Tools route
+ // mounts. All Gmail requests are intercepted; no actual sign-in or mail is used.
+ await page.evaluate(async (mailbox)=>{
+  const auth=await import(String('/src/store/authStore.ts'));
+  const gmail=await import(String('/src/store/gmailSession359a.ts'));
+  const links=await import(String('/src/store/emailThreadLinkStore359a.ts'));
+  const org='inbox-qc-org',user='inbox-qc-user',scope='org:'+org+':user:'+user;
+  auth.useAuthStore.setState({mode:'cloud',ready:true,organizationId:org,user:{id:user,email:mailbox},teamRole:'owner'});
+  for(let i=0;i<60&&gmail.useGmailSessionStore.getState().scope!==scope;i++)
+   await new Promise(requestAnimationFrame);
+  links.useEmailThreadLinkStore.setState({scope,links:[]});
+  gmail.useGmailSessionStore.setState({
+   scope,mailbox,token:'synthetic-token',expiresAt:Date.now()+3_600_000,
+   persistent:true,status:'connected',error:null,loading:false,
+   query:'newer_than:90d',nextPageToken:'page-2',
+   threads:[],
+  });
+  await gmail.useGmailSessionStore.getState().search('newer_than:90d');
+ },mailbox);
+}
+test('Email is a compact inbox with on-demand help and preserved CRM actions',async ({page},testInfo)=>{
+ const queries:string[]=[];
+ const requests:string[]=[];
+ await page.route('**/*',route=>{
+  const host=new URL(route.request().url()).hostname;
+  return host==='127.0.0.1'||host==='localhost'?route.continue():route.abort();
+ });
+ await page.route('https://gmail.googleapis.com/**',async route=>{
+  const url=new URL(route.request().url());
+  requests.push(route.request().method());
+  if(url.pathname.endsWith('/threads')){
+   queries.push(url.searchParams.get('q')??'');
+   await route.fulfill({json:{threads:url.searchParams.has('pageToken')?[{id:'page2-1'}]:
+    [{id:'thread-1'},...Array.from({length:15},(_,i)=>({id:'thread-extra-'+(i+1)}))],...(
+    url.searchParams.has('pageToken')?{}:{nextPageToken:'page-2'})}});
+   return;
+  }
+  const id=url.pathname.split('/').at(-1);
+  const index=id==='thread-1'?0:Number(id?.split('-').at(-1))||1;
+  const topics=['Building 5 delivery window','Stone sample confirmation','Shop drawing revisions',
+   'Supplier lead time','December bid invite','Countertop punch list','Phase 1 installer availability'];
+  await route.fulfill({json:{id,messages:[{
+   id:'msg-'+id,internalDate:String(Date.now()-index*86_400_000),snippet,
+   payload:{mimeType:'text/plain',headers:[
+    {name:'Subject',value:index===0?subject:topics[(index-1)%topics.length]},
+    {name:'From',value:index===0?from:`Project team ${index} <team-${index}@example.test>`},
+    {name:'To',value:mailbox},
+   ],body:{data:Buffer.from(body).toString('base64url')}},
+  }]}});
+ });
+ await openEmail(page);
+ const workspace=page.getByRole('region',{name:'Connected Email'});
+ const help=workspace.getByText('Help & diagnostics',{exact:true});
+ await expect(workspace.getByRole('button',{name:'Check this browser'})).toBeHidden();
+ await help.click();
+ await workspace.getByText('Connection checks',{exact:true}).click();
+ await expect(workspace.getByRole('button',{name:'Check this browser'})).toBeVisible();
+ await expect(workspace.getByText('Saved connections use encrypted',{exact:false})).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(workspace.getByRole('button',{name:'Check this browser'})).toBeHidden();
+ expect(requests).toEqual([]);
+ await connectFixture(page);
+ const row=workspace.getByRole('button',{name:/Morgan Cabinetry.*Jamestown cabinet schedule/});
+ await expect(row).toBeVisible();
+ await expect(workspace.getByRole('button',{name:'Disconnect'})).toBeHidden();
+ await workspace.getByText(mailbox,{exact:true}).first().click();
+ await expect(workspace.getByText(/read-only · Auto-renewing/)).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(workspace.getByRole('button',{name:'Disconnect'})).toBeHidden();
+
+ await workspace.getByRole('button',{name:'Inbox',exact:true}).click();
+ await expect.poll(()=>queries.at(-1)).toBe('in:inbox newer_than:90d');
+ await expect(workspace.getByRole('heading',{name:/^Inbox/})).toBeVisible();
+ await workspace.getByRole('textbox',{name:'Gmail search'}).fill('draft text not yet submitted');
+ await workspace.getByRole('button',{name:'Load more conversations'}).click();
+ await expect.poll(()=>queries.length).toBe(3);
+ expect(queries[2]).toBe('in:inbox newer_than:90d');
+ await workspace.getByRole('button',{name:'Sent',exact:true}).click();
+ await expect.poll(()=>queries.at(-1)).toBe('in:sent newer_than:90d');
+ await workspace.getByRole('textbox',{name:'Gmail search'}).fill('subject:Jamestown');
+ await workspace.getByRole('button',{name:'Search',exact:true}).click();
+ await expect.poll(()=>queries.at(-1)).toBe('subject:Jamestown');
+ await expect(workspace.getByRole('heading',{name:/^Search results/})).toBeVisible();
+ await expect(row).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('inbox.png')});
+ await row.click();
+ const reader=workspace.getByRole('region',{name:'Selected conversation'});
+ await expect(reader.getByText(body)).toBeVisible();
+ await expect(reader.getByRole('textbox',{name:'Gmail search'})).toHaveCount(0);
+ await expect(reader.getByRole('button',{name:'New task'})).toBeEnabled();
+ await expect(reader.getByRole('button',{name:'Log Activity'})).toBeEnabled();
+ await reader.getByRole('button',{name:'Link record'}).click();
+ await expect(reader.getByRole('dialog',{name:'Email link actions'})).toBeVisible();
+ await reader.getByRole('button',{name:'Close email actions'}).click();
+ await expect(reader.getByText('Includes Reply-To',{exact:false})).toBeHidden();
+ await reader.getByText(/People & addresses/).click();
+ await reader.getByText(/Detected email addresses/).click();
+ await expect(reader.getByText('Includes Reply-To',{exact:false})).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('reader.png')});
+ const back=reader.getByRole('button',{name:'Back to mail',exact:false});
+ if(await page.evaluate(()=>matchMedia('(max-width:780px)').matches)){
+  await expect(workspace.getByRole('region',{name:'Gmail search results'})).toBeHidden();
+  await back.click();
+  await expect(row).toBeFocused();
+ }else{
+  await expect(workspace.getByRole('region',{name:'Gmail search results'})).toBeVisible();
+  await expect.poll(()=>workspace.locator('.ss-email-content').evaluate(element=>
+   element.getBoundingClientRect().bottom<=innerHeight)).toBe(true);
+  await expect.poll(()=>workspace.locator('.ss-email-thread-list').evaluate(element=>
+   element.scrollHeight>element.clientHeight)).toBe(true);
+ }
+ await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ expect(requests.every(method=>method==='GET')).toBe(true);
+});

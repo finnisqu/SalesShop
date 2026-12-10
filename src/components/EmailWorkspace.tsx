@@ -35,6 +35,31 @@ import {EmailActivityLogger363} from './EmailActivityLogger363';
 import {GmailConnectionChecks388} from './GmailConnectionChecks388';
 import './email-workspace.css';
 
+const MAIL_VIEWS=[
+ {title:'Recent mail',query:'newer_than:90d',icon:'mail'},
+ {title:'Inbox',query:'in:inbox newer_than:90d',icon:'inbox'},
+ {title:'Sent',query:'in:sent newer_than:90d',icon:'send'},
+] as const;
+const MAIL_ICONS={
+ mail:'M3 5h18v14H3z M3 6l9 7 9-7',
+ inbox:'M3 13l3-8h12l3 8v6H3z M3 13h5l2 3h4l2-3h5',
+ send:'M22 2 9 15 M22 2l-8 20-5-7-7-5z',
+ search:'M21 21l-5-5 M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
+} as const;
+function MailIcon({name}:{name:keyof typeof MAIL_ICONS}){
+ return <svg width="17" height="17" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"
+  aria-hidden="true"><path d={MAIL_ICONS[name]}/></svg>;
+}
+function senderLabel(from:string){
+ return from.replace(/\s*<[^<>]+>\s*$/,'').trim().replace(/^"|"$/g,'')||from;
+}
+function threadDate(date:string){
+ const parsed=new Date(date);
+ return parsed.toLocaleDateString(undefined,{month:'short',day:'numeric',
+  ...(parsed.getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})});
+}
+
 function gmailBodyKey395(thread:GmailThreadSummary):string{
  return thread.latestMessageId??thread.messageCount+'|'+thread.date;
 }
@@ -63,7 +88,11 @@ export function EmailWorkspace({contacts,deals,companies}:{
  const storedLinks=useEmailThreadLinkStore(s=>s.links);
  const linkThread=useEmailThreadLinkStore(s=>s.link),unlinkThread=useEmailThreadLinkStore(s=>s.unlink);
  const dealPeople=useDealPeopleStore(s=>s.links),dealPeopleStoreScope=useDealPeopleStore(s=>s.scope);
- const [query,setQuery]=useState('newer_than:90d');
+ const appliedQuery=useGmailSessionStore(s=>s.query);
+ const [query,setQuery]=useState(()=>useGmailSessionStore.getState().query||MAIL_VIEWS[0].query);
+ const headerRef=useRef<HTMLElement>(null);
+ const readerHeading=useRef<HTMLHeadingElement>(null);
+ const threadTrigger=useRef<HTMLButtonElement|null>(null);
  const [triageFilter,setTriageFilter]=useState<GmailTriageFilter|'aside'|'followups'>('all');
  const [ruleStorage,setRuleStorage]=useState<{
   identity:string|null;rules:GmailReviewRules
@@ -99,6 +128,15 @@ export function EmailWorkspace({contacts,deals,companies}:{
   document.addEventListener('pointerdown',dismiss);
   return()=>document.removeEventListener('pointerdown',dismiss);
  },[emailAction]);
+ useEffect(()=>{
+  const dismiss=(event:PointerEvent)=>{
+   if(event.target instanceof Node&&!headerRef.current?.contains(event.target))
+    headerRef.current?.querySelectorAll<HTMLDetailsElement>('.ss-email-header-menu[open]')
+     .forEach(menu=>menu.open=false);
+  };
+  document.addEventListener('pointerdown',dismiss);
+  return()=>document.removeEventListener('pointerdown',dismiss);
+ },[]);
  const openPerson=useNavigationStore(s=>s.openPerson),openDeal=useNavigationStore(s=>s.openProject);
  const canWrite=!!expectedScope&&!perspective&&canEditTeamArea(role,department,'crm');
  const ready=!!expectedScope&&!perspective&&expectedScope===sessionScope&&expectedScope===linkScope;
@@ -135,6 +173,10 @@ export function EmailWorkspace({contacts,deals,companies}:{
    gmailThreadWithAddresses395(thread,cache.addresses.map(address=>({address}))):thread;
  }),[threads,bodyDiscovery,discoveryIdentity]);
  const current=matchingThreads.find(t=>t.id===activeId);
+ const viewTitle=MAIL_VIEWS.find(view=>view.query===appliedQuery)?.title??'Search results';
+ useEffect(()=>{
+  if(current?.id&&window.matchMedia('(max-width:780px)').matches) readerHeading.current?.focus();
+ },[current?.id]);
  const findings=useMemo(()=>details&&current&&mailbox&&
   details.summary.id===current.id&&
   gmailBodyKey395(details.summary)===gmailBodyKey395(current)?
@@ -168,6 +210,10 @@ export function EmailWorkspace({contacts,deals,companies}:{
    !currentGmailReviewDecision(item.thread,reviewDecisions));
   return filterGmailTriage(triage,triageFilter);
  },[triage,triageFilter,reviewDecisions,threadWork]);
+ const selectedTriage=triage.find(item=>item.thread.id===activeId);
+ const selectedWork=activeId?threadWork.get(activeId):undefined;
+ const selectedDecision=current&&selectedTriage?.reviewReply?
+  currentGmailReviewDecision(current,reviewDecisions):null;
  const directLinks=dealPeopleStoreScope===dealPeopleScope(mode,org)?dealPeople:[];
  const suggestions=useMemo(()=>{
   if(!current)return [];
@@ -232,6 +278,7 @@ export function EmailWorkspace({contacts,deals,companies}:{
   setPersonSeed('');
   setActiveId(null);setDetails(null);setDetailError('');setSelectedTarget('');setNotice('');
   setTriageFilter('all');
+  setQuery(useGmailSessionStore.getState().query||MAIL_VIEWS[0].query);
  },[mailbox,expectedScope]);
  // The token popup is the primary connection because it works without the
  // optional server-side redirect secret. Keep redirect as an explicit fallback.
@@ -273,6 +320,16 @@ export function EmailWorkspace({contacts,deals,companies}:{
   setActiveId(null);setDetails(null);setDetailError('');setDetailsLoading(false);
   setSelectedTarget('');
   void searchGmail(searchQuery);
+ };
+ const closeReader=()=>{
+  requestVersion.current+=1;
+  setActiveId(null);setDetails(null);setDetailError('');setDetailsLoading(false);
+  setEmailAction(null);setSelectedTarget('');
+  requestAnimationFrame(()=>threadTrigger.current?.focus());
+ };
+ const openMailView=(searchQuery:string)=>{
+  setTriageFilter('all');
+  runSearch(searchQuery);
  };
  const findThreads=(event:FormEvent)=>{
   event.preventDefault();
@@ -462,56 +519,116 @@ export function EmailWorkspace({contacts,deals,companies}:{
   if(target.kind==='person')openPerson(target.id);else openDeal(target.id);
  };
  return <section className="ss-email-workspace" aria-label="Connected Email">
-  <header className="ss-email-heading">
-   <div><small>EMAIL · CONNECTED GMAIL</small><h2>Connected Email</h2>
-    <p>Match Gmail conversations to CRM People, create follow-up Tasks, and explicitly log Activities.</p></div>
-   <span>Gmail · read-only</span>
-  </header>
-  {!gmailClientId&&<div className="ss-email-state">
-   <strong>Google OAuth setup required</strong>
-   <p>Configure <code>VITE_GOOGLE_GMAIL_CLIENT_ID</code> in Cloudflare and authorize
-    SalesShop's JavaScript origin in Google Cloud. No email account is accessed yet.</p>
-   <a target="_blank" rel="noopener noreferrer"
-    href="https://github.com/finnisqu/SalesShop/blob/main/docs/product/gmail-connection-359a.md">Google Gmail setup guide ↗</a>
-  </div>}
-  {!expectedScope&&<div className="ss-email-state">
-   Sign in to a real SalesShop organization to connect a personal Gmail account.
-  </div>}
-  <div className="ss-email-toolbar">
-   <div className="ss-email-connection">
-    <span>{connected?'Connected: '+mailbox+(persistent?' · Auto-renewing':' · Session only'):
-     restoring?'Checking saved Gmail connection…':
-     status==='connecting'?'Waiting for Google authorization…':
-     needsReconnect?'Gmail needs reconnection':'No Gmail connected'}</span>
-    {connected?<button type="button" onClick={()=>{void disconnectAccount();}}>
-     Disconnect</button>:<>
-     <button type="button" disabled={!ready||!gmailClientId||status==='connecting'||restoring}
-      title={persistentConfigured?'Connect Gmail with saved authorization':
-       'Connect Gmail with a temporary Google popup'}
-      onClick={()=>{void connectPopup();}}>Connect Gmail</button>
-     <button type="button" disabled={!ready||!gmailClientId||status==='connecting'||restoring}
-      title="Alternative full-page OAuth redirect (requires Cloudflare Worker configuration)"
-      onClick={()=>{void connectRedirect();}}>Try redirect instead</button>
-    </>}
+  <header ref={headerRef} className="ss-email-heading"
+   onToggle={event=>{
+    const menu=event.target;
+    if(!(menu instanceof HTMLDetailsElement)||!menu.matches('.ss-email-header-menu[open]'))return;
+    event.currentTarget.querySelectorAll<HTMLDetailsElement>('.ss-email-header-menu[open]')
+     .forEach(other=>{if(other!==menu)other.open=false;});
+   }}
+   onKeyDown={event=>{
+    if(event.key!=='Escape')return;
+    const open=event.currentTarget.querySelector<HTMLDetailsElement>('.ss-email-header-menu[open]');
+    if(open){open.open=false;open.querySelector('summary')?.focus();event.stopPropagation();}
+   }}>
+   <h2><MailIcon name="mail"/> Gmail</h2>
+   {connected&&<form onSubmit={findThreads} className="ss-email-search" role="search">
+    <label className="ss-email-visually-hidden" htmlFor="ss-email-query">Gmail search</label>
+    <MailIcon name="search"/>
+    <input id="ss-email-query" value={query} maxLength={180}
+     onChange={e=>setQuery(e.target.value)} placeholder="Search mail"/>
+    <button type="submit" disabled={loading}>Search</button>
+   </form>}
+   <div className="ss-email-top-actions">
+    {!connected&&gmailClientId&&<button type="button" className="ss-email-connect"
+     disabled={!ready||status==='connecting'||restoring}
+     onClick={()=>{void connectPopup();}}>Connect Gmail</button>}
+    {connected&&<details className="ss-email-header-menu">
+     <summary title={mailbox??undefined}><span className="ss-email-mailbox-dot" aria-hidden="true"/>
+      <span>{mailbox}</span></summary>
+     <div className="ss-email-header-panel">
+      <strong>{mailbox}</strong>
+      <p>Gmail · read-only · {persistent?'Auto-renewing':'Session only'}</p>
+      <button type="button" onClick={()=>{void disconnectAccount();}}>Disconnect</button>
+     </div>
+    </details>}
+    <details className="ss-email-header-menu ss-email-help">
+     <summary>Help &amp; diagnostics</summary>
+     <div className="ss-email-header-panel">
+      {!gmailClientId&&<p>Configure <code>VITE_GOOGLE_GMAIL_CLIENT_ID</code> in Cloudflare and
+       authorize SalesShop’s JavaScript origin in Google Cloud.</p>}
+      <GmailConnectionChecks388/>
+      <p>Saved connections use encrypted, per-user authorization. Session-only
+       connections use a temporary Google popup. The redirect fallback requires Cloudflare Worker configuration.</p>
+      {!connected&&gmailClientId&&<button type="button"
+       disabled={!ready||status==='connecting'||restoring}
+       onClick={()=>{void connectRedirect();}}>Try redirect instead</button>}
+      <a target="_blank" rel="noopener noreferrer"
+       href="https://github.com/finnisqu/SalesShop/blob/main/docs/product/gmail-connection-359a.md">Gmail setup guide ↗</a>
+    <details className="ss-email-filter-hints"><summary>About filters</summary><p className="ss-email-triage-note">
+     Filters cover loaded conversations only. Reply review: {reviewRules.minDays}–{reviewRules.maxDays}
+     days old{reviewRules.knownOnly?', existing CRM People only':''}. These are
+     candidate replies, not confirmed unanswered messages. Tasks, reviewed and snoozed
+     conversations stay in their separate views.
+    </p></details>
+  <details className="ss-email-disclaimer"><summary>Email privacy and storage</summary><p>
+   Automatically matched Gmail conversations are NOT CRM Activities. Use Log email Activity only
+   when you want to record a message; Create follow-up Task works independently. Message bodies and
+   access tokens are not saved to CRM. Manual thread links are browser-local; saved Activities and
+   private follow-up Tasks use normal SalesShop storage. Gmail stays read-only.
+  </p></details>
+     </div>
+    </details>
    </div>
-   {connected&&<>
-    <form onSubmit={findThreads} className="ss-email-search">
-     <label htmlFor="ss-email-query">Gmail search</label>
-     <input id="ss-email-query" value={query} maxLength={180}
-      onChange={e=>setQuery(e.target.value)} placeholder="from:customer@example.com or newer_than:90d"/>
-     <button type="submit" disabled={loading}>Search</button>
-    </form>
-    <div className="ss-email-shortcuts">
-     <label htmlFor="ss-email-quick-search">Quick searches</label>
-     <select id="ss-email-quick-search" value="" disabled={loading}
-      onChange={event=>{if(event.target.value)runSearch(event.target.value);}}>
-      <option value="">Choose a Gmail search…</option>
-      <option value="newer_than:7d">Last 7 days</option>
-      <option value="newer_than:30d">Last 30 days</option>
-      <option value="newer_than:90d">Last 90 days</option>
-      <option value="in:sent newer_than:90d">Sent in last 90 days</option>
-     </select>
+  </header>
+  {!connected&&<div className="ss-email-state">
+   <strong>{!expectedScope?'Sign in to SalesShop to use Gmail':
+    !gmailClientId?'Gmail setup required':
+    restoring?'Checking saved Gmail connection…':
+    status==='connecting'?'Waiting for Google authorization…':
+    needsReconnect?'Reconnect Gmail':'Connect your Gmail account'}</strong>
+   {expectedScope&&gmailClientId&&status!=='connecting'&&!restoring&&
+    <p>Read your email alongside SalesShop records. Gmail stays read-only.</p>}
+  </div>}
+  {error&&<p className="ss-email-error ss-email-status" role="alert">{error}</p>}
+  {notice&&<p className="ss-email-notice ss-email-status" role="status">{notice}</p>}
+  {connected&&<div className={'ss-email-content'+(current?' has-reader':'')}>
+   <aside className="ss-email-sidebar" aria-label="Mail views">
+    <div className="ss-email-folders" role="group" aria-label="Gmail folders">
+     {MAIL_VIEWS.map(view=><button type="button" key={view.title} disabled={loading}
+      aria-pressed={appliedQuery===view.query&&triageFilter==='all'}
+      onClick={()=>openMailView(view.query)}><MailIcon name={view.icon}/>{view.title}</button>)}
     </div>
+    <div className="ss-email-sidebar-label">SalesShop review</div>
+    <div className="ss-email-triage-tabs" role="group" aria-label="Email triage filters">
+     {([{id:'all',title:'All results',count:triageCounts.all},
+       {id:'review',title:'Review replies',count:triageCounts.review},
+       {id:'followups',title:'Follow-ups',count:triageCounts.followups},
+       {id:'aside',title:'Set aside',count:triageCounts.aside},
+       {id:'known',title:'Existing People',count:triageCounts.known},
+       {id:'new',title:'Unknown participants',count:triageCounts.new}] as const).map(item=>
+      <button type="button" key={item.id} className="ss-email-triage-tab"
+       aria-pressed={triageFilter===item.id} onClick={()=>changeTriage(item.id)}>
+       {item.title} <small>{item.count}</small>
+      </button>)}
+    </div>
+    <details className="ss-email-inbox-options">
+     <summary>More options</summary>
+     <div className="ss-email-shortcuts">
+      <label htmlFor="ss-email-quick-search">Quick searches</label>
+      <select id="ss-email-quick-search" value="" disabled={loading}
+       onChange={event=>{if(event.target.value)openMailView(event.target.value);}}>
+       <option value="">Choose a Gmail search…</option>
+       <option value="newer_than:7d">Last 7 days</option>
+       <option value="newer_than:30d">Last 30 days</option>
+       <option value="newer_than:90d">Last 90 days</option>
+       <option value="in:sent newer_than:90d">Sent in last 90 days</option>
+      </select>
+     </div>
+     <div className="ss-email-body-scan">
+      <button type="button" disabled={bodyScan.working||loading||!threads.length}
+       onClick={()=>{void scanLoadedBodies();}}>Find People in message contents</button>
+     </div>
     <details className="ss-email-review-settings">
      <summary>Review settings</summary>
      <div className="ss-email-review-settings-fields">
@@ -538,49 +655,14 @@ export function EmailWorkspace({contacts,deals,companies}:{
      <p>Personal browser preferences for this Gmail mailbox. No email logging,
       notifications, automatic Tasks, or Gmail changes.</p>
     </details>
-   </>}
-  </div>
-  {error&&<div className="ss-email-error" role="alert">
-   <strong>Gmail connection not completed</strong>
-   <p>{error}</p>
-   <small>When persistent storage is enabled, the Google popup uses server-side
-    OAuth and encrypted, per-user refresh credentials. Otherwise it uses the
-    temporary browser popup. The legacy redirect requires a separate Worker
-    OAuth configuration. No messages were imported on this failed attempt.</small>
-  </div>}
-  {error&&<GmailConnectionChecks388/>}
-  {notice&&<p className="ss-email-notice" role="status">{notice}</p>}
-  {connected&&<div className="ss-email-content">
-   <div className="ss-email-threads" role="region" aria-label="Gmail search results">
-    <h3>Conversations <small>{shownTriage.length} shown · {threads.length} loaded</small></h3>
-    <div className="ss-email-body-scan">
-     <button type="button" disabled={bodyScan.working||loading||!connected||!threads.length}
-      onClick={()=>{void scanLoadedBodies();}}>
-      {bodyScan.working?'Checking messages…':'Find People in message contents'}
-     </button>
-     <small>{bodyScan.working?
-      bodyScan.done+' / '+bodyScan.total+' conversations checked':
-      'Optional: checks loaded message bodies and forwarded chains for known CRM People. Gmail stays read-only.'}</small>
-    </div>
-    <div className="ss-email-triage-tabs" role="group" aria-label="Email triage filters">
-     {([{id:'all',title:'All',count:triageCounts.all},
-       {id:'review',title:'Review replies',count:triageCounts.review},
-       {id:'followups',title:'Follow-ups',count:triageCounts.followups},
-       {id:'aside',title:'Set aside',count:triageCounts.aside},
-       {id:'known',title:'Existing People',count:triageCounts.known},
-       {id:'new',title:'Unknown participants',count:triageCounts.new}] as const).map(item=>
-      <button type="button" key={item.id} className="ss-email-triage-tab"
-       aria-pressed={triageFilter===item.id} onClick={()=>changeTriage(item.id)}>
-       {item.title} <small>{item.count}</small>
-      </button>)}
-    </div>
-    <details className="ss-email-filter-hints"><summary>About filters</summary><p className="ss-email-triage-note">
-     Filters cover loaded conversations only. Reply review: {reviewRules.minDays}–{reviewRules.maxDays}
-     days old{reviewRules.knownOnly?', existing CRM People only':''}. These are
-     candidate replies, not confirmed unanswered messages. Tasks, reviewed and snoozed
-     conversations stay in their separate views.
-    </p></details>
-    <div className="ss-email-list-columns" aria-hidden="true"><span>Subject</span><span>Correspondents</span><span>Date</span></div>
+    </details>
+    {bodyScan.working&&<small className="ss-email-scan-progress" role="status">
+     Checking {bodyScan.done} / {bodyScan.total} conversations…
+    </small>}
+   </aside>
+   <div className="ss-email-threads" role="region" aria-label="Gmail search results" aria-busy={loading}>
+    <h3>{viewTitle} <small>{MAIL_VIEWS.some(view=>view.query===appliedQuery)?'Last 90 days · ':''}{shownTriage.length} shown · {threads.length} loaded</small></h3>
+    <div className="ss-email-list-columns" aria-hidden="true"><span>Sender</span><span>Subject</span><span>Date</span></div>
     <div className="ss-email-thread-list" role="list">
     {triageFilter==='review'&&shownTriage.length>1&&
      <details className="ss-email-bulk-triage">
@@ -596,84 +678,60 @@ export function EmailWorkspace({contacts,deals,companies}:{
     {loading&&!threads.length&&<p>Reading Gmail…</p>}
     {!loading&&!threads.length&&<p className="ss-email-empty">No conversations match. Try another search.</p>}
     {!loading&&threads.length>0&&!shownTriage.length&&
-     <p className="ss-email-empty">No loaded conversations match this filter. Try All or load more.</p>}
+     <p className="ss-email-empty">No loaded conversations match this filter. Try All results or load more.</p>}
     {shownTriage.map(({thread:t,people,unknownAddresses,reviewReply})=>{
      const linked=links.filter(l=>l.threadId===t.id&&l.mailbox===mailbox).length;
      const reviewDecision=reviewReply?currentGmailReviewDecision(t,reviewDecisions):null;
      const work=threadWork.get(t.id);
      return <div key={t.id} className="ss-email-thread-row" role="listitem">
       <button type="button" className={'ss-email-thread'+(activeId===t.id?' is-selected':'')}
-       aria-pressed={activeId===t.id} onClick={()=>{void showThread(t.id);}}>
-       <strong>{t.subject}</strong>
-       <span>{t.from}</span>
-       <small>{new Date(t.date).toLocaleDateString()} · {t.messageCount} messages
-        {linked?' · '+linked+' linked':''}</small>
-       <small className="ss-email-triage-thread-meta">
-        {people.length?'In CRM: '+people.slice(0,2).map(p=>p.name||p.email).join(', ')+
-         (people.length>2?' +'+(people.length-2):''):'No matching Person'}
-        {unknownAddresses.length?' · '+unknownAddresses.length+
-         (unknownAddresses.length===1?' unknown participant':' unknown participants'):''}
-        {reviewReply?' · '+(reviewDecision?reviewDecision.kind==='reviewed'?'Reviewed':
-         'Snoozed until '+new Date(reviewDecision.until!).toLocaleDateString():
-         work?.alreadyHandled?'Follow-up tracked':'Review reply'):''}
-        {work?.task?' · '+gmailTriageTaskLabel(work.task,localDateKey(new Date())):''}
-        {work?.activity?' · Activity logged':''}
-       </small>
-       <p>{t.snippet}</p>
+       aria-pressed={activeId===t.id} onClick={event=>{threadTrigger.current=event.currentTarget;void showThread(t.id);}}>
+       <span className="ss-email-sender" title={t.from}>{senderLabel(t.from)}
+        {t.messageCount>1&&<small> {t.messageCount}</small>}</span>
+       <span className="ss-email-subject"><strong>{t.subject}</strong>
+        {t.snippet&&<span className="ss-email-snippet"> — {t.snippet}</span>}</span>
+       <time dateTime={t.date}>{threadDate(t.date)}</time>
+       {!!(linked||people.length||reviewReply||work?.task||work?.activity||
+        (triageFilter==='new'&&unknownAddresses.length))&&<small className="ss-email-triage-thread-meta">
+        {[
+         linked?'Linked':null,
+         people.length?'In CRM: '+people.slice(0,2).map(p=>p.name||p.email).join(', ')+
+          (people.length>2?' +'+(people.length-2):''):null,
+         triageFilter==='new'&&unknownAddresses.length?
+          unknownAddresses.length+(unknownAddresses.length===1?' unknown participant':' unknown participants'):null,
+         reviewReply?(reviewDecision?reviewDecision.kind==='reviewed'?'Reviewed':
+          'Snoozed until '+new Date(reviewDecision.until!).toLocaleDateString():
+          work?.alreadyHandled?'Follow-up tracked':'Review reply'):null,
+         work?.task?gmailTriageTaskLabel(work.task,localDateKey(new Date())):null,
+         work?.activity?'Activity logged':null,
+        ].filter(Boolean).join(' · ')}
+       </small>}
       </button>
-      {(reviewReply||work?.task)&&
-       <div className="ss-email-triage-row-actions" aria-label="Review conversation">
-        {work?.task&&<button type="button" onClick={openTasks}>View in Tasks</button>}
-        {reviewReply&&(reviewDecision?
-         <button type="button" disabled={!connected} onClick={()=>saveReview(t,null)}>
-          Resume review</button>:!work?.alreadyHandled?<>
-          <button type="button" disabled={!connected} onClick={()=>saveReview(t,'reviewed')}>
-           Mark reviewed</button>
-          <button type="button" disabled={!connected} onClick={()=>saveReview(t,'snoozed')}>
-           Snooze 3 days</button>
-         </>:null)}
-       </div>}
      </div>;
     })}
     {nextPage&&<button type="button" disabled={loading} className="ss-email-more"
-      onClick={()=>{void searchGmail(query,nextPage);}}>Load more conversations</button>}
+      onClick={()=>{void searchGmail(appliedQuery,nextPage);}}>Load more conversations</button>}
     </div>
    </div>
    <section className="ss-email-detail" aria-label="Selected conversation">
     {!activeId&&<div className="ss-email-empty">Choose a conversation to read messages and link it to a record.</div>}
     {current&&<><div className="ss-email-detail-heading">
-     <h3>{current.subject}</h3><small>{current.messageCount} message(s) · {current.participants.join(', ')}</small>
+     <button type="button" className="ss-email-back" onClick={closeReader}>← Back to mail</button>
+     <h3 tabIndex={-1} ref={readerHeading}>{current.subject}</h3>
+     <small>{current.messageCount} {current.messageCount===1?'message':'messages'} · {current.participants.join(', ')}</small>
     </div>
-    {details?.summary.id===current.id&&<div className="ss-email-found-addresses">
-     {knownFindings.length>0&&<div className="ss-email-known-people">
-      <strong>Recognized People in this conversation</strong>
-      <div>{knownFindings.flatMap(item=>item.people.map(person=>
-       <button type="button" key={item.address+'|'+person.id}
-        title={item.address+' · '+gmailEvidenceLabel395(item.evidence)}
-        onClick={()=>openPerson(person.id)}>
-        {person.name||person.email} <small>{item.address}</small>
-       </button>))}</div>
-     </div>}
-     <details>
-      <summary>Detected email addresses · {findings.length}</summary>
-      <p>Includes Reply-To and quoted or forwarded content. These addresses may
-       belong to third parties or be outdated; no links or People are created automatically.</p>
-      <div className="ss-email-found-list">
-       {findings.map(item=><div key={item.address}>
-        <span><strong>{item.address}</strong>
-         <small>{gmailEvidenceLabel395(item.evidence)}
-          {item.people.length?' · Existing CRM Person':' · Not in CRM'}</small>
-        </span>
-        {item.people.length?item.people.map(person=><button type="button" key={person.id}
-         onClick={()=>openPerson(person.id)}>Open {person.name||'Person'}</button>):
-         canWrite&&<button type="button" onClick={()=>{
-          setPersonSeed(item.address);setEmailAction('person');
-         }}>+ Create Person</button>}
-       </div>)}
-       {!findings.length&&<p>No usable external email addresses detected.</p>}
-      </div>
-     </details>
-    </div>}
+      {selectedTriage&&(selectedTriage.reviewReply||selectedWork?.task)&&
+       <div className="ss-email-triage-row-actions" aria-label="Review conversation">
+        {selectedWork?.task&&<button type="button" onClick={openTasks}>View in Tasks</button>}
+        {selectedTriage.reviewReply&&(selectedDecision?
+         <button type="button" disabled={!connected} onClick={()=>saveReview(current,null)}>
+          Resume review</button>:!selectedWork?.alreadyHandled?<>
+          <button type="button" disabled={!connected} onClick={()=>saveReview(current,'reviewed')}>
+           Mark reviewed</button>
+          <button type="button" disabled={!connected} onClick={()=>saveReview(current,'snoozed')}>
+           Snooze 3 days</button>
+         </>:null)}
+       </div>}
     <div className="ss-email-action-toolbar" role="toolbar" aria-label="Gmail CRM actions">
      <span>CRM actions</span>
      {([['task','New task'],['log','Log Activity'],['person','Create Person'],['link','Link record']] as const).map(([id,label])=>
@@ -739,6 +797,38 @@ export function EmailWorkspace({contacts,deals,companies}:{
       </>}
      </div>
     </div>}
+    <div className="ss-email-reader-body">
+    {details?.summary.id===current.id&&<details key={current.id} className="ss-email-found-addresses">
+     <summary>People &amp; addresses · {findings.length}</summary>
+     {knownFindings.length>0&&<div className="ss-email-known-people">
+      <strong>Recognized People in this conversation</strong>
+      <div>{knownFindings.flatMap(item=>item.people.map(person=>
+       <button type="button" key={item.address+'|'+person.id}
+        title={item.address+' · '+gmailEvidenceLabel395(item.evidence)}
+        onClick={()=>openPerson(person.id)}>
+        {person.name||person.email} <small>{item.address}</small>
+       </button>))}</div>
+     </div>}
+     <details>
+      <summary>Detected email addresses · {findings.length}</summary>
+      <p>Includes Reply-To and quoted or forwarded content. These addresses may
+       belong to third parties or be outdated; no links or People are created automatically.</p>
+      <div className="ss-email-found-list">
+       {findings.map(item=><div key={item.address}>
+        <span><strong>{item.address}</strong>
+         <small>{gmailEvidenceLabel395(item.evidence)}
+          {item.people.length?' · Existing CRM Person':' · Not in CRM'}</small>
+        </span>
+        {item.people.length?item.people.map(person=><button type="button" key={person.id}
+         onClick={()=>openPerson(person.id)}>Open {person.name||'Person'}</button>):
+         canWrite&&<button type="button" onClick={()=>{
+          setPersonSeed(item.address);setEmailAction('person');
+         }}>+ Create Person</button>}
+       </div>)}
+       {!findings.length&&<p>No usable external email addresses detected.</p>}
+      </div>
+     </details>
+    </details>}
     {detailsLoading&&<p>Loading conversation…</p>}
     {detailError&&<p role="alert" className="ss-email-error">{detailError}</p>}
     {details&&<div className="ss-email-messages">
@@ -748,14 +838,9 @@ export function EmailWorkspace({contacts,deals,companies}:{
       <pre>{message.text||'(No plain text message content)'}</pre>
      </article>)}
     </div>}
+    </div>
     </>}
    </section>
   </div>}
-  <details className="ss-email-disclaimer"><summary>Email privacy and storage</summary><p>
-   Automatically matched Gmail conversations are NOT CRM Activities. Use Log email Activity only
-   when you want to record a message; Create follow-up Task works independently. Message bodies and
-   access tokens are not saved to CRM. Manual thread links are browser-local; saved Activities and
-   private follow-up Tasks use normal SalesShop storage. Gmail stays read-only.
-  </p></details>
  </section>;
 }
