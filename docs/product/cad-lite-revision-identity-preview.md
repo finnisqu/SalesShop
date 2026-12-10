@@ -122,3 +122,9 @@ ratified wire format or an adapter for any browser/production code.
    owner, draft version, and request freshness, issued history immutability, rollback and
    safe stale handling. Decide last-top removal explicitly or keep it unsupported. Avoid
    deleting manual rows or replacing manual prices. No automatic write from a message.
+
+## Across-session design
+
+The durable private draft association was selected for design and local proof on
+December 10, 2026. See [the storage boundary and disposable restart fixture](cad-durable-draft-link.md).
+Live linkage, migrations and signed-in staging validation remain separate.
