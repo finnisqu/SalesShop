@@ -53,3 +53,19 @@ export async function saveProjectActions(scope: ProjectActionScope, previous: Pr
   if (error || !data) throw new Error('Checklist save was not confirmed. Reload it before retrying.');
   return decode(data);
 }
+
+/** Bounded read for Home. RLS is identical to opening each Deal checklist. */
+export async function loadProjectActionBatch(organizationId:string,dealIds:readonly string[],
+  signal:AbortSignal):Promise<Array<{dealId:string;rows:ProjectAction[]|null}>>{
+  if (!dealIds.length) return [];
+  if (!supabase || dealIds.length>40) throw badRead();
+  const {data,error}=await supabase.from(table).select('deal_id,revision,document')
+    .eq('organization_id',organizationId).in('deal_id',dealIds).abortSignal(signal);
+  if (error || !data) throw badRead();
+  const allowed=new Set(dealIds);
+  return data.flatMap<{dealId:string;rows:ProjectAction[]|null}>(record=>{
+    if (!allowed.has(record.deal_id)) return [];
+    try{return [{dealId:record.deal_id,rows:decode(record).rows}];}
+    catch{return [{dealId:record.deal_id,rows:null}];}
+  });
+}

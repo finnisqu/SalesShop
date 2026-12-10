@@ -1,0 +1,12 @@
+.home-project-milestones{margin-block-end:4px}
+.home-project-milestone-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.home-project-milestone-groups>section{min-width:0;overflow-wrap:anywhere}
+.home-project-milestone-groups h3{display:flex;align-items:center;gap:7px;margin:0 0 5px;font-size:13px}
+.home-project-milestone-groups h3 small{
+ font-size:11px;border-radius:9px;padding:2px 6px;background:var(--ss-theme-tint,#edf1ee)
+}
+.home-project-milestone-groups p,.home-project-milestones>[role=status]{
+ color:var(--ss-theme-muted,#66716b);font-size:12px
+}
+.home-project-milestone-groups .sales-home-workitem{min-height:44px}
+@media(max-width:640px){.home-project-milestone-groups{grid-template-columns:1fr;gap:14px}}

@@ -30,6 +30,8 @@ import {DEFAULT_GMAIL_REVIEW_RULES,GMAIL_REVIEW_MIN_DAYS,GMAIL_REVIEW_MAX_DAYS,
  loadGmailReviewRules,storeGmailReviewRules,type GmailReviewRules}
  from '../services/gmailTriagePrefs370';
 import {EmailPersonCreate362} from './EmailPersonCreate362';
+import {EmailBidDueQueue} from './EmailBidDueQueue';
+import {EmailProjectAction} from './EmailProjectAction';
 import {EmailLinkPicker395} from './EmailLinkPicker395';
 import {EmailActivityLogger363} from './EmailActivityLogger363';
 import {GmailConnectionChecks388} from './GmailConnectionChecks388';
@@ -128,7 +130,7 @@ export function EmailWorkspace({contacts,deals,companies}:{
  const [detailError,setDetailError]=useState('');
  const [detailsLoading,setDetailsLoading]=useState(false);
  const [notice,setNotice]=useState('');
- const [emailAction,setEmailAction]=useState<'task'|'log'|'person'|'link'|null>(null);
+ const [emailAction,setEmailAction]=useState<'task'|'log'|'person'|'link'|'milestone'|null>(null);
  useEffect(()=>{
   if(!emailAction)return;
   const dismiss=(event:PointerEvent)=>{
@@ -253,6 +255,11 @@ export function EmailWorkspace({contacts,deals,companies}:{
  const targetByKey=useMemo(()=>new Map(targets.map(t=>[t.kind+':'+t.id,t])),[targets]);
  const activeLinks=links.filter(row=>row.mailbox===mailbox&&row.threadId===activeId&&
   targetByKey.has(row.targetKind+':'+row.targetId));
+ const relatedDeals=activeLinks.filter(row=>row.targetKind==='deal');
+ const actionButtons=[
+  ['task','New task'],['log','Log Activity'],['person','Create Person'],['link','Link record'],
+  ...(import.meta.env.VITE_SALES_SHOP_PROJECT_ACTIONS!=='0'?[['milestone','Add to Project Actions'] as const]:[]),
+ ] as const;
  useEffect(()=>{
   setMessageFingerprints({identity:null,rows:{}});
   if(!workIdentity||!expectedScope||!org||!mailbox||!connected)return;
@@ -698,6 +705,9 @@ export function EmailWorkspace({contacts,deals,companies}:{
      <button type="button" aria-label="Refresh mail" title="Refresh mail" disabled={loading||!!emailAction}
       onClick={()=>runSearch(appliedQuery||MAIL_VIEWS[0].query,false)}><MailIcon name="refresh"/></button>
     </div>
+    {mailbox&&<EmailBidDueQueue key={expectedScope+'|'+mailbox} threads={threads}
+     scope={expectedScope} mailbox={mailbox} canWrite={canWrite}
+     onOpenThread={id=>{void showThread(id,true);}}/>}
     <div className="ss-email-list-columns" aria-hidden="true"><span>Sender</span><span>Subject</span><span>Date</span></div>
     <div className="ss-email-thread-list" role="list" ref={threadList}>
     {triageFilter==='review'&&shownTriage.length>1&&
@@ -785,8 +795,8 @@ export function EmailWorkspace({contacts,deals,companies}:{
        </div>}
     <div className="ss-email-action-toolbar" role="toolbar" aria-label="Gmail CRM actions">
      <span>CRM actions</span>
-     {([['task','New task'],['log','Log Activity'],['person','Create Person'],['link','Link record']] as const).map(([id,label])=>
-      <button type="button" key={id} disabled={!canWrite||((id==='task'||id==='log')&&details?.summary.id!==current.id)}
+     {actionButtons.map(([id,label])=>
+      <button type="button" key={id} disabled={!canWrite||((id==='task'||id==='log'||id==='milestone')&&details?.summary.id!==current.id)}
        aria-expanded={emailAction===id} aria-pressed={emailAction===id}
        onClick={()=>{
         if(id==='person')setPersonSeed('');
@@ -797,10 +807,15 @@ export function EmailWorkspace({contacts,deals,companies}:{
      aria-label={'Email '+emailAction+' actions'}
      onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setEmailAction(null);}}}>
      <header><strong>{emailAction==='task'?'Follow-up task':emailAction==='log'?'Log email Activity':
-      emailAction==='person'?'Create CRM Person':'Linked records'}</strong>
+      emailAction==='person'?'Create CRM Person':emailAction==='milestone'?'Add to Project Actions':'Linked records'}</strong>
       <button type="button" aria-label="Close email actions" onClick={()=>setEmailAction(null)}>×</button></header>
      <div className="ss-email-action-content">
-      {emailAction==='link'?<>
+      {emailAction==='milestone'?canWrite&&mailbox&&expectedScope&&details?.summary.id===current.id&&
+       <EmailProjectAction key={current.id+'|'+mailbox} thread={current} details={details}
+        scope={expectedScope} mailbox={mailbox} deals={deals}
+        suggestedDealId={relatedDeals.length===1?relatedDeals[0].targetId:undefined}
+        onSaved={message=>{setNotice(message);setEmailAction(null);}}/>
+      :emailAction==='link'?<>
     <div className="ss-email-associations">
      <h4>Linked CRM records</h4>
      {activeLinks.length?activeLinks.map(item=>{

@@ -7,6 +7,7 @@ import {QuickCreate} from './QuickCreate';
 import {HomeCalendarGearButton,HomeCalendarCustomizer} from './HomeCalendarCustomizer';
 import {openActivityComposer} from '../services/taskActivityWorkflow';
 import {SalesCalendarLauncher} from './SalesCalendarLauncher';
+import {HomeProjectMilestones} from './HomeProjectMilestones';
 import {homeCalendarScope,syncHomeCalendarSettings} from '../store/homeCalendarSettings';
 import '../home-workspace.css';
 import './home-layout-custom.css';
@@ -88,6 +89,7 @@ export function HomeWorkspace(){
    (recentFirst?' is-recent-first':'')}>
    {order.map(key=>key==='quickActions'&&quickInHeader?null:sections[key])}
   </div>
+  <HomeProjectMilestones/>
   <HomeCalendarCustomizer/>
  </main>;
 }

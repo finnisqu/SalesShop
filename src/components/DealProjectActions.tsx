@@ -12,6 +12,10 @@ import {
 import {
   loadProjectActions, saveProjectActions, type ProjectActionScope, type ProjectActionSnapshot,
 } from '../services/projectActionRepository';
+import {gmailMilestoneSources} from '../services/emailProjectAction';
+import {emailWorkspaceScope} from '../services/emailThreadLinks359a';
+import {useGmailSessionStore,validGmailToken} from '../store/gmailSession359a';
+import {useRolePerspectiveStore} from '../store/rolePerspectiveStore';
 import './deal-project-actions.css';
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Checklist could not be saved.';
@@ -43,6 +47,18 @@ function Checklist({scope, editable, personalScope}: {
   const [removing,setRemoving] = useState<string | null>(null);
   const [showDone,setShowDone] = useState(false);
   const pending = useRef(false);
+  const accountMode=useAuthStore(state=>state.mode);
+  const accountOrg=useAuthStore(state=>state.organizationId);
+  const accountUser=useAuthStore(state=>state.user?.id);
+  const gmailScope=emailWorkspaceScope(accountMode,accountOrg,accountUser);
+  const gmailMailbox=useGmailSessionStore(state=>state.mailbox);
+  const gmailSessionScope=useGmailSessionStore(state=>state.scope);
+  const gmailExpiry=useGmailSessionStore(state=>state.expiresAt);
+  const perspective=useRolePerspectiveStore(state=>state.activePerspective);
+  const showSource=!perspective&&scope.mode==='cloud'&&scope.organizationId===accountOrg&&gmailScope&&
+    gmailSessionScope===gmailScope&&gmailExpiry>Date.now()&&gmailMailbox&&
+    validGmailToken(gmailScope)?.mailbox===gmailMailbox;
+  const sources=showSource?gmailMilestoneSources(gmailScope!,gmailMailbox!,scope.dealId):null;
   const tasks = usePersonalTaskStore(state=>state.tasks);
   const currentTaskScope = usePersonalTaskStore(state=>state.scope);
   const taskSync = usePersonalTaskStore(state=>state.syncStatus);
@@ -184,6 +200,7 @@ function Checklist({scope, editable, personalScope}: {
             const task = taskReady && personalScope ?
               tasks.find(item=>item.id===projectActionTaskId(personalScope,dealId,row.id)) : undefined;
             const deadline = actionDeadline(row,today);
+            const source=sources?.get(row.id);
             const label = (row.group === 'project' ? '' : row.groupName + ': ') + row.title;
             return <li key={row.id} className={row.completed?'is-complete':undefined}>
               <label className="project-action-row-title"><input type="checkbox" checked={row.completed}
@@ -196,6 +213,7 @@ function Checklist({scope, editable, personalScope}: {
                 {row.dueDate && <time dateTime={row.dueDate}>{formatDate(row.dueDate)}</time>}
                 {deadline && <b className="project-action-deadline">{deadline}</b>}
                 {row.notes && <span className="project-action-note">{row.notes}</span>}
+                {source&&<a href={source} target="_blank" rel="noopener noreferrer">Open source email ↗</a>}
               </div>
               {editable && <div className="project-action-buttons">
                 <button type="button" disabled={saving} aria-label={'Edit '+label}

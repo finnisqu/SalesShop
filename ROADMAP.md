@@ -1,3 +1,7 @@
+> **December 10 — Email to milestones, Bid Due, and Home milestones (review, not live):** [Three review-first workflows](docs/product/email-project-workflow-dec10.md) use existing Deal, checklist, and Task permissions. Gmail remains read-only.
+
+> **December 10 — Gmail inbox (live):** Cloudflare version `e2ab3235` serves SalesShop commit `6fc81b9`. Signed-in verification loaded 50 conversations without reconnecting; Inbox, Sent, Unread, Refresh, Previous/Next, and optional diagnostics are available.
+
 > **December 10 — Deal Project Actions (production release approved):** [Phase and building checklists](docs/crm/deal-project-actions.md) with deadlines, notes, next milestone and opt-in personal Tasks. The additive storage migration was installed before enabling the tab; verify the exact Cloudflare release. No existing Deal records were changed.
 
 > **December 7 — Quick Quote Pricing Review (review):** [Production baseline, editable costs, and material/slab totals](docs/product/quick-quote-pricing-review-baseline.md) in one private review step. Preserve selling prices and make unknowns visible.

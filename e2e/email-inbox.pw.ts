@@ -150,3 +150,73 @@ test('Email is a compact inbox with on-demand help and preserved CRM actions',as
  expect(requests.every(method=>method==='GET')).toBe(true);
  expect(sizes.every(size=>size==='50')).toBe(true);
 });
+
+test('Email can add a reviewed Project Action and update the same milestone by date',async({page})=>{
+ const requests:string[]=[];
+ await page.route('**/*',route=>{
+  const host=new URL(route.request().url()).hostname;
+  return host==='127.0.0.1'||host==='localhost'?route.continue():route.abort();
+ });
+ await page.route(url=>url.pathname==='/src/services/projectActionRepository.ts'&&!url.search,route=>
+  route.fulfill({contentType:'application/javascript',body:`
+   export * from '/src/services/projectActionRepository.ts?email-qc-base';
+   let current={revision:null,rows:[]};
+   export async function loadProjectActions(scope){
+    if(scope.mode!=='cloud'||scope.dealId!=='qc-action-deal')throw Error('Wrong deal scope');
+    return structuredClone(current);
+   }
+   export async function saveProjectActions(scope,previous,rows){
+    if(scope.mode!=='cloud'||scope.dealId!=='qc-action-deal'||previous.revision!==current.revision)
+     throw Error('Stale checklist');
+    current={revision:crypto.randomUUID(),rows:structuredClone(rows)};
+    sessionStorage.setItem('qc-project-action-evidence',JSON.stringify(current.rows));
+    return structuredClone(current);
+   }
+  `}));
+ await page.route('https://gmail.googleapis.com/**',async route=>{
+  const url=new URL(route.request().url());
+  requests.push(route.request().method());
+  await route.fulfill({json:url.pathname.endsWith('/threads')?{threads:[{id:'thread-1'}]}:{
+   id:'thread-1',messages:[{id:'message-1',internalDate:String(Date.now()),snippet,payload:{
+    mimeType:'text/plain',headers:[{name:'Subject',value:subject},{name:'From',value:from},
+     {name:'To',value:mailbox}],body:{data:Buffer.from('Countertop install is April 21, 2027.').toString('base64url')},
+   }}],
+  }});
+ });
+ await openEmail(page);
+ await connectFixture(page);
+ await page.evaluate(async ()=>{
+  const {useCrmStore}=await import(String('/src/store/crmStore.ts'));
+  useCrmStore.setState({projects:[{id:'qc-action-deal',name:'Jamestown QA',stage:'Closed Won',
+   createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}]});
+ });
+ const workspace=page.getByRole('region',{name:'Connected Email'});
+ await workspace.getByRole('button',{name:/Morgan Cabinetry.*Jamestown cabinet schedule/}).click();
+ const add=workspace.getByRole('button',{name:'Add to Project Actions',exact:true});
+ await add.click();
+ const form=workspace.getByRole('form',{name:'Email to Project Actions'});
+ const check=form.getByRole('checkbox',{name:'I’ve reviewed the milestone and date.'});
+ await form.getByRole('combobox',{name:'Deal',exact:true}).selectOption('qc-action-deal');
+ const date=form.getByLabel('Due date',{exact:true});
+ await expect(date).toHaveValue('2027-04-21');
+ await expect(form.getByRole('button',{name:'Add milestone',exact:true})).toBeDisabled();
+ await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('qc-project-action-evidence'))).toBeNull();
+ await form.getByLabel('Title',{exact:true}).fill('Building 5 installation');
+ await check.check();
+ await form.getByRole('button',{name:'Add milestone',exact:true}).click();
+ await expect(workspace.getByText('Project milestone saved. Source email linked in this browser.')).toBeVisible();
+ await add.click();
+ await form.getByRole('combobox',{name:'Deal',exact:true}).selectOption('qc-action-deal');
+ await expect(form.getByText('This email is already linked',{exact:false})).toBeVisible();
+ await form.getByLabel('New due date',{exact:true}).fill('2027-04-28');
+ await expect(form.locator('.ss-email-milestone-diff')).toContainText('2027-04-21 → New: 2027-04-28');
+ await expect(form.getByRole('button',{name:'Update milestone date'})).toBeDisabled();
+ await check.check();
+ await form.getByRole('button',{name:'Update milestone date'}).click();
+ await expect(form).toBeHidden();
+ const rows=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('qc-project-action-evidence')??'[]'));
+ expect(rows).toHaveLength(1);
+ expect(rows[0]).toMatchObject({title:'Building 5 installation',dueDate:'2027-04-28',notes:''});
+ expect(JSON.stringify(rows)).not.toMatch(/thread-1|example\.test|Countertop install is/);
+ expect(requests.every(method=>method==='GET')).toBe(true);
+});

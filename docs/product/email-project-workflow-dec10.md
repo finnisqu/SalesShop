@@ -1,0 +1,12 @@
+# SalesShop Email → Deals and milestones
+December 10, 2026 · Review only; not deployed.
+
+## Using the workflows
+- **Tools → Email → open a conversation → Add to Project Actions.** Pick a Deal. Add a General milestone from an editable subject and optional due date, or select an open milestone and review its current and proposed dates before updating it. The suggestion uses a single explicit calendar date in the current email; unclear, conflicting, relative and quoted dates are not interpreted automatically.
+- **Tools → Email → Bid Due.** Review possible invitations in the loaded Gmail results. Sender and any explicitly named GC are distinguished. Each GC email and cutoff is shown independently; a suggested year is labeled. From that review, you can explicitly create a Discovery Deal or create a private dated Task and optionally link it to a Deal. A Discovery Deal is not given a guessed GC or deadline; the Task saves the calendar date, not a cutoff time. Open the email before relying on the deadline.
+- **Home → Project milestones.** Shows overdue items and deadlines through the next 30 days, separate from personal Tasks. Completed milestones, undated items, Lost Deals and Discarded Deals do not appear. Click a row to open the Deal. The Home list reads only known accessible Deal checklists, in bounded batches; it discloses the cap or unreadable rows.
+
+## Data and release boundaries
+Gmail remains read-only. These workflows do not send or modify mail, run inbox background scans, change authentication, or introduce database schema or policy changes. Email-to-milestone reuses the existing checklist row shape and revision guard. The optional source reference stays in this browser and is scoped to the signed-in SalesShop user, organization and connected Gmail mailbox. Email bodies and Gmail IDs are not added to shared Project Actions data, and links are not published on quotes. Bid Deal/Task creation uses existing app save paths and requires a user submission.
+
+Run the unit suite, production build, and synthetic phone and desktop checks for email, Bid Due, and Home. After separate approval, verify the exact Cloudflare version on 100% production traffic; check authenticated Email and Home without writing to a real Deal or sending mail. Any live create/update acceptance needs a disposable authorized Deal or separate approval. No prior release approval is reused for this batch.
