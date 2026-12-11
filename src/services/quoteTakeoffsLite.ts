@@ -1,4 +1,5 @@
 import type { Quote, QuoteSection, QuoteTakeoffPiece, QuoteAreaScope, QuoteTakeoffSink, QuoteLine, QuoteLineMaterialReference, QuoteProjectMaterial, QuoteSplashEdge } from '../types/quote';
+import { isFixtureMeasurement, isMeasuredTakeoffField } from './quoteAreaScope';
 
 /** Compatible with common shop dimensions: 25.5, 25 1/2, 25-1/2, 1/4, 25½. */
 const unicodeFractions: Record<string,string> = {
@@ -94,9 +95,15 @@ export function takeoffPieceMiterInches(piece:QuoteTakeoffPiece):number {
  return ((piece.miterFront?piece.lengthIn!:0)+
    (piece.miterLeft?piece.widthIn!:0)+(piece.miterRight?piece.widthIn!:0))*piece.count;
 }
-export function totalBillableMiterInches(pieces:QuoteTakeoffPiece[]):number {
- return Math.round(pieces.reduce((sum,piece)=>sum+
-   (piece.excludedFromQuote?0:takeoffPieceMiterInches(piece)),0)*100)/100;
+function billableMiterInches(pieces: QuoteTakeoffPiece[]): number {
+  return pieces.reduce((sum, piece) =>
+    sum + (piece.excludedFromQuote ? 0 : takeoffPieceMiterInches(piece)), 0);
+}
+export function totalBillableMiterInches(pieces: QuoteTakeoffPiece[]): number {
+  return Math.round(billableMiterInches(pieces) * 100) / 100;
+}
+export function totalBillableMiterLf(pieces: QuoteTakeoffPiece[]): number {
+  return roundSf(billableMiterInches(pieces) / 12);
 }
 export function totalSplashSf(pieces:QuoteTakeoffPiece[]):number {
   return roundSf(pieces.reduce((acc,piece)=>acc+takeoffPieceSplashSf(piece),0));
@@ -117,8 +124,22 @@ export function roundedBillableTakeoffSf(pieces:QuoteTakeoffPiece[],
 export function totalBillableSplashLf(pieces:QuoteTakeoffPiece[]):number {
   return roundSf(pieces.reduce((acc,piece)=>acc+splashEdgeInches(piece,true),0)/12);
 }
-export function newTakeoffSink(layoutQuantity=1):QuoteTakeoffSink {
-  return {id:`sinktakeoff_${crypto.randomUUID()}`,category:'kitchen',name:'',count:Number.isInteger(layoutQuantity)&&layoutQuantity>=1&&layoutQuantity<=maxPieceCount?layoutQuantity:1,
+function validRepeatCount(value: number | undefined): value is number {
+  return value !== undefined && Number.isInteger(value) && value >= 1 && value <= maxPieceCount;
+}
+
+export function validTakeoffRowQuantity(
+  row: Pick<QuoteTakeoffPiece, 'count' | 'quantityBasis'>, section: QuoteSection,
+): boolean {
+  if (!validRepeatCount(row.count)) return false;
+  const units = section.scope?.takeoffLayout?.quantity ?? 1;
+  return row.quantityBasis !== 'per-unit' || (units > 0 && row.count % units === 0);
+}
+
+export function newTakeoffSink(layoutQuantity?:number):QuoteTakeoffSink {
+  const units=validRepeatCount(layoutQuantity)?layoutQuantity:undefined;
+  return {id:`sinktakeoff_${crypto.randomUUID()}`,category:'kitchen',name:'',count:units??1,
+    ...(units!==undefined ? {quantityBasis:'per-unit'} : {}),
     includeInPricing:true,faucetHoleOffsetsIn:[0]};
 }
 /** Customer-facing material and fixture selections only. Never expose internal
@@ -159,6 +180,46 @@ export function setQuoteTakeoffSinkCharge(quote:Quote,sectionId:string,sinkId:st
   return {...next,lines:next.lines.map(line=>
     line.sectionId===sectionId&&line.takeoffSinkId===sinkId
       ?{...line,includeInTotal:true}:line)};
+}
+
+export function fixtureMeasurements(sinks: readonly QuoteTakeoffSink[]) {
+  const totals = {sinkCutoutCount: 0, faucetDrillingCount: 0, sinkHardwareCount: 0};
+  for (const sink of sinks) {
+    if (sink.excludedFromContract || !Number.isInteger(sink.count) || sink.count < 1 || sink.count > maxPieceCount) continue;
+    if (sink.sinkCutout) totals.sinkCutoutCount += sink.count;
+    if (sink.includeFaucetDrilling) {
+      const offsets: readonly number[] = sink.faucetHoleOffsetsIn ?? DEFAULT_FAUCET_HOLE_OFFSETS_IN;
+      totals.faucetDrillingCount += FAUCET_HOLE_OFFSETS_IN.filter(offset => offsets.includes(offset)).length * sink.count;
+    }
+    const hardware = sink.hardwarePerSink ?? 0;
+    if (Number.isInteger(hardware) && hardware > 0 && hardware <= maxPieceCount) {
+      totals.sinkHardwareCount += hardware * sink.count;
+    }
+  }
+  return totals;
+}
+
+/** Synchronize only existing live fixture charges. Selection and pricing remain explicit. */
+export function syncFixtureChargeQuantities(quote: Quote, sectionId: string, appliedAt = new Date().toISOString()): Quote {
+  const sinks = quote.sections.find(section => section.id === sectionId)?.scope?.takeoffSinks;
+  if (!sinks) return quote;
+  const totals = fixtureMeasurements(sinks);
+  return {...quote, lines: quote.lines.map(line => {
+    const source = line.quantitySource;
+    if (line.sectionId !== sectionId || line.pricingMode !== 'quantity-rate' ||
+      source?.sectionId !== sectionId || source.syncMode !== 'live' || !isFixtureMeasurement(source.field)) return line;
+    const quantity = totals[source.field];
+    if (line.quantity === quantity && source.capturedValue === quantity) return line;
+    return {...line, quantity, quantitySource: {...source, capturedValue: quantity, appliedAt}};
+  })};
+}
+
+/** Area fixture quantities have one source whenever managed sink rows exist.
+ * Retain measured/specification counts even when a sink is excluded from billing. */
+export function withTakeoffSinkCounts(scope:QuoteAreaScope|undefined,sinks:QuoteTakeoffSink[]):QuoteAreaScope {
+  return {...scope,takeoffSinks:sinks,...fixtureMeasurements(sinks),
+    kitchenSinkCount:sinks.reduce((n,sink)=>n+(sink.category==='kitchen'?sink.count:0),0),
+    vanitySinkCount:sinks.reduce((n,sink)=>n+(sink.category==='vanity'?sink.count:0),0)};
 }
 
 /** Sink rows are explicitly opted in to pricing. Existing manual sink rows
@@ -202,12 +263,10 @@ export function patchQuoteTakeoffSinks(quote:Quote,sectionId:string,sinks:QuoteT
     if(index>=0)lines[index]={...lines[index],...line};
     else lines.push(line);
   }
-  return {...quote,
+  return syncFixtureChargeQuantities({...quote,
     sections:quote.sections.map(s=>s.id===sectionId
-      ?{...s,scope:{...(s.scope??{}),takeoffSinks:sinks,
-        kitchenSinkCount:sinks.reduce((n,sink)=>n+(sink.category==='kitchen'?sink.count:0),0),
-        vanitySinkCount:sinks.reduce((n,sink)=>n+(sink.category==='vanity'?sink.count:0),0)}}:s),
-    lines,updatedAt:timestamp};
+      ?{...s,scope:withTakeoffSinkCounts(s.scope,sinks)}:s),
+    lines,updatedAt:timestamp}, sectionId, timestamp);
 }
 
 /** Sync a separately edited Takeoffs-managed sink row back into the Area.
@@ -220,9 +279,9 @@ export function syncManagedSinkLineEdit(
   const keys=['quantity','rate','description','sinkReference'] as const;
   if(!keys.some(key=>Object.prototype.hasOwnProperty.call(patch,key)))return quote;
   const updated={...original,...patch};
-  return {...quote,sections:quote.sections.map(section=>section.id===original.sectionId
+  return syncFixtureChargeQuantities({...quote,sections:quote.sections.map(section=>section.id===original.sectionId
     &&section.scope?.takeoffSinks
-    ? {...section,scope:{...section.scope,takeoffSinks:section.scope.takeoffSinks.map(sink=>
+    ? {...section,scope:withTakeoffSinkCounts(section.scope,section.scope.takeoffSinks.map(sink=>
       sink.id!==original.takeoffSinkId?sink:{
         ...sink,
         ...(Object.prototype.hasOwnProperty.call(patch,'rate')
@@ -235,7 +294,7 @@ export function syncManagedSinkLineEdit(
           ?{name:updated.description.replace(/^Sink\s*·\s*/i,'')}:{}),
         ...(Object.prototype.hasOwnProperty.call(patch,'sinkReference')
           ?{sinkReference:updated.sinkReference}:{}),
-      })}}:section)};
+      }))}:section)}, original.sectionId);
 }
 
 /** Deleting a managed sink charge in normal Quotes leaves the sink
@@ -275,10 +334,12 @@ export function patchQuoteTakeoffMaterial(
   };
 }
 
-export function newTakeoffPiece(index:number,layoutQuantity=1,defaults?:{splashHeightIn?:number;edgeProfile?:string}):QuoteTakeoffPiece {
+export function newTakeoffPiece(index:number,layoutQuantity?:number,defaults?:{splashHeightIn?:number;edgeProfile?:string}):QuoteTakeoffPiece {
   void index;
+  const units=validRepeatCount(layoutQuantity)?layoutQuantity:undefined;
   return {id:`takeoff_${crypto.randomUUID()}`,name:'',
-    count:Number.isInteger(layoutQuantity)&&layoutQuantity>=1&&layoutQuantity<=maxPieceCount?layoutQuantity:1,
+    count:units??1,
+    ...(units!==undefined ? {quantityBasis:'per-unit'} : {}),
     splashHeightIn:defaults?.splashHeightIn??DEFAULT_SPLASH_HEIGHT_IN,edgeProfile:defaults?.edgeProfile??DEFAULT_EDGE_PROFILE};
 }
 /** All manual Add Piece entry points inherit the same Area defaults and total job quantity. */
@@ -325,21 +386,24 @@ export function patchQuoteTakeoff(
   if(!section)return quote;
   const topSf=totalTakeoffSf(pieces);
   const splashSf=totalSplashSf(pieces);
-  const total=roundedBillableTakeoffSf(pieces,section.scope?.billableSfRounding);
-  const splash=totalBillableSplashLf(pieces);
-  const miter=totalBillableMiterInches(pieces);
+  const measurements = {
+    countertopSf: roundedBillableTakeoffSf(pieces, section.scope?.billableSfRounding),
+    splashLf: totalBillableSplashLf(pieces),
+    miterInches: totalBillableMiterInches(pieces),
+    miterLf: totalBillableMiterLf(pieces),
+  };
   return {
     ...quote,
     sections:quote.sections.map(s=>s.id===sectionId
       ? {...s,scope:{...(s.scope??{}),takeoffPieces:pieces,
-        countertopSf:total,takeoffTopSf:topSf,takeoffSplashSf:splashSf,splashLf:splash,miterInches:miter}}
+        ...measurements,takeoffTopSf:topSf,takeoffSplashSf:splashSf}}
       : s),
     lines:quote.lines.map(line=>{
       const source=line.quantitySource;
       if(line.sectionId!==sectionId||line.pricingMode!=='quantity-rate'
         ||source?.kind!=='area-scope'||source.sectionId!==sectionId
-        ||(source.field!=='countertopSf'&&source.field!=='splashLf'&&source.field!=='miterInches')||source.syncMode!=='live')return line;
-      const quantity=source.field==='splashLf'?splash:source.field==='miterInches'?miter:total;
+        ||!isMeasuredTakeoffField(source.field)||source.syncMode!=='live')return line;
+      const quantity=measurements[source.field];
       return {...line,quantity,quantitySource:{...source,capturedValue:quantity,appliedAt}};
     }),
   };
@@ -362,7 +426,7 @@ export function detachQuoteTakeoff(quote:Quote, sectionId:string):Quote {
     lines:quote.lines.map(line=>{
       const source=line.quantitySource;
       if(line.sectionId!==sectionId || source?.kind!=='area-scope'
-        ||(source.field!=='countertopSf'&&source.field!=='splashLf'&&source.field!=='miterInches')||source.sectionId!==sectionId||source.syncMode!=='live')return line;
+        ||!isMeasuredTakeoffField(source.field)||source.sectionId!==sectionId||source.syncMode!=='live')return line;
       const {syncMode: _live, ...snapshot}=source;
       void _live;
       return {...line,quantitySource:snapshot};
@@ -430,7 +494,7 @@ export function splitTakeoffPieces(
       takeoffMaterialReference:source.scope.takeoffMaterialReference},
   };
   const initial={...quote,sections:[...quote.sections,newArea]};
-  const updated=patchQuoteTakeoff(patchQuoteTakeoff(initial,sourceId,remaining),id,moving);
+  const updated=patchQuoteTakeoff(patchQuoteTakeoff(initial,sourceId,remaining),id,moving.map(piece=>piece.quantityBasis==='per-unit'?{...piece,quantityBasis:'per-job'}:piece));
   const ready=ensureSmartTakeoffLine(updated,id);
   const oldLive=ready.lines.find(line=>line.sectionId===sourceId
     &&line.quantitySource?.field==='countertopSf'&&line.quantitySource.syncMode==='live');

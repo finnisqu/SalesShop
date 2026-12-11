@@ -1,6 +1,8 @@
+import {sourcingNeedsRefresh} from './quoteSourcingState';
+import {projectCostAllocations,projectCostLines} from './quoteProjectCostProjection';
 import {quoteLineTotal,quoteTotal,roundCurrency,type Quote,type QuoteSection,type QuoteLine} from '../types/quote';
 import {measuredAreaCostSf,projectAreaCost,type AreaCostProjection} from './quoteAreaCost';
-import {materialBuyingEvidence} from './materialBuyingEvidence';
+import {materialBuyingEvidence,supplierPriceDateEvidence} from './materialBuyingEvidence';
 import {quickAreaSummary,quickGeneralSummary} from './quoteQuickAreaSummary';
 import {isGeneralTakeoffSection} from './quoteCustomerPresentation';
 import {summarizeQuoteInternalPricing} from './quoteInternalPricing';
@@ -25,7 +27,8 @@ export function areaEstimateFindings(quote:Quote,area:QuoteSection,today=new Dat
   add('dimensions','Check piece dimensions','An included piece has missing or zero dimensions or count.','sf');
  const measured=measuredAreaCostSf(area)>0;
  const reference=scope?.takeoffMaterialReference??summary.primary?.materialReference;
- const evidence=materialBuyingEvidence(reference,today);
+ const award=scope?.sourcingAward;
+ const evidence=award?supplierPriceDateEvidence(award.priceDate,today):materialBuyingEvidence(reference,today);
  if(!measured&&!reference&&!scope?.takeoffMaterial?.trim())return results;
  if(!scope?.takeoffMaterial?.trim()&&!reference?.snapshot?.materialName)
   add('material','Material not selected','Assign a stone or confirm a budgetary allowance.','material');
@@ -86,12 +89,15 @@ const taxFor=(lines:QuoteLine[])=>roundCurrency(lines.filter(l=>l.kind==='tax').
  * Measured space uses the physical purchasing model; line-only work uses
  * its recorded costs. Invalid dimensions or slab pools prevent certification. */
 export function areaProfitability(quote:Quote,area:QuoteSection,today=new Date(),
- invalidPoolIds=new Set(effectiveQuoteSlabEstimates(quote).filter(p=>!p.valid).flatMap(p=>p.pool.sectionIds))):ProfitabilityRow{
+ invalidPoolIds=new Set(effectiveQuoteSlabEstimates(quote).filter(p=>!p.valid).flatMap(p=>p.pool.sectionIds)),
+ allocations=projectCostAllocations(quote)):ProfitabilityRow{
  const lines=quote.lines.filter(l=>l.sectionId===area.id);
  const tax=taxFor(lines),sales=roundCurrency(lines.reduce((n,l)=>n+quoteLineTotal(l),0)-tax);
  const sf=measuredAreaCostSf(area);
  const common={areaId:area.id,label:area.title||'Unnamed Area',sales,tax,measuredSf:sf,targetMargin:area.scope?.targetMargin};
  const invalidPool=invalidPoolIds.has(area.id);
+ const share=allocations.allocatedByArea.get(area.id)??0;
+ const missingShare=allocations.missingAreas.has(area.id);
  if(sf>0){
   const cost=projectAreaCost(quote,area);
   const findings=areaEstimateFindings(quote,area,today,cost);
@@ -99,20 +105,21 @@ export function areaProfitability(quote:Quote,area:QuoteSection,today=new Date()
    detail:'The saved slab purchasing group no longer matches these areas. The known cost uses a provisional estimate.',destination:'material'});
   const missingCostItems=[...cost.missingCostItems];
   if(invalidPool)missingCostItems.push('Shared slab pool');
+  if(missingShare)missingCostItems.push('Allocated project costs');
   if(findings.some(f=>f.id.endsWith(':dimensions')))missingCostItems.push('Piece dimensions');
   const material=cost.materialCost??0,shop=cost.shopCost??0,install=cost.installCost??0;
   // Includes independent, non-takeoff sink lines as well as priced takeoff sinks.
   const sink=roundCurrency((cost.sinkCost??0)+lineBreakdown(lines.filter(l=>l.kind==='sink'&&!l.takeoffSinkId)).sink);
   return finishRow({...common,tracked:true,complete:missingCostItems.length===0,
-   knownCost:cost.totalKnownCost,material,shop,install,sink,
-   other:roundCurrency(cost.totalKnownCost-material-shop-install-sink),
+   knownCost:roundCurrency(cost.totalKnownCost+share),material,shop,install,sink,
+   other:roundCurrency(cost.totalKnownCost-material-shop-install-sink+share),
    missingCostItems,findings:findings.map(f=>isGeneralTakeoffSection(area)&&f.destination==='cost'?{...f,destination:'area'}:f)});
  }
  const {summary,material,sink,other}=lineBreakdown(lines);
  const shop=entered(area.scope?.shopCostOverride),install=entered(area.scope?.installCostOverride);
- const knownCost=roundCurrency(summary.knownInternalCost+shop+install);
- const tracked=summary.costRequiredLineCount>0||knownCost!==0||summary.lines.some(l=>l.internalCost!==undefined);
- const missingCostItems:string[]=[];
+ const knownCost=roundCurrency(summary.knownInternalCost+shop+install+share);
+ const tracked=summary.costRequiredLineCount>0||knownCost!==0||missingShare||summary.lines.some(l=>l.internalCost!==undefined);
+ const missingCostItems:string[]=missingShare?['Allocated project costs']:[];
  const findings=areaEstimateFindings(quote,area,today);
  const missing=summary.costRequiredLineCount-summary.costedLineCount;
  if(missing>0){missingCostItems.push('Missing internal line costs');findings.push({id:area.id+':lines',areaId:area.id,label:'Incomplete line costs',
@@ -121,16 +128,19 @@ export function areaProfitability(quote:Quote,area:QuoteSection,today=new Date()
  if(invalidPool){missingCostItems.push('Shared slab pool');findings.push({id:area.id+':pool',areaId:area.id,label:'Review shared slab pool',
   detail:'The saved slab purchasing group no longer matches these Areas.',destination:'material'});}
  return finishRow({...common,tracked,complete:tracked&&missingCostItems.length===0,
-  knownCost,material,shop,install,sink,other,missingCostItems,findings});
+  knownCost,material,shop,install,sink,other:roundCurrency(other+share),missingCostItems,findings});
 }
 
 export function quoteEstimateOverview(quote:Quote,today=new Date()){
+ const resolved=projectCostLines(quote);
+ const allocations=projectCostAllocations(quote,resolved);
+ const resolvedById=new Map(resolved.map(line=>[line.id,line]));
  const invalidPoolIds=new Set(effectiveQuoteSlabEstimates(quote).filter(p=>!p.valid).flatMap(p=>p.pool.sectionIds));
  const rows=quote.sections.filter(s=>!isGeneralTakeoffSection(s)||measuredAreaCostSf(s)>0)
-  .map(area=>areaProfitability(quote,area,today,invalidPoolIds));
+  .map(area=>areaProfitability(quote,area,today,invalidPoolIds,allocations));
  const measuredGeneralIds=new Set(rows.filter(row=>row.measuredSf>0&&quote.sections.some(s=>s.id===row.areaId&&isGeneralTakeoffSection(s))).map(row=>row.areaId));
  const lines=quickGeneralSummary(quote).lines.filter(l=>!l.sectionId||!measuredGeneralIds.has(l.sectionId));
- const {summary,material,sink,other}=lineBreakdown(lines);
+ const {summary,material,sink,other}=lineBreakdown(lines.map(line=>resolvedById.get(line.id)??line));
  const tax=taxFor(lines);
  const tracked=summary.costRequiredLineCount>0||summary.knownInternalCost!==0||summary.lines.some(l=>l.internalCost!==undefined);
  const missing=summary.costRequiredLineCount-summary.costedLineCount;
@@ -144,21 +154,26 @@ export function quoteEstimateOverview(quote:Quote,today=new Date()){
   if(missing)findings.push({id:'general:cost',areaId:null,label:'Incomplete General costs',
    detail:missing+' General charge(s) need a private cost.',destination:'cost'});
   if(invalidGeneral)findings.push({id:'general:scope',areaId:null,label:'Check General scope',detail:'Review General piece dimensions or slab purchasing groups.',destination:'area'});
+  for(const issue of allocations.issues) findings.push({id:issue.lineId+':allocation',areaId:null,label:'Review project cost allocation',
+   detail:issue.label+': '+issue.reason,destination:'cost'});
+  const {allocated}=allocations;
   const generalTracked=tracked||generalShop>0||generalInstall>0;
   rows.push(finishRow({areaId:null,label:'General charges',measuredSf:0,sales:roundCurrency(lines.reduce((n,l)=>n+quoteLineTotal(l),0)-tax),
-   tax,knownCost:roundCurrency(summary.knownInternalCost+generalShop+generalInstall),material,shop:generalShop,install:generalInstall,sink,other,
+   tax,knownCost:roundCurrency(summary.knownInternalCost+generalShop+generalInstall-allocated),material,shop:generalShop,install:generalInstall,sink,other:roundCurrency(other-allocated),
    tracked:generalTracked,complete:generalTracked&&missingCostItems.length===0,missingCostItems,findings}));
  }
  const sum=(key:'knownCost'|'material'|'shop'|'install'|'sink'|'other')=>roundCurrency(rows.reduce((n,r)=>n+r[key],0));
  const total=quoteTotal(quote),totalTax=taxFor(quote.lines),sales=roundCurrency(total-totalTax);
  const knownCost=sum('knownCost'),shop=sum('shop'),install=sum('install'),sinks=sum('sink'),otherCosts=sum('other');
- const hasCost=rows.some(r=>r.tracked),complete=hasCost&&rows.every(r=>r.missingCostItems.length===0);
+ const staleSourcing=sourcingNeedsRefresh(quote);
+ const hasCost=rows.some(r=>r.tracked),complete=hasCost&&!staleSourcing&&rows.every(r=>r.missingCostItems.length===0);
  const spread=complete?roundCurrency(sales-knownCost):undefined;
  return {total,tax:totalTax,sales,knownCost,material:sum('material'),shop,install,sinks,otherCosts,
   production:roundCurrency(shop+install),remaining:roundCurrency(sinks+otherCosts),
   measured:rows.filter(r=>r.measuredSf>0).length,covered:rows.filter(r=>r.measuredSf>0&&r.complete).length,
   complete,tracked:hasCost,spread,marginPercent:spread!==undefined&&sales>0?Math.round(spread/sales*1000)/10:undefined,
-  findings:rows.flatMap(r=>r.findings),rows};
+  findings:[...rows.flatMap(r=>r.findings),...(staleSourcing?[{id:'general:sourcing',areaId:null,
+   label:'Refresh sourcing selection',detail:'Takeoffs changed after the supplier option was applied.',destination:'cost' as const}]:[])],rows};
 }
 
 export const areaColumnHeaders:Record<QuoteColumnGroup,readonly string[]>={
@@ -173,16 +188,17 @@ export function areaColumnGroup(label:string):QuoteColumnGroup|undefined{
 }
 export function areaColumnFacts(quote:Quote,area:QuoteSection,columns:QuoteColumns,today=new Date()):AreaColumnFact[]{
  const data=quickAreaSummary(quote,area),scope=area.scope,reference=scope?.takeoffMaterialReference??data.primary?.materialReference;
- const snapshot=reference?.snapshot,evidence=materialBuyingEvidence(reference,today);
+ const snapshot=reference?.snapshot,evidence=materialBuyingEvidence(reference,today),award=scope?.sourcingAward;
+ const date=award?supplierPriceDateEvidence(award.priceDate,today):evidence;
  const projection=columns.cost||columns.review||columns.material?projectAreaCost(quote,area):undefined;
  const result=columns.cost||columns.review?areaProfitability(quote,area,today):undefined;
  const facts:AreaColumnFact[]=[];
  const add=(label:string,value:string,destination:EstimateDestination,warning=false)=>facts.push({label,value,destination,warning});
  if(columns.material){
-  add('Supplier',snapshot?.supplier??'Not set','material');
-  add('Buying $/SF',money(evidence.costPerSf),'material',evidence.costPerSf===undefined);
+  add('Supplier',award?.supplier??snapshot?.supplier??'Not set','material');
+  add('Buying $/SF',money(award?projection?.effectiveMaterialCostPerSf:evidence.costPerSf),'material',!award&&evidence.costPerSf===undefined);
   add('Slab unit cost',money(projection?.slabCost),'cost');
-  add('Price effective',evidence.effectiveDate??'Undated','material',evidence.stale||!evidence.effectiveDate);
+  add('Price effective',date.effectiveDate??'Undated','material',date.stale||!date.effectiveDate);
  }
  if(columns.selling){
   const primary=data.primary;

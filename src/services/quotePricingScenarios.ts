@@ -29,6 +29,8 @@ export function quotePricingScenarios(quote:Quote,margin:number|null=.30,multipl
  const invalidPoolIds=new Set(effectiveQuoteSlabEstimates(quote).filter(p=>!p.valid).flatMap(p=>p.pool.sectionIds));
  const slabBuying=areas.map(a=>{
   if(invalidPoolIds.has(a.section.id)||!a.primary)return undefined;
+  const award=a.section.scope?.sourcingAward;
+  if(award)return award.purchaseUnits===undefined?undefined:award.material;
   const pool=allocatedSharedSlabCost(quote,a.section.id);
   return pool?pool.cost:a.cost.slabCost!==undefined&&a.cost.purchaseSlabs!==undefined?
    roundCurrency(a.cost.slabCost*a.cost.purchaseSlabs):undefined;

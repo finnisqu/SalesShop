@@ -1,3 +1,5 @@
+import {isUnitBillingLine} from '../services/quoteUnitBilling';
+import {projectCostAllocations,projectCostLines} from '../services/quoteProjectCostProjection';
 import {QuotePriceRoundingControl} from './QuotePriceRoundingControl';
 import {isPriceRoundingLine} from '../services/quotePriceRounding';
 import {quoteColumnGroups,type QuoteColumns} from '../services/quoteColumnViews';
@@ -190,7 +192,7 @@ export function DetailPanel({quote,detail,onClose,onCalculator,onTakeoffs,onAdva
  const data=section?quickAreaSummary(quote,section):null;
  const general=quickGeneralSummary(quote);
  const lines=section?quote.lines.filter(l=>l.sectionId===section.id):general.lines;
- const extras=(section?data?.specialty??[]:general.lines).filter(line=>!isPriceRoundingLine(line));
+ const extras=(section?data?.specialty??[]:general.lines).filter(line=>!isPriceRoundingLine(line)&&!isUnitBillingLine(line));
  const title=section?.title??'General';
  const input=useRef<HTMLDivElement>(null);
  useMobileQuoteSheetFieldReveal(input);
@@ -693,7 +695,7 @@ export function QuoteQuickAreaSummary({quote,columns,onAddArea,onLayouts,onCopyA
       {cell(area.id,'specialty','Specialty price for '+area.title,amount(data.specialtyPrice),
        !data.specialtyQuantity,false,(()=>{
         const line=data.specialty.length===1?data.specialty[0]:undefined;
-        if(!line||isPriceRoundingLine(line)||!line.includeInTotal||line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return undefined;
+        if(!line||isPriceRoundingLine(line)||isUnitBillingLine(line)||!line.includeInTotal||line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return undefined;
         return {value:data.specialtyPrice,disabled:!editable,allowNegative:line.kind==='discount',
          onCommit:(v:number|undefined)=>writeSingleChargeTotal(quote,line,v)};
        })())}
@@ -733,7 +735,7 @@ export function QuoteQuickAreaSummary({quote,columns,onAddArea,onLayouts,onCopyA
      {cell('general','specialty','General charges',amount(general.total),!general.lines.length,
        false,(()=>{
         const line=general.lines.length===1?general.lines[0]:undefined;
-        if(!line||isPriceRoundingLine(line)||!line.includeInTotal||line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return undefined;
+        if(!line||isPriceRoundingLine(line)||isUnitBillingLine(line)||!line.includeInTotal||line.quantitySource?.syncMode==='live'||line.internalOnlyCost||line.pricingMode==='none')return undefined;
         return {value:general.total,disabled:!editable,allowNegative:line.kind==='discount',
          onCommit:(v:number|undefined)=>writeSingleChargeTotal(quote,line,v)};
        })())}
@@ -748,7 +750,7 @@ export function QuoteQuickAreaSummary({quote,columns,onAddArea,onLayouts,onCopyA
       </svg>
      </button>
      {extraHeaders.map(label=><div className="qqs-cell qqs-extra-cell" key={label}>{label==='Known cost'?
-      <button type="button" onClick={()=>open(null,'cost')}>{amount(summarizeQuoteInternalPricing(general.lines).knownInternalCost)}</button>:'—'}</div>)}
+      <button type="button" onClick={()=>open(null,'cost')}>{amount(summarizeQuoteInternalPricing(projectCostLines(quote,general.lines)).knownInternalCost-projectCostAllocations(quote).allocated)}</button>:'—'}</div>)}
     </div>
    </div>
    <footer className="qqs-summary-total"><span>Quote total</span><strong>{amount(quoteTotal(quote))}</strong></footer>

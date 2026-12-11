@@ -3,6 +3,23 @@ import {roundCurrency} from '../types/quote';
 import {totalBillableTakeoffSf} from './quoteTakeoffsLite';
 
 const finitePositive=(x:number)=>Number.isFinite(x)&&x>0;
+const positive=(value:number|undefined)=>typeof value==='number'&&finitePositive(value)?value:undefined;
+const nonnegative=(value:number|undefined)=>typeof value==='number'&&Number.isFinite(value)&&value>=0?value:undefined;
+export const DEFAULT_SLAB_YIELD=.65;
+
+/** Use the same captured size and buying basis for an Area or a derived pool. */
+export function slabBuyingInputs(section: QuoteSection) {
+ const scope=section.scope, ref=scope?.takeoffMaterialReference, snapshot=ref?.snapshot;
+ const length=positive(snapshot?.lengthIn), width=positive(snapshot?.widthIn);
+ const area=positive(scope?.slabAreaOverrideSf)??positive(snapshot?.areaSf)??
+  (length!==undefined&&width!==undefined?length*width/144:undefined);
+ const slabCost=nonnegative(scope?.slabCostOverride)??nonnegative(ref?.sourceSlabCost)??
+  nonnegative(snapshot?.slabCost)??nonnegative(ref?.catalogSlabCost);
+ const costPerSf=nonnegative(ref?.sourceCostPerSf)??nonnegative(snapshot?.costPerSf);
+ const yieldOverride=positive(scope?.slabYield);
+ return {area,slabCost,costPerSf,
+  yieldFraction:yieldOverride!==undefined&&yieldOverride<=1?yieldOverride:DEFAULT_SLAB_YIELD};
+}
 const areaOf=(section:QuoteSection)=>totalBillableTakeoffSf(section.scope?.takeoffPieces??[]);
 /** A slab pool requires a matching material, variant, finish, thickness and purchasing option.
  * No inferred interchangeability across different material/supplier catalog variants. */
@@ -68,7 +85,9 @@ export function estimateQuoteSlabPool(quote:Quote,pool:QuoteSlabPool):SlabPoolEs
    totalBuyingCost:cents/100,allocation,fractionalSlabs};
 }
 export function quoteSharedSlabEstimates(quote:Quote):SlabPoolEstimate[]{
- return (quote.slabPools??[]).map(pool=>estimateQuoteSlabPool(quote,pool));
+ const sourced=new Set(quote.sections.filter(area=>area.scope?.sourcingAward).map(area=>area.id));
+ return (quote.slabPools??[]).filter(pool=>!pool.sectionIds.some(id=>sourced.has(id)))
+  .map(pool=>estimateQuoteSlabPool(quote,pool));
 }
 /** Automatically share whole-slab buying for measured Areas with the same exact Catalog
  * material/variant and identical purchasing inputs. This is a derived estimate:
@@ -79,20 +98,20 @@ export function effectiveQuoteSlabEstimates(quote:Quote):SlabPoolEstimate[]{
  const occupied=new Set((quote.slabPools??[]).flatMap(pool=>pool.sectionIds));
  const compatible=new Map<string,{areas:QuoteSection[];size:number;cost:number;yield:number;key:string}>();
  for(const area of quote.sections){
-  if(occupied.has(area.id)||!finitePositive(areaOf(area)))continue;
+  if(area.scope?.sourcingAward||occupied.has(area.id)||!finitePositive(areaOf(area)))continue;
   const key=slabPoolMaterialKey(area);
   if(!key)continue;
-  const scope=area.scope,ref=scope?.takeoffMaterialReference,snap=ref?.snapshot;
+  const scope=area.scope;
+  const format=scope?.takeoffMaterialReference?.snapshot?.formatKind;
+  if(format && format!=='slab' && format!=='half-slab')continue;
   // A manual Area purchasing-count override signals a deliberate exception.
   // Leave it independent unless the seller explicitly creates a pool.
   if(scope?.slabCountOverride!==undefined||
      scope?.slabPurchaseQuantityOverride!==undefined)continue;
-  const size=scope?.slabAreaOverrideSf??snap?.areaSf??
-   (snap?.lengthIn&&snap?.widthIn?snap.lengthIn*snap.widthIn/144:undefined);
-  const cost=scope?.slabCostOverride??ref?.sourceSlabCost??snap?.slabCost??ref?.catalogSlabCost;
-  const yieldFraction=scope?.slabYield??.65;
-  if(size===undefined||!finitePositive(size)||cost===undefined||
-   !Number.isFinite(cost)||cost<0||!finitePositive(yieldFraction)||yieldFraction>1)continue;
+  const {area:size,slabCost,costPerSf,yieldFraction}=slabBuyingInputs(area);
+  if(size===undefined)continue;
+  const cost=slabCost??(costPerSf===undefined?undefined:costPerSf*size);
+  if(cost===undefined||!Number.isFinite(cost))continue;
   const groupKey=JSON.stringify([key,size,cost,yieldFraction]);
   const group=compatible.get(groupKey);
   if(group)group.areas.push(area);
@@ -113,13 +132,13 @@ export function effectiveQuoteSlabEstimates(quote:Quote):SlabPoolEstimate[]{
 }
 
 export function allocatedSharedSlabCost(quote:Quote,areaId:string):
- {cost:number;purchaseSlabs:number;physicalSlabs:number;poolLabel:string;unitSlabCost:number;slabAreaSf:number}|null{
+ {cost:number;purchaseSlabs:number;physicalSlabs:number;poolLabel:string;unitSlabCost:number;slabAreaSf:number;assumedYield:number}|null{
  const match=effectiveQuoteSlabEstimates(quote)
    .find(group=>group.valid&&Object.prototype.hasOwnProperty.call(group.allocation,areaId));
  if(!match)return null;
  return {cost:match.allocation[areaId],purchaseSlabs:match.fractionalSlabs[areaId],
    physicalSlabs:match.slabCount!,poolLabel:match.pool.label,
-   unitSlabCost:match.pool.slabCost,slabAreaSf:match.pool.slabAreaSf};
+   unitSlabCost:match.pool.slabCost,slabAreaSf:match.pool.slabAreaSf,assumedYield:match.pool.yield};
 }
 export function createQuoteSlabPool(quote:Quote,selectedIds:readonly string[],spec:{
  id:string;label:string;slabAreaSf:number;slabCost:number;yield:number;slabCountOverride?:number;

@@ -1,3 +1,4 @@
+import {isUnitBillingLine} from './quoteUnitBilling';
 import type {Quote,QuoteSlabPool} from '../types/quote';
 
 /**
@@ -8,7 +9,7 @@ import type {Quote,QuoteSlabPool} from '../types/quote';
  */
 export function copySalesDocument(source:Quote,shell:Quote):Quote{
   const sections=structuredClone(source.sections);
-  const lines=structuredClone(source.lines);
+  const lines=structuredClone(source.lines.filter(line=>!isUnitBillingLine(line)));
   const sectionIds=new Map<string,string>(sections.map(s=>[s.id,crypto.randomUUID()]));
   const sinkIds=new Map<string,string>();
   for(const section of sections){
@@ -16,6 +17,7 @@ export function copySalesDocument(source:Quote,shell:Quote):Quote{
     section.id=sectionIds.get(oldId)!;
     const scope=section.scope;
     if(!scope)continue;
+    delete scope.sourcingAward;
     scope.takeoffPieces=scope.takeoffPieces?.map(piece=>({...piece,id:crypto.randomUUID()}));
     scope.takeoffSinks=scope.takeoffSinks?.map(sink=>{
       const id=crypto.randomUUID();
@@ -23,9 +25,27 @@ export function copySalesDocument(source:Quote,shell:Quote):Quote{
       return {...sink,id};
     });
   }
+  const lineIds=new Map(lines.map(line=>[line.id,crypto.randomUUID()]));
+  for(const line of lines){
+    const estimate=line.rateReference?.estimate;
+    if(estimate?.sourcing){
+      delete estimate.sourcing.selected;
+      for(const option of estimate.sourcing.options){
+        for(const offer of option.offers)offer.areaIds=offer.areaIds.map(id=>sectionIds.get(id)??id);
+      }
+    }
+    const metadata=estimate?.projectCost;
+    if(!metadata)continue;
+    if(metadata.baseLineIds)metadata.baseLineIds=metadata.baseLineIds.map(id=>lineIds.get(id)??id);
+    const rule=metadata.allocation;
+    if(rule?.mode==='sf')rule.areaIds=rule.areaIds.map(id=>sectionIds.get(id)??id);
+    if(rule?.mode==='weighted')rule.weights=rule.weights.map(weight=>({
+      ...weight,areaId:sectionIds.get(weight.areaId)??weight.areaId,
+    }));
+  }
   const updatedLines=lines.map(line=>({
     ...line,
-    id:crypto.randomUUID(),
+    id:lineIds.get(line.id)!,
     sectionId:line.sectionId?(sectionIds.get(line.sectionId)??line.sectionId):undefined,
     quantitySource:line.quantitySource?{
       ...line.quantitySource,

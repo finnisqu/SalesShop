@@ -1,3 +1,7 @@
+import {customerReceiptLines} from './quoteCustomerReceipt';
+import {isUnitBillingLine,unitBillingNeedsRefresh} from './quoteUnitBilling';
+import {quoteIsCommerciallyEditable} from './quoteIntegrity';
+import {sourcingNeedsRefresh} from './quoteSourcingState';
 import type {Quote,QuoteSection} from '../types/quote';
 import {quoteLinesTotal,quoteTotal} from '../types/quote';
 import {totalBillableTakeoffSf,takeoffSinkIncludedInQuote} from './quoteTakeoffsLite';
@@ -33,8 +37,17 @@ export function auditQuoteDraft(quote:Quote):QuoteAuditReport {
   const add=(id:string,severity:QuoteAuditSeverity,title:string,detail:string,destination:QuoteAuditDestination)=>{
     issues.push({id,severity,title,detail,destination});
   };
+  if(sourcingNeedsRefresh(quote))add('quote:sourcing-stale','blocker','Refresh the selected sourcing option',
+   'Takeoff geometry changed after the supplier offer was selected. Reapply the option or return to the original estimate.',{view:'build'});
+  if(quoteIsCommerciallyEditable(quote)&&unitBillingNeedsRefresh(quote))
+    add('quote:unit-billing-stale','blocker','Review the applied per-unit billing',
+      'Quote prices or layout quantities changed. Reapply the billing option or remove it in Pricing Review → Costs & margin → Multifamily rollup.',{view:'build'});
   const priced=quote.lines.filter(l=>l.includeInTotal&&l.pricingMode!=='none');
   const total=quoteTotal(quote);
+  if(quoteIsCommerciallyEditable(quote)&&quote.lines.some(isUnitBillingLine)
+    &&quoteLinesTotal(customerReceiptLines(quote.lines,quote.sections))!==total)
+    add('quote:receipt-reconciliation','blocker','Customer receipt does not match the saved quote',
+     'Review the customer receipt and the quote charges before issuing.',{view:'preview'});
   if(!priced.length){
     add('quote:work','blocker','No priced work yet',
       'Add a priced Area or charge before issuing. You can keep this quote as a draft.',

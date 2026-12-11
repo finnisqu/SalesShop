@@ -14,6 +14,13 @@ npm run build
 
 When changing dependencies, intentionally regenerate `bun.lock` with Bun, review the dependency diff, then repeat a clean frozen install and the build/tests. Do not use unlocked `npm install` or add a second package lock. Cloudflare’s dependency installation settings are managed separately.
 
+## Where to start
+
+- [Working agreements and release gates](AGENTS.md) for changes, checks, and rollbacks.
+- [Product roadmap](ROADMAP.md) for the long-term direction.
+- [Quote workflow acceptance](docs/QUICK_QUOTE_ACCEPTANCE.md) for testing Quick Quote.
+- [Repository maintenance](docs/engineering/repository-maintenance.md) for local reports, startup measurements, and historical source boundaries.
+
 ## Current React app and deferred Supabase staging
 
 > **Decision (October 15, 2026): HOLD.** Do **not** create a billable Supabase development branch or apply the staged privacy migrations to the live SalesShop database yet. The older browser-only prototype described below is historical; active React development is on `main` (`src/`).
@@ -46,19 +53,7 @@ The CRM/database layer grows from breadcrumbs rather than forcing structured ent
 
 ## Run it
 
-No build step is required.
-
-### Easiest
-Open `index.html` in a modern browser.
-
-### Better for microphone/browser permissions
-Run a tiny local web server from this folder:
-
-```bash
-python -m http.server 8080
-```
-
-Then visit `http://localhost:8080`.
+The old instructions to open `index.html` directly or serve it with Python apply to the original prototype checkout only. The shared entry point on the current branch is for Vite. For the maintained app, use the Bun and npm steps above; do not link the old prototype CSS or scripts back into the React app.
 
 ## Prototype features
 

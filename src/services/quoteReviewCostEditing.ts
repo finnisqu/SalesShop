@@ -1,3 +1,4 @@
+import {projectCostMetadata} from './quoteProjectCosts';
 import type {Quote,QuoteAreaScope} from '../types/quote';
 import {isGeneralTakeoffSection} from './quoteCustomerPresentation';
 import {summarizeQuoteInternalPricing} from './quoteInternalPricing';
@@ -39,8 +40,8 @@ export function reviewCostFields(quote:Quote,areaId:string|null):ReviewCostField
   !line.sectionId||generalIds.has(line.sectionId));
  const byId=new Map(lines.map(line=>[line.id,line]));
  for(const [i,cost] of summarizeQuoteInternalPricing(lines).lines.entries()){
-  if(!cost.requiresCost)continue;
   const line=byId.get(cost.lineId)!;
+  if(!cost.requiresCost||projectCostMetadata(line))continue;
   fields.push({key:'line:'+line.id,label:(line.description.trim()||'Charge '+(i+1))+' · buying total',
    value:line.internalCost,placeholder:present(cost.internalCost)?String(cost.internalCost):undefined,group:'Other priced work'});
  }

@@ -60,11 +60,16 @@ test('compact quote exposes fabrication and charge details without changing exis
  await detail.getByRole('button',{name:'Close line details'}).click();
  await kitchen.getByRole('button',{name:'More charge types for Kitchen'}).click();
  await page.getByRole('dialog',{name:'Add charge to Kitchen'}).getByRole('button',{name:'Mitered edge · IN'}).click();
- await expect(detail.getByText('Quantity follows measured miter inches.')).toBeVisible();
+ await expect(detail.getByText('Quantity follows measured Miter edge inches.',{exact:true})).toBeVisible();
  expect((await state()).lines.find((l:any)=>l.quantitySource?.field==='miterInches')).toMatchObject({quantity:72,unitLabel:'IN'});
  await detail.getByRole('button',{name:'Close line details'}).click();
  await kitchen.getByRole('button',{name:'More charge types for Kitchen'}).click();
- await page.getByRole('dialog',{name:'Add charge to Kitchen'}).getByRole('button',{name:'Absorbed internal cost'}).click();
+ const chargeMenu=page.getByRole('dialog',{name:'Add charge to Kitchen'});
+ const beforeDuplicate=await state();
+ await chargeMenu.getByRole('button',{name:'Mitered edge · LF'}).click();
+ await expect(chargeMenu.getByText('A linked charge already exists for this measurement. Edit that row.',{exact:true})).toBeVisible();
+ expect(await state()).toEqual(beforeDuplicate);
+ await chargeMenu.getByRole('button',{name:'Absorbed internal cost'}).click();
  await expect(detail).toBeVisible();
  await detail.getByLabel('Private charge cost',{exact:true}).fill('80');
  await detail.getByLabel('Private charge cost',{exact:true}).press('Tab');

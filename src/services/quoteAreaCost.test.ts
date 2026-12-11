@@ -30,6 +30,30 @@ describe('Area slab yield and internal margin',()=>{
     expect(cost.priceTotal).toBe(2530);
   });
 
+  it('matches the worksheet benchmark for whole-slab purchasing',()=>{
+    const q=fixture(), area=q.sections[0];
+    area.scope={
+      countertopSf: 21.958333333,
+      takeoffMaterialReference: {
+        stockProgram:true,pricingSource:'manual-line-rate',sourceCostPerSf:39,
+        snapshot:{capturedAt:'x',materialId:'slab',materialName:'Quartz',materialType:'Quartz',
+          stockProgram:true,lengthIn:130,widthIn:65},
+      },
+    };
+    const cost=projectAreaCost(q,area);
+    expect(cost.purchaseSlabs).toBe(1);
+    expect(cost.purchasedSf).toBeCloseTo(58.6805556,6);
+    expect(cost.assumedPurchaseYield).toBe(.65);
+    expect(cost.resultingYield).toBeCloseTo(.3742,4);
+    expect(cost.effectiveMaterialCostPerSf).toBeCloseTo(104.22,2);
+    expect(cost.priceTotal).toBe(2530);
+    area.scope.slabPurchaseQuantityOverride=.5;
+    const fractional=projectAreaCost(q,area);
+    expect(fractional.purchasedSf).toBeCloseTo(29.3402778,6);
+    expect(fractional.resultingYield).toBeCloseTo(.7484,4);
+    expect(fractional.effectiveMaterialCostPerSf).toBeCloseTo(52.11,2);
+  });
+
   it('defaults yield to 65% and uses purchased whole slabs not measured SF',()=>{
     const q=fixture();const cost=projectAreaCost(q,q.sections[0]);
     expect(DEFAULT_SLAB_YIELD).toBe(.65);

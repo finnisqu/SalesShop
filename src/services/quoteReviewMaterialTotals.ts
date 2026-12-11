@@ -19,6 +19,9 @@ export interface ReviewMaterialTotal {
 const positive=(n:number|undefined):n is number=>typeof n==='number'&&Number.isFinite(n)&&n>0;
 function identity(section:QuoteSection){
  const scope=section.scope,ref=scope?.takeoffMaterialReference,snapshot=ref?.snapshot;
+ const award=scope?.sourcingAward;
+ if(award)return {key:'bid:'+award.offerId,label:award.supplier,
+  detail:award.reference,halfSlab:false,nonSlab:award.purchaseUnits===undefined};
  const catalog=slabPoolMaterialKey(section);
  const name=snapshot?.materialName?.trim()||scope?.takeoffMaterial?.trim()||ref?.customMaterialName?.trim();
  const format=snapshot?.formatKind?.trim().toLowerCase();
@@ -55,7 +58,8 @@ export function quoteReviewMaterialTotals(quote:Quote):ReviewMaterialTotal[]{
   groups.set(key,row);
   row.measuredSf+=sf;row.areas++;
   const evidence=materialBuyingEvidence(section.scope?.takeoffMaterialReference);
-  if(evidence.effectiveDate){if(!row.priceDates.includes(evidence.effectiveDate))row.priceDates.push(evidence.effectiveDate);}
+  const priceDate=section.scope?.sourcingAward?.priceDate??evidence.effectiveDate;
+  if(priceDate){if(!row.priceDates.includes(priceDate))row.priceDates.push(priceDate);}
   else row.undatedAreas++;
   const projection=projectAreaCost(quote,section);
   if(invalidAreaIds.has(section.id)||projection.materialCost===undefined)row.missingBuyingAreas++;
