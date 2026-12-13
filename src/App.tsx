@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, useEffect, useMemo, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import './object-layer.css';
 import './spreadsheet-object.css';
@@ -61,7 +61,6 @@ import { useAppearanceStore } from './store/appearanceStore';
 import { canEditTeamArea } from './services/teamDepartments';
 import { CompanySettings } from './components/CompanySettings';
 import { Connections } from './components/Connections';
-import {ToolsWorkspace} from './components/ToolsWorkspace';
 import {CadLiteWorkspace} from './components/CadLiteWorkspace';
 import {HomeWorkspace} from './components/HomeWorkspace';
 import {taskScope,usePersonalTaskStore} from './store/personalTaskStore';
@@ -88,7 +87,7 @@ import {RecentVisitsMenu} from './components/RecentVisitsMenu';
 import { BuildBadge } from './components/BuildBadge';
 import { GlobalPostItLauncher, GlobalPostItLayer } from './components/GlobalPostIt';
 import { QuotesMobileBeta } from './components/QuotesMobileBeta';
-import { CatalogWorkspace } from './components/CatalogWorkspace';
+import { DeferredEditorBoundary } from './components/DeferredEditorBoundary';
 import { Sidebar } from './components/Sidebar';
 import { NotebookTextEditorBoundary as TextEditor } from './components/NotebookTextEditorBoundary';
 import { Toolbar } from './components/Toolbar';
@@ -107,6 +106,10 @@ import './scrollbar-theme.css';
 import './quick-view-action-row.css';
 
 const PRIMARY_NAV_DESTINATIONS=['home','dashboard','catalog','notebook','tools'] as const;
+
+const CatalogWorkspace=lazy(()=>import('./components/CatalogWorkspace').then(module=>({default:module.CatalogWorkspace})));
+
+const ToolsWorkspace=lazy(()=>import('./components/ToolsWorkspace').then(module=>({default:module.ToolsWorkspace})));
 
 function App() {
   const view = useNavigationStore((state) => state.view);
@@ -379,11 +382,19 @@ function App() {
       ) : view === 'quotes' ? (
         <QuotesMobileBeta />
       ) : view === 'catalog' ? (
-        <CatalogWorkspace />
+        <DeferredEditorBoundary
+          loading={<main className="loading-screen" role="status">Opening Catalog…</main>}
+          failure={<main className="loading-screen" role="alert">Catalog couldn’t open. You can still use other workspaces. If needed, save your work before reloading SalesShop.</main>}>
+          <CatalogWorkspace />
+        </DeferredEditorBoundary>
       ) : view === 'dashboard' ? (
         <Connections />
       ) : view === 'tools' ? (
-        <ToolsWorkspace />
+        <DeferredEditorBoundary
+          loading={<main className="loading-screen" role="status">Opening Tools…</main>}
+          failure={<main className="loading-screen" role="alert">Tools couldn’t open. You can still use other workspaces. If needed, save your work before reloading SalesShop.</main>}>
+          <ToolsWorkspace />
+        </DeferredEditorBoundary>
       ) : view === 'settings' ? (
         <CompanySettings />
       ) : !hydrated || !entry ? (

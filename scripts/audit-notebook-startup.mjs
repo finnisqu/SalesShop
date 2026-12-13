@@ -24,12 +24,22 @@ await build({
    visit(entry);
    const isRichText=id=>/node_modules\/(?:@tiptap\/|prosemirror-)/.test(id.replaceAll('\\','/'));
    const richTextModules=items=>[...new Set([...items].flatMap(chunk=>Object.keys(chunk.modules).filter(isRichText)))];
+   const eagerCssNames=[...new Set([...eager].flatMap(chunk=>[...(chunk.viteMetadata?.importedCss??[])]))];
+   if(!eagerCssNames.length)throw new Error('No initial SalesShop styles found; check the Vite manifest metadata');
+   const eagerStyles=eagerCssNames.map(name=>{
+    const asset=bundle[name];
+    if(!asset||asset.type!=='asset')throw new Error('Missing initial style asset: '+name);
+    return Buffer.from(asset.source);
+   });
    const eagerEditor=richTextModules(eager);
    const allEditor=richTextModules(chunks);
    console.log('Notebook startup audit',JSON.stringify({
     staticChunks:[...eager].map(chunk=>chunk.fileName),
     initialJavaScriptBytes:[...eager].reduce((total,chunk)=>total+Buffer.byteLength(chunk.code),0),
     initialJavaScriptGzipBytes:[...eager].reduce((total,chunk)=>total+gzipSync(chunk.code,{level:9}).length,0),
+    staticStyleAssets:eagerCssNames,
+    initialCssBytes:eagerStyles.reduce((total,css)=>total+css.length,0),
+    initialCssGzipBytes:eagerStyles.reduce((total,css)=>total+gzipSync(css,{level:9}).length,0),
     richTextModulesInStartup:eagerEditor.length,
     richTextModulesTotal:allEditor.length,
    },null,2));
