@@ -25,3 +25,8 @@
 .ss-pdf-tools .ss-pdf-check{align-items:flex-start}
 .ss-pdf-tools progress{max-width:100%}
 @media(max-width:760px){.ss-pdf-fieldset{padding:8px}.ss-pdf-tools button{min-height:40px}.ss-pdf-preview{padding:4px}}
+
+.ss-pdf-text-results{display:grid;gap:6px;max-height:340px;overflow:auto}
+.ss-pdf-text-results>div{display:flex;align-items:flex-start;gap:8px;padding:6px;border-bottom:1px solid var(--ss-theme-border)}
+.ss-pdf-text-results button{flex-shrink:0}
+.ss-pdf-text-results span{overflow-wrap:anywhere;white-space:pre-wrap;min-width:0}
