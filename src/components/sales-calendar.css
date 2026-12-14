@@ -1199,3 +1199,71 @@
 :root[data-sales-theme] .sales-calendar-popover:not(.is-inline) .sales-calendar-day.is-selected{
  border-color:var(--ss-theme-accent,#917246)!important;
 }
+
+
+/* Log Activity is a body portal. On iOS Chrome the visual viewport may
+   pan as well as shrink when Notes or the follow-up title gets focus.
+   Use the measured sheet rectangle without a second dvh cap. */
+@media(max-width:760px), (orientation:landscape) and (max-height:520px) and (pointer:coarse){
+ :root body>.sales-activity-backdrop.ss-mobile-sheet-backdrop{
+  top:var(--ss-mobile-visual-top,0px)!important;
+  bottom:auto!important;
+  height:var(--ss-mobile-visual-height,100dvh)!important;
+  max-height:var(--ss-mobile-visual-height,100dvh)!important;
+  align-items:flex-end!important;
+  justify-content:center!important;
+ }
+ :root body>.sales-activity-backdrop>.sales-activity-dialog.ss-mobile-sheet{
+  height:calc(var(--ss-mobile-visual-height,100dvh) - 8px);
+  max-height:calc(var(--ss-mobile-visual-height,100dvh) - 8px)!important;
+  padding:0!important;
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+ }
+ :root body>.sales-activity-backdrop>.sales-activity-dialog.ss-mobile-sheet:has(.sales-activity-form-body :is(textarea,input:not([type=checkbox]):not([type=radio])):focus){
+  height:var(--ss-mobile-visual-height,100dvh);
+  max-height:var(--ss-mobile-visual-height,100dvh)!important;
+  border-radius:0!important;
+ }
+ :root body>.sales-activity-backdrop .sales-activity-dialog>header{
+  flex:0 0 auto;
+  padding:7px 12px;
+ }
+ :root body>.sales-activity-backdrop .sales-activity-form-body.ss-mobile-sheet-body{
+  flex:1 1 0!important;
+  min-height:0!important;
+  align-content:start;
+  overflow-y:auto!important;
+  padding:12px 12px 22px;
+  scroll-padding-block:10px;
+ }
+ :root body>.sales-activity-backdrop .sales-activity-form-body :is(input:not([type=checkbox]):not([type=radio]),textarea,select){
+  box-sizing:border-box;
+  max-width:100%;
+  min-width:0;
+  font-size:16px!important;
+  scroll-margin-block:10px;
+ }
+ :root body>.sales-activity-backdrop .sales-activity-dialog>footer.ss-mobile-sheet-actions{
+  position:static!important;
+  display:grid!important;
+  grid-template-columns:auto auto minmax(0,1fr);
+  gap:6px;
+  flex:0 0 auto!important;
+  padding:7px 10px max(7px,env(safe-area-inset-bottom,0px))!important;
+ }
+ :root body>.sales-activity-backdrop .sales-activity-dialog>footer.ss-mobile-sheet-actions>button{
+  margin:0!important;
+  min-width:0;
+  min-height:44px;
+  padding:5px 8px;
+  font-size:13px!important;
+  line-height:1.2;
+  white-space:normal;
+ }
+ /* Keep more of the editor visible while typing; the header still has
+    its accessible close button, and the action row remains reachable. */
+ :root body>.sales-activity-backdrop .sales-activity-dialog:has(.sales-activity-form-body :is(textarea,input:not([type=checkbox]):not([type=radio])):focus)>.ss-mobile-sheet-handle{
+  display:none;
+ }
+}
