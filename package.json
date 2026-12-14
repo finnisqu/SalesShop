@@ -37,6 +37,7 @@
     "@univerjs/preset-sheets-core": "^1.0.3",
     "@univerjs/presets": "^1.0.3",
     "exceljs": "4.4.0",
+    "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.4.299",
     "perfect-freehand": "^1.2.3",
     "react": "^19.3.0",
