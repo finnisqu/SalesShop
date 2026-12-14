@@ -1,5 +1,7 @@
 import {lazy,Suspense,useMemo,useState} from 'react';
 import {useAuthStore} from '../store/authStore';
+import './pdf-packet-workbench.css';
+const PdfPacketWorkbench=lazy(()=>import('./PdfPacketWorkbench').then(module=>({default:module.PdfPacketWorkbench})));
 const PdfDocumentTools=lazy(()=>import('./PdfDocumentTools').then(module=>({default:module.PdfDocumentTools})));
 import type {Company,Project} from '../types/crm';
 import type {SalesQuoteRecord} from '../services/salesQuoteRegistry';
@@ -12,7 +14,7 @@ export function FilesWorkspace({companies,deals,quotes,query}:{
  companies:readonly Company[];deals:readonly Project[];
  quotes:readonly SalesQuoteRecord[];query:string;
 }){
- const [pdfOpen,setPdfOpen]=useState(false);
+ const [pdfOpen,setPdfOpen]=useState<'basic'|'packet'|null>(null);
  const scope=useAuthStore(s=>[s.mode,s.organizationId,s.user?.id].join(':'));
  const targets=useMemo<FileTarget[]>(()=>[
   ...companies.map(row=>({kind:'company' as const,id:row.id,title:row.name})),
@@ -38,8 +40,13 @@ export function FilesWorkspace({companies,deals,quotes,query}:{
    <p>Find drawings, contracts and linked documents. Review storage sources, sizes and related records.</p></div>
    <span>Storage inventory · links only</span></header>
   <div className="ss-files-quote-lookup">
-   <button type="button" aria-expanded={pdfOpen} onClick={()=>setPdfOpen(open=>!open)}>{pdfOpen?'Close PDF tools':'Open PDF tools'}</button>
-   {pdfOpen&&<Suspense fallback={<p role="status">Opening PDF tools…</p>}><PdfDocumentTools key={scope}/></Suspense>}
+   <div className="ss-pdf-workspace-switch" role="group" aria-label="PDF workspaces">
+    <button type="button" aria-pressed={pdfOpen==='basic'} onClick={()=>setPdfOpen(open=>open==='basic'?null:'basic')}>PDF tools</button>
+    <button type="button" aria-pressed={pdfOpen==='packet'} onClick={()=>setPdfOpen(open=>open==='packet'?null:'packet')}>Packet workbench</button>
+   </div>
+   {pdfOpen&&<p>Closing or switching tools discards unsaved local edits.</p>}
+   {pdfOpen==='basic'&&<Suspense fallback={<p role="status">Opening PDF tools…</p>}><PdfDocumentTools key={scope}/></Suspense>}
+   {pdfOpen==='packet'&&<Suspense fallback={<p role="status">Opening packet workbench…</p>}><PdfPacketWorkbench key={scope}/></Suspense>}
   </div>
   <StorageInventory390 targets={targets} search={query} onOpenTarget={openTarget}/>
   <details className="ss-files-quote-lookup">
