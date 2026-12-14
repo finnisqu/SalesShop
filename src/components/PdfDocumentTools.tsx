@@ -3,6 +3,7 @@ import type {PDFDocumentProxy} from 'pdfjs-dist';
 import {checkPdfFiles,exportPdf,openPdf,renderPdfPage,type PdfMode} from '../services/pdfDocumentTools';
 import {parsePdfPages,regionBetween,validRegion,type PdfPoint,type PdfRegion} from '../services/pdfToolGeometry';
 import './pdf-document-tools.css';
+import {PdfTextPanel} from './PdfTextPanel';
 
 const MODES:{id:PdfMode;label:string;description:string}[]=[
  {id:'mask',label:'Cover logo',description:'White overlay; keeps vectors. Original content remains recoverable.'},
@@ -15,6 +16,7 @@ const MODES:{id:PdfMode;label:string;description:string}[]=[
 const errorText=(e:unknown)=>e instanceof Error?e.message:String(e);
 export function PdfDocumentTools(){
  const [mode,setMode]=useState<PdfMode>('mask');
+ const [textOpen,setTextOpen]=useState(false);
  const [files,setFiles]=useState<File[]>([]);
  const [doc,setDoc]=useState<PDFDocumentProxy|null>(null);
  const [page,setPage]=useState(1);
@@ -201,6 +203,10 @@ export function PdfDocumentTools(){
    {(mode==='merge'||mode==='extract')&&<p>Pages are copied without rasterization. Document-level bookmarks, signatures, forms and attachments may not survive.</p>}
    <button className="ss-pdf-export" type="button" disabled={!canExport} onClick={()=>void run()}>Export new PDF</button>
   </fieldset>
+  {doc&&first&&!busy&&<>
+   <button type="button" aria-expanded={textOpen} onClick={()=>setTextOpen(open=>!open)}>{textOpen?'Close text tools':'Search / extract text'}</button>
+   {textOpen&&<PdfTextPanel key={first.name+':'+first.lastModified} doc={doc} filename={first.name} onPage={setPage}/>}
+  </>}
   {busy&&<div role="status" className="ss-pdf-controls">
    <progress max={progress.total||1} value={progress.done}/><span>{progress.total?progress.done+' / '+progress.total+' pages':'Opening files…'}</span>
    <button type="button" onClick={()=>{controller.current?.abort();setStatus('Cancellation requested. No download will be started.');}}>Cancel</button>
