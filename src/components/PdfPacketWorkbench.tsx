@@ -4,6 +4,7 @@ import {openPdf,renderPdfPage,checkPdfFiles} from '../services/pdfDocumentTools'
 import {buildPdfPacket} from '../services/pdfPacketExport';
 import {DEFAULT_PRESET,initialPacket,editPacket,movePacketPage,packetPositions,parsePreset,validatePreset,type PacketPage,type PacketPreset,type CropMargins,type StampPosition} from '../services/pdfPacketPlan';
 import {regionBetween,validRegion,type PdfPoint} from '../services/pdfToolGeometry';
+import './pdf-document-tools.css';
 import './pdf-packet-workbench.css';
 
 const message=(e:unknown)=>e instanceof Error?e.message:String(e);
@@ -49,7 +50,7 @@ export function PdfPacketWorkbench(){
   const url=URL.createObjectURL(logo);setLogoUrl(url);return ()=>URL.revokeObjectURL(url);
  },[logo]);
  useEffect(()=>{
-  setDoc(null);setPages([]);setActiveId(0);setReady(false);setWindowIndex(0);
+  setDoc(null);setPages([]);setActiveId(0);setReady(false);setWindowIndex(0);setDestination(1);
   if(!file)return;
   let live=true;let task:Awaited<ReturnType<typeof openPdf>>|undefined;
   void (async()=>{
@@ -79,7 +80,7 @@ export function PdfPacketWorkbench(){
  },[doc,source]);
  function changePreset(patch:Partial<PacketPreset>){setPreset(p=>({...p,...patch}));setConfirmed(false);setStatus('');}
  function selectFile(next:File|null){
-  setError('');setStatus('');setConfirmed(false);setRange('all');
+  setError('');setStatus('');setConfirmed(false);setRange('all');setReady(false);
   try{if(next)checkPdfFiles([next]);setFile(next);}
   catch(e){setFile(null);setError(message(e));}
  }
@@ -120,7 +121,7 @@ export function PdfPacketWorkbench(){
  }
  let configError='';
  try{validatePreset(preset);}catch(e){configError=message(e);}
- const canExport=!!file&&!!doc&&pages.length>0&&!busy&&!configError&&confirmed&&(!logo||!!preset.mask);
+ const canExport=!!file&&!!doc&&ready&&pages.length>0&&!busy&&!configError&&confirmed&&(!logo||!!preset.mask);
  async function run(){
   if(!canExport||!file||abort.current)return;
   const controller=new AbortController();abort.current=controller;setBusy(true);setError('');setStatus('');setProgress({done:0,total:0});
