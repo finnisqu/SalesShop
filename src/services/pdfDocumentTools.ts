@@ -12,7 +12,7 @@ export function checkPdfFiles(files:readonly File[]){
  if(files.reduce((sum,f)=>sum+f.size,0)>MAX_INPUT_BYTES)throw Error('Input exceeds 150 MB. Work in smaller batches.');
 }
 export function openPdf(file:File){
- return file.arrayBuffer().then(data=>getDocument({data:new Uint8Array(data),isEvalSupported:false}));
+ return file.arrayBuffer().then(data=>getDocument({data:new Uint8Array(data)}));
 }
 export async function renderPdfPage(page:PDFPageProxy,scale:number,canvas:HTMLCanvasElement){
  const viewport=page.getViewport({scale});
@@ -62,7 +62,8 @@ export async function exportPdf(job:PdfJob):Promise<Uint8Array>{
   try{
    doc=await task.promise;checkAbort(signal);
    const pages=parsePdfPages(range,doc.numPages),selected=new Set(pages);
-   const logo=await loadLogo(out,job.logo);
+   const logo=mode==='remove'?null:await loadLogo(out,job.logo);
+   if(mode==='remove'&&job.logo&&(job.logo.size>5*1024*1024||!/\.(png|jpe?g)$/i.test(job.logo.name)))throw Error('Choose a PNG or JPEG logo up to 5 MB.');
    // True removal rebuilds EVERY page from rendered pixels. Never copy the
    // source objects/attachments into this output, even for unselected pages.
    // This avoids residual shared image streams and hidden source content.
