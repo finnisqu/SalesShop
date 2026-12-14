@@ -2,7 +2,8 @@ import {describe,expect,it} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {readFileSync} from 'node:fs';
 import {MobileSheetHandle,shouldCloseMobileSheet} from '../components/MobileSheetHandle';
-import {MOBILE_SHEET_MEDIA_QUERY,mobileSheetViewportGeometry} from '../lib/mobileSheetViewport';
+import {MOBILE_SHEET_MEDIA_QUERY,mobileSheetViewportGeometry,
+ mobileSheetBrowserViewportGeometry,mobileActivityFieldScrollDelta} from '../lib/mobileSheetViewport';
 
 const source=(path:string)=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
@@ -69,5 +70,36 @@ describe('Batch 342 — keyboard-safe shared phone bottom sheets',()=>{
   expect(markup).toContain('aria-hidden="true"');
   const disabled=renderToStaticMarkup(<MobileSheetHandle onClose={()=>{}} disabled/>);
   expect(disabled).toContain('is-disabled');
+ });
+});
+
+describe('Log Activity — iOS Chrome keyboard pan regression',()=>{
+ it('keeps the real visual top when innerHeight has already shrunk',()=>{
+  expect(mobileSheetBrowserViewportGeometry({viewportHeight:400,layoutViewportHeight:780,visualHeight:400,visualTop:190}))
+   .toEqual({top:190,height:400});
+  expect(mobileSheetBrowserViewportGeometry({viewportHeight:400,layoutViewportHeight:400,visualHeight:400,visualTop:190}))
+   .toEqual({top:190,height:400});
+  expect(mobileSheetBrowserViewportGeometry({viewportHeight:780,layoutViewportHeight:780,visualHeight:780,visualTop:0}))
+   .toEqual({top:0,height:780});
+  expect(mobileSheetBrowserViewportGeometry({viewportHeight:780,layoutViewportHeight:780,visualHeight:0,visualTop:-20}))
+   .toEqual({top:0,height:780});
+ });
+ it('reveals clipped fields inside the body without moving the page',()=>{
+  expect(mobileActivityFieldScrollDelta(130,210,100,250)).toBe(0);
+  expect(mobileActivityFieldScrollDelta(210,280,100,250)).toBe(40);
+  expect(mobileActivityFieldScrollDelta(80,140,100,250)).toBe(-30);
+  expect(mobileActivityFieldScrollDelta(110,310,100,250)).toBe(0);
+  expect(mobileActivityFieldScrollDelta(80,140,100,105)).toBe(0);
+ });
+ it('keeps the activity footer in normal flow and bounds the portal to the measured viewport',()=>{
+  const css=source('components/sales-calendar.css');
+  expect(css).toContain('max-height:var(--ss-mobile-visual-height,100dvh)!important');
+  expect(css).toContain('grid-template-columns:auto auto minmax(0,1fr)');
+  expect(css).toContain('position:static!important');
+  const handle=source('components/MobileSheetHandle.tsx');
+  expect(handle).toContain("backdrop.classList.contains('sales-activity-backdrop')");
+  expect(handle).toContain('layoutViewportHeight:document.documentElement.clientHeight');
+  expect(handle).toContain("backdrop.removeEventListener('focusin',reveal)");
+  expect(handle).not.toContain('scrollIntoView(');
  });
 });
