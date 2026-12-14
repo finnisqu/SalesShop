@@ -10,6 +10,7 @@ const MODES:{id:PdfMode;label:string;description:string}[]=[
  {id:'brand',label:'Add branding',description:'Places a PNG or JPEG in the selected area without covering it.'},
  {id:'merge',label:'Merge PDFs',description:'Combine selected PDFs in the displayed order.'},
  {id:'extract',label:'Extract pages',description:'Create a separate PDF using a page range or list.'},
+ {id:'compress',label:'Compress PDF',description:'Create a JPEG-based copy of every page. Best for emailing scanned or image-heavy files.'},
 ];
 const errorText=(e:unknown)=>e instanceof Error?e.message:String(e);
 export function PdfDocumentTools(){
@@ -20,6 +21,7 @@ export function PdfDocumentTools(){
  const [range,setRange]=useState('all');
  const [region,setRegion]=useState<PdfRegion|null>(null);
  const [dpi,setDpi]=useState(200);
+ const [quality,setQuality]=useState(0.85);
  const [logo,setLogo]=useState<File|null>(null);
  const [logoUrl,setLogoUrl]=useState('');
  const [cleanPreview,setCleanPreview]=useState(false);
@@ -82,7 +84,7 @@ export function PdfDocumentTools(){
   catch(e){setFiles([]);setError(errorText(e));}
  }
  function chooseMode(next:PdfMode){
-  setMode(next);setConfirmed(false);setStatus('');setError('');
+  setMode(next);setConfirmed(false);setStatus('');setError('');if(next==='remove'&&dpi===100)setDpi(150);
   if(next!=='merge'&&files.length>1){setFiles([]);setRegion(null);if(fileInput.current)fileInput.current.value='';}
  }
  function moveFile(index:number,offset:number){
@@ -106,24 +108,24 @@ export function PdfDocumentTools(){
   if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
  }
  let pageList:number[]|null=null,rangeError='';
- if(doc&&mode!=='merge'){try{pageList=parsePdfPages(range,doc.numPages);}catch(e){rangeError=errorText(e);}}
+ if(doc&&mode!=='merge'){try{pageList=parsePdfPages(mode==='compress'?'all':range,doc.numPages);}catch(e){rangeError=errorText(e);}}
  const previewSelected=mode==='merge'||!!pageList?.includes(page);
  const canExport=files.length>0&&!!doc&&ready&&!busy&&!rangeError&&
   (mode==='merge'||files.length===1)&&(!areaMode||(validRegion(region)&&confirmed))&&
-  (mode!=='brand'||!!logo);
+  (mode!=='brand'||!!logo)&&(mode!=='compress'||confirmed);
  async function run(){
   if(!canExport||controller.current)return;
   const abort=new AbortController();controller.current=abort;
   setBusy(true);setError('');setStatus('');setProgress({done:0,total:0});
   try{
-   const bytes=await exportPdf({files,mode,range,region,dpi,logo:areaMode?logo:null,signal:abort.signal,
+   const bytes=await exportPdf({files,mode,range,region,dpi,quality,logo:areaMode?logo:null,signal:abort.signal,
     progress:(done,total)=>{if(!abort.signal.aborted)setProgress({done,total});}});
    if(abort.signal.aborted)return;
    const name=(mode==='merge'?'merged':files[0].name.replace(/\.pdf$/i,''))+'-'+mode+'.pdf';
    const url=URL.createObjectURL(new Blob([new Uint8Array(bytes).buffer],{type:'application/pdf'}));
    const link=document.createElement('a');link.href=url;link.download=name;document.body.appendChild(link);
    try{link.click();}finally{link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);}
-   setStatus('Export generated: '+name+'. Check your downloads and inspect the output.');
+   setStatus('Export generated: '+name+' ('+(bytes.byteLength/1048576).toFixed(2)+' MB; source '+(files.reduce((n,f)=>n+f.size,0)/1048576).toFixed(2)+' MB). '+(mode==='compress'&&bytes.byteLength>=files[0].size?'Output is not smaller than the original. ':'')+'Check your downloads and inspect the output.');
   }catch(e){if(!abort.signal.aborted)setError(errorText(e));}
   finally{if(controller.current===abort){controller.current=null;setBusy(false);}}
  }
@@ -150,7 +152,7 @@ export function PdfDocumentTools(){
     }}/></label><span>of {doc.numPages}{mode==='merge'?' (first file)':''}</span>
     <button type="button" disabled={page>=doc.numPages} onClick={()=>setPage(p=>p+1)}>Next</button>
    </div>}
-   {doc&&mode!=='merge'&&<label>Pages to {mode==='extract'?'extract':'apply to'}
+   {doc&&mode!=='merge'&&mode!=='compress'&&<label>Pages to {mode==='extract'?'extract':'apply to'}
     <input value={range} onChange={e=>{setRange(e.target.value);setConfirmed(false);}} placeholder="all or 1-5, 8, 12"/>
     <small>{rangeError||((pageList?.length??0)+' selected pages')}</small>
    </label>}
@@ -171,6 +173,13 @@ export function PdfDocumentTools(){
     <p className="ss-pdf-warning">{mode==='mask'?'Visual cover only: underlying logo, text and images remain recoverable. Do not use for confidential redaction.':
      mode==='remove'?'Permanent visual removal: every page becomes a raster image at your chosen DPI. Searchable text, vector geometry, annotations and original page boxes are not retained; visible page size is retained. Check print scale and line detail.':
      'Branding is an overlay, not removal. Verify that the logo does not overlap drawing information.'}</p>
+   </>}
+   {mode==='compress'&&<>
+    <p className="ss-pdf-warning">Lossy image compression: every page becomes a JPEG. Searchable text, vectors and original page boxes are lost; fine details may blur. Output is not guaranteed to be smaller. Keep the original for fabrication and measurement.</p>
+    <label>Resolution <select value={dpi} onChange={e=>{setDpi(Number(e.target.value));setConfirmed(false);}}>
+     {[100,150,200,300].map(value=><option key={value} value={value}>{value} DPI</option>)}</select></label>
+    <label>JPEG quality <input type="range" min={0.4} max={1} step={0.05} value={quality} onChange={e=>{setQuality(e.target.valueAsNumber);setConfirmed(false);}}/>{Math.round(quality*100)}%</label>
+    <label className="ss-pdf-check"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I understand this is a lossy viewing copy, not a fabrication master.</label>
    </>}
    {first&&<div className="ss-pdf-preview" aria-busy={!ready}>
     {!ready&&<p role="status">Rendering page…</p>}
