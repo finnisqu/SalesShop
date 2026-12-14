@@ -36,6 +36,8 @@ export function PdfPacketWorkbench(){
  const [file,setFile]=useState<File|null>(null),[doc,setDoc]=useState<PDFDocumentProxy|null>(null);
  const [pages,setPages]=useState<PacketPage[]>([]),[activeId,setActiveId]=useState(0),[windowIndex,setWindowIndex]=useState(0);
  const [range,setRange]=useState('all'),[destination,setDestination]=useState(1);
+ const [undo,setUndo]=useState<PacketPage[][]>([]),[redo,setRedo]=useState<PacketPage[][]>([]);
+ const dragId=useRef<number|null>(null);
  const [preset,setPreset]=useState<PacketPreset>(DEFAULT_PRESET);
  const [project,setProject]=useState(''),[revision,setRevision]=useState(''),[preparedBy,setPreparedBy]=useState('');
  const [logo,setLogo]=useState<File|null>(null),[logoUrl,setLogoUrl]=useState('');
@@ -50,7 +52,7 @@ export function PdfPacketWorkbench(){
   const url=URL.createObjectURL(logo);setLogoUrl(url);return ()=>URL.revokeObjectURL(url);
  },[logo]);
  useEffect(()=>{
-  setDoc(null);setPages([]);setActiveId(0);setReady(false);setWindowIndex(0);setDestination(1);
+  setDoc(null);setPages([]);setActiveId(0);setReady(false);setWindowIndex(0);setDestination(1);setUndo([]);setRedo([]);
   if(!file)return;
   let live=true;let task:Awaited<ReturnType<typeof openPdf>>|undefined;
   void (async()=>{
@@ -85,12 +87,15 @@ export function PdfPacketWorkbench(){
   catch(e){setFile(null);setError(message(e));}
  }
  function selectPage(index:number){const p=pages[index];if(!p)return;setActiveId(p.id);setDestination(index+1);setWindowIndex(Math.floor(index/12));}
- function changePages(next:PacketPage[]){
+ function applyPages(next:PacketPage[]){
   setPages(next);setConfirmed(false);setStatus('');
   const index=next.findIndex(p=>p.id===activeId);
   const selected=index>=0?index:Math.min(Math.max(activeIndex,0),next.length-1);
   setActiveId(next[selected].id);setDestination(selected+1);setWindowIndex(Math.floor(selected/12));
  }
+ function changePages(next:PacketPage[]){setUndo(prev=>[...prev.slice(-49),pages]);setRedo([]);applyPages(next);}
+ function undoPages(){if(!undo.length)return;setRedo(prev=>[...prev.slice(-49),pages]);applyPages(undo[undo.length-1]);setUndo(prev=>prev.slice(0,-1));}
+ function redoPages(){if(!redo.length)return;setUndo(prev=>[...prev.slice(-49),pages]);applyPages(redo[redo.length-1]);setRedo(prev=>prev.slice(0,-1));}
  function perform(action:'left'|'right'|'delete'|'duplicate',single=false){
   try{setError('');changePages(editPacket(pages,single?[Math.max(activeIndex,0)]:packetPositions(range,pages.length),action));}
   catch(e){setError(message(e));}
@@ -147,6 +152,8 @@ export function PdfPacketWorkbench(){
    {doc&&active&&<>
     <div className="ss-pdf-controls">
      <strong>{pages.length} output sheets · {doc.numPages} source sheets</strong>
+     <button type="button" disabled={!undo.length} onClick={undoPages}>Undo</button>
+     <button type="button" disabled={!redo.length} onClick={redoPages}>Redo</button>
      <button type="button" onClick={()=>{changePages(initialPacket(doc.numPages));setRange('all');}}>Reset page order</button>
     </div>
     <div className="ss-pdf-controls">
@@ -154,8 +161,16 @@ export function PdfPacketWorkbench(){
      <span>{visibleWindow+1} of {maxWindow+1}</span>
      <button type="button" disabled={visibleWindow===maxWindow} onClick={()=>setWindowIndex(visibleWindow+1)}>Next thumbnails</button>
     </div>
+    <p>Drag thumbnails to reorder within this group, or use Move to for any position. Undo and redo apply to page organization.</p>
     <div className="ss-packet-grid">{pages.slice(visibleWindow*12,visibleWindow*12+12).map((p,i)=>
-     <button type="button" key={p.id} aria-pressed={p.id===active.id} onClick={()=>selectPage(visibleWindow*12+i)} title={'Source '+p.source+', '+p.turns*90+' degrees additional rotation'}>
+     <button type="button" key={p.id} aria-pressed={p.id===active.id} onClick={()=>selectPage(visibleWindow*12+i)}
+      draggable={!busy} onDragStart={e=>{dragId.current=p.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(p.id));}}
+      onDragOver={e=>{if(dragId.current!==null){e.preventDefault();e.dataTransfer.dropEffect='move';}}}
+      onDragEnd={()=>{dragId.current=null;}} onDrop={e=>{
+       e.preventDefault();const id=dragId.current;dragId.current=null;
+       if(id===null||busy)return;const from=pages.findIndex(item=>item.id===id),to=visibleWindow*12+i;
+       if(from>=0&&from!==to)changePages(movePacketPage(pages,from,to));
+      }} title={'Source '+p.source+', '+p.turns*90+' degrees additional rotation'}>
       <Thumbnail doc={doc} source={p.source} turns={p.turns}/><strong>{visibleWindow*12+i+1}</strong><small>Source {p.source}{p.turns?' · +'+p.turns*90+'°':''}</small>
      </button>)}</div>
     <div className="ss-pdf-controls">
