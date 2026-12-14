@@ -45,7 +45,7 @@ export async function exportPdf(job:PdfJob):Promise<Uint8Array>{
  if(mode!=='merge'&&files.length!==1)throw Error('Choose exactly one PDF for this tool.');
  if(['mask','remove','brand'].includes(mode)&&!validRegion(region))throw Error('Select the logo or branding area.');
  if(mode==='brand'&&!job.logo)throw Error('Choose a branding image.');
- const out=PDFDocument.create();
+ const out=await PDFDocument.create();
  if(mode==='merge'||mode==='extract'){
   const sources:PDFDocument[]=[];
   for(const file of files){checkAbort(signal);sources.push(await PDFDocument.load(await file.arrayBuffer()));}
