@@ -1,5 +1,5 @@
 import {useEffect,useRef,type PointerEvent} from 'react';
-import {MOBILE_SHEET_MEDIA_QUERY,mobileSheetViewportGeometry,
+import {MOBILE_SHEET_MEDIA_QUERY,
  mobileSheetBrowserViewportGeometry,mobileActivityFieldScrollDelta} from '../lib/mobileSheetViewport';
 import './mobile-sheet.css';
 
@@ -22,21 +22,19 @@ export function MobileSheetHandle({onClose,disabled=false}:{onClose:()=>void;dis
   const backdrop=handleRef.current?.closest<HTMLElement>('.ss-mobile-sheet-backdrop');
   if(!backdrop)return;
   const visual=window.visualViewport;
-  // Scope the WebKit keyboard-pan correction and field reveal to Log Activity
-  // until the other shared sheets have their own device acceptance pass.
-  const activity=backdrop.classList.contains('sales-activity-backdrop');
+  // All shared sheets use the same keyboard-pan geometry and inner scrollport.
   const media=window.matchMedia(MOBILE_SHEET_MEDIA_QUERY);
   let frame=0;
   const reveal=()=>{
-   if(!activity)return;
    window.cancelAnimationFrame(frame);
    frame=window.requestAnimationFrame(()=>{
     if(!media.matches)return;
     const field=document.activeElement;
     if(!(field instanceof HTMLElement)||!backdrop.contains(field)||
        !field.matches('textarea,input:not([type=checkbox]):not([type=radio]),[contenteditable="true"]'))return;
-    const body=field.closest<HTMLElement>('.sales-activity-form-body');
-    if(!body)return;
+    const sheet=handleRef.current?.closest<HTMLElement>('.ss-mobile-sheet');
+    const body=field.closest<HTMLElement>('.ss-mobile-sheet-body');
+    if(!sheet||!body||!sheet.contains(body))return;
     const bounds=field.getBoundingClientRect(),port=body.getBoundingClientRect();
     const delta=mobileActivityFieldScrollDelta(bounds.top,bounds.bottom,port.top,port.bottom);
     if(delta)body.scrollTop=Math.max(0,Math.min(body.scrollHeight-body.clientHeight,body.scrollTop+delta));
@@ -48,9 +46,9 @@ export function MobileSheetHandle({onClose,disabled=false}:{onClose:()=>void;dis
     visualHeight:visual?.height,
     visualTop:visual?.offsetTop,
    };
-   const view=activity?mobileSheetBrowserViewportGeometry({
+   const view=mobileSheetBrowserViewportGeometry({
     ...input,layoutViewportHeight:document.documentElement.clientHeight,
-   }):mobileSheetViewportGeometry(input);
+   });
    backdrop.style.setProperty('--ss-mobile-visual-top',view.top+'px');
    backdrop.style.setProperty('--ss-mobile-visual-height',view.height+'px');
    reveal();
@@ -59,9 +57,9 @@ export function MobileSheetHandle({onClose,disabled=false}:{onClose:()=>void;dis
   visual?.addEventListener('resize',measure);
   visual?.addEventListener('scroll',measure);
   window.addEventListener('resize',measure);
-  if(activity)backdrop.addEventListener('focusin',reveal);
+  backdrop.addEventListener('focusin',reveal);
   return()=>{
-   if(activity)backdrop.removeEventListener('focusin',reveal);
+   backdrop.removeEventListener('focusin',reveal);
    window.cancelAnimationFrame(frame);
    visual?.removeEventListener('resize',measure);
    visual?.removeEventListener('scroll',measure);
