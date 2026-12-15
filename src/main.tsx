@@ -186,6 +186,8 @@ import './mobile-quote-viewport-reliability.css';
 import './notebook-responsive-polish.css';
 // Explicit wide/compact/tablet/phone layout contract, loaded after legacy overrides.
 import './workspace-viewport-tiers379.css';
+// Last mobile-only keyboard containment pass for shared and legacy forms.
+import './mobile-form-keyboard-hotfix.css';
 
 // Remove Google OAuth code/state from the URL before asynchronous auth hydration.
 stageGmailRedirectCallback();
