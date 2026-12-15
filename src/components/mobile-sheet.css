@@ -13,7 +13,7 @@
   width:100%!important;
   max-width:100vw!important;
   height:var(--ss-mobile-visual-height,100dvh)!important;
-  max-height:100dvh!important;
+  max-height:var(--ss-mobile-visual-height,100dvh)!important;
   display:flex!important;
   align-items:flex-end!important;
   justify-content:center!important;
@@ -118,4 +118,33 @@
 @media(prefers-reduced-motion:reduce){
  .ss-mobile-sheet{scroll-behavior:auto}
  .ss-mobile-sheet-handle{transition:none}
+}
+
+/* Keyboard mode: keep shared sheet chrome in the available visual rectangle.
+   A focused form body owns scrolling; action bars must not stick over it. */
+@media(max-width:760px), (orientation:landscape) and (max-height:520px) and (pointer:coarse){
+ :root[data-sales-theme] .ss-mobile-sheet-backdrop.ss-mobile-sheet-backdrop{
+  max-height:var(--ss-mobile-visual-height,100dvh)!important;
+ }
+ :root[data-sales-theme] .ss-mobile-sheet .ss-mobile-sheet-body{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  overflow-y:auto!important;
+  scroll-padding-block:12px;
+ }
+ :root[data-sales-theme] .ss-mobile-sheet>.ss-mobile-sheet-actions{
+  position:static!important;
+  flex:0 0 auto!important;
+  min-height:0;
+ }
+ :root[data-ss-mobile-keyboard="open"] .ss-mobile-sheet>.ss-mobile-sheet-handle{
+  display:none!important;
+ }
+ :root[data-ss-mobile-keyboard="open"] .ss-mobile-sheet>.ss-mobile-sheet-actions{
+  padding-block:6px!important;
+ }
+ :root[data-ss-mobile-keyboard="open"] .ss-mobile-sheet>.ss-mobile-sheet-actions button{
+  font-size:13px!important;
+  min-height:44px;
+ }
 }
