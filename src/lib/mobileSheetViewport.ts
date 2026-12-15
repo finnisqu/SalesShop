@@ -39,10 +39,10 @@ export function mobileSheetBrowserViewportGeometry(
  return mobileSheetViewportGeometry({...input,viewportHeight:layout});
 }
 
-/** Scroll only the activity form body, not the document behind the portal.
+/** Scroll only the focused form body, not the document behind the portal.
  * For a field taller than the available body, align its top instead of
  * alternating between its top and bottom on successive viewport events. */
-export function mobileActivityFieldScrollDelta(
+export function mobileSheetFieldScrollDelta(
  fieldTop:number,fieldBottom:number,bodyTop:number,bodyBottom:number,
 ){
  const top=bodyTop+10,bottom=bodyBottom-10;
@@ -51,4 +51,16 @@ export function mobileActivityFieldScrollDelta(
  if(fieldTop<top)return fieldTop-top;
  if(fieldBottom>bottom)return fieldBottom-bottom;
  return 0;
+}
+
+/** Distinguish keyboard occlusion from browser toolbar movement even when
+ * innerHeight is itself resized. Baselines are reset when screen orientation
+ * changes; pinch zoom must not be mistaken for a keyboard. */
+export function mobileFormKeyboardOpen(input:{
+ editing:boolean;scale:number;baselineHeight:number;visualHeight:number;hiddenBottom:number;
+}):boolean{
+ const {editing,scale,baselineHeight,visualHeight,hiddenBottom}=input;
+ return editing&&Number.isFinite(scale)&&Math.abs(scale-1)<0.05&&
+  Number.isFinite(visualHeight)&&visualHeight>0&&
+  Math.max(baselineHeight-visualHeight,hiddenBottom)>160;
 }
