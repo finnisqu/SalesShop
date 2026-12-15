@@ -3,7 +3,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {readFileSync} from 'node:fs';
 import {MobileSheetHandle,shouldCloseMobileSheet} from '../components/MobileSheetHandle';
 import {MOBILE_SHEET_MEDIA_QUERY,mobileSheetViewportGeometry,
- mobileSheetBrowserViewportGeometry,mobileActivityFieldScrollDelta} from '../lib/mobileSheetViewport';
+ mobileSheetBrowserViewportGeometry,mobileSheetFieldScrollDelta,mobileFormKeyboardOpen} from '../lib/mobileSheetViewport';
 
 const source=(path:string)=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
@@ -73,7 +73,7 @@ describe('Batch 342 — keyboard-safe shared phone bottom sheets',()=>{
  });
 });
 
-describe('Log Activity — iOS Chrome keyboard pan regression',()=>{
+describe('Shared mobile forms — iOS Chrome keyboard pan regression',()=>{
  it('keeps the real visual top when innerHeight has already shrunk',()=>{
   expect(mobileSheetBrowserViewportGeometry({viewportHeight:400,layoutViewportHeight:780,visualHeight:400,visualTop:190}))
    .toEqual({top:190,height:400});
@@ -85,11 +85,11 @@ describe('Log Activity — iOS Chrome keyboard pan regression',()=>{
    .toEqual({top:0,height:780});
  });
  it('reveals clipped fields inside the body without moving the page',()=>{
-  expect(mobileActivityFieldScrollDelta(130,210,100,250)).toBe(0);
-  expect(mobileActivityFieldScrollDelta(210,280,100,250)).toBe(40);
-  expect(mobileActivityFieldScrollDelta(80,140,100,250)).toBe(-30);
-  expect(mobileActivityFieldScrollDelta(110,310,100,250)).toBe(0);
-  expect(mobileActivityFieldScrollDelta(80,140,100,105)).toBe(0);
+  expect(mobileSheetFieldScrollDelta(130,210,100,250)).toBe(0);
+  expect(mobileSheetFieldScrollDelta(210,280,100,250)).toBe(40);
+  expect(mobileSheetFieldScrollDelta(80,140,100,250)).toBe(-30);
+  expect(mobileSheetFieldScrollDelta(110,310,100,250)).toBe(0);
+  expect(mobileSheetFieldScrollDelta(80,140,100,105)).toBe(0);
  });
  it('keeps the activity footer in normal flow and bounds the portal to the measured viewport',()=>{
   const css=source('components/sales-calendar.css');
@@ -97,9 +97,29 @@ describe('Log Activity — iOS Chrome keyboard pan regression',()=>{
   expect(css).toContain('grid-template-columns:auto auto minmax(0,1fr)');
   expect(css).toContain('position:static!important');
   const handle=source('components/MobileSheetHandle.tsx');
-  expect(handle).toContain("backdrop.classList.contains('sales-activity-backdrop')");
+  expect(handle).toContain("field.closest<HTMLElement>('.ss-mobile-sheet-body')");
   expect(handle).toContain('layoutViewportHeight:document.documentElement.clientHeight');
   expect(handle).toContain("backdrop.removeEventListener('focusin',reveal)");
   expect(handle).not.toContain('scrollIntoView(');
+ });
+});
+
+describe('App-wide mobile keyboard state',()=>{
+ it('detects a keyboard even when both layout dimensions shrink',()=>{
+  expect(mobileFormKeyboardOpen({editing:true,scale:1,baselineHeight:780,visualHeight:400,hiddenBottom:0})).toBe(true);
+  expect(mobileFormKeyboardOpen({editing:true,scale:1,baselineHeight:780,visualHeight:710,hiddenBottom:70})).toBe(false);
+  expect(mobileFormKeyboardOpen({editing:true,scale:1.5,baselineHeight:780,visualHeight:400,hiddenBottom:300})).toBe(false);
+  expect(mobileFormKeyboardOpen({editing:false,scale:1,baselineHeight:780,visualHeight:400,hiddenBottom:300})).toBe(false);
+ });
+ it('shares corrected measurements with older forms and Quote panels',()=>{
+  const chrome=source('components/MobileAppChrome.tsx');
+  expect(chrome).toContain('mobileSheetBrowserViewportGeometry({');
+  expect(chrome).toContain('mobileFormKeyboardOpen({');
+  expect(chrome).toContain('baselineHeight=0');
+  expect(chrome).toContain('dialog.contains(body)');
+  const css=source('mobile-form-keyboard-hotfix.css');
+  expect(css).toContain('.ss-record-form-backdrop');
+  expect(css).toContain('.connections-bulk-backdrop');
+  expect(css).toContain('font-size:16px!important');
  });
 });
