@@ -1,6 +1,6 @@
 import {useEffect,useRef,type PointerEvent} from 'react';
 import {MOBILE_SHEET_MEDIA_QUERY,
- mobileSheetBrowserViewportGeometry,mobileActivityFieldScrollDelta} from '../lib/mobileSheetViewport';
+ mobileSheetBrowserViewportGeometry,mobileSheetFieldScrollDelta} from '../lib/mobileSheetViewport';
 import './mobile-sheet.css';
 
 type DragState={pointerId:number;originY:number;distance:number;sheet:HTMLElement};
@@ -36,7 +36,7 @@ export function MobileSheetHandle({onClose,disabled=false}:{onClose:()=>void;dis
     const body=field.closest<HTMLElement>('.ss-mobile-sheet-body');
     if(!sheet||!body||!sheet.contains(body))return;
     const bounds=field.getBoundingClientRect(),port=body.getBoundingClientRect();
-    const delta=mobileActivityFieldScrollDelta(bounds.top,bounds.bottom,port.top,port.bottom);
+    const delta=mobileSheetFieldScrollDelta(bounds.top,bounds.bottom,port.top,port.bottom);
     if(delta)body.scrollTop=Math.max(0,Math.min(body.scrollHeight-body.clientHeight,body.scrollTop+delta));
    });
   };
