@@ -1,0 +1,61 @@
+/* App-wide mobile form keyboard hotfix. Keep legacy dialogs inside the
+   same measured visual viewport as the shared bottom sheets. Do not affect
+   desktop or public customer documents. */
+@media(max-width:760px), (orientation:landscape) and (max-height:520px) and (pointer:coarse){
+ :root[data-sales-theme] :is(.ss-mobile-sheet-backdrop,.tasks-dialog-backdrop,.connections-bulk-backdrop,.ss-record-form-backdrop,.project-editor-backdrop,.qmb-quick-area-backdrop,.qqs-overlay){
+  top:var(--ss-mobile-visual-top,0px)!important;
+  bottom:auto!important;
+  height:var(--ss-mobile-visual-height,100dvh)!important;
+  max-height:var(--ss-mobile-visual-height,100dvh)!important;
+  box-sizing:border-box;
+ }
+ :root[data-sales-theme] :is(.ss-record-form-backdrop,.connections-bulk-backdrop):not(.ss-mobile-sheet-backdrop){
+  overflow:hidden;
+  padding:8px!important;
+ }
+ :root[data-sales-theme] :is(.ss-record-form-modal,.connections-bulk-dialog){
+  max-height:calc(var(--ss-mobile-visual-height,100dvh) - 16px)!important;
+  min-height:0!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+  scroll-padding-block:12px;
+ }
+ :root[data-sales-theme] .tasks-dialog-backdrop .tasks-editor.ss-mobile-sheet{
+  display:flex!important;
+  flex-direction:column!important;
+  overflow:hidden!important;
+  min-height:0!important;
+ }
+ :root[data-sales-theme] .tasks-dialog-backdrop .tasks-editor.ss-mobile-sheet>.tasks-editor-scroll{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  overflow-y:auto!important;
+ }
+ :root[data-sales-theme] .tasks-dialog-backdrop .tasks-editor.ss-mobile-sheet>footer.ss-mobile-sheet-actions{
+  position:static!important;
+  bottom:auto!important;
+  flex:0 0 auto!important;
+ }
+ :root[data-sales-theme] :is(.sales-app form,[role="dialog"][aria-modal="true"],.ss-mobile-sheet,.ss-record-form-modal) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]),textarea,select){
+  font-size:16px!important;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+ }
+ :root[data-ss-mobile-keyboard="open"] :is(.ss-record-form-modal,.connections-bulk-dialog) :is(header,footer,.connections-bulk-heading){
+  position:relative!important;
+  top:auto!important;
+  bottom:auto!important;
+ }
+ :root[data-ss-mobile-keyboard="open"] :is(.ss-record-form-modal,.connections-bulk-dialog){
+  scroll-padding-block:12px;
+ }
+ :root[data-ss-mobile-keyboard="open"] .ss-mobile-sheet>.ss-mobile-sheet-handle{
+  display:none!important;
+ }
+ :root[data-ss-mobile-keyboard="open"] .ss-mobile-sheet>.ss-mobile-sheet-actions{
+  position:static!important;
+  padding-top:6px!important;
+  padding-bottom:max(6px,env(safe-area-inset-bottom,0px))!important;
+ }
+}
