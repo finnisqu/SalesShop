@@ -3,6 +3,7 @@ import { WorkspaceToolbar } from '../design-system/shell';
 import { useNavigationStore, type AppView, type CatalogSection } from '../store/navigationStore';
 import { useNotebookStore } from '../store/notebookStore';
 import { useDismissibleLayer } from '../lib/useDismissibleLayer';
+import {MOBILE_SHEET_MEDIA_QUERY,mobileSheetBrowserViewportGeometry,mobileFormKeyboardOpen,mobileSheetFieldScrollDelta} from '../lib/mobileSheetViewport';
 import { resolveMobileDrawerChoice } from '../lib/mobileDrawerNavigation';
 import { AuthStatus } from './AuthGate';
 import { GlobalSearch } from './GlobalSearch';
@@ -93,41 +94,61 @@ export function MobileAppChrome({cadActionsRef}:{cadActionsRef?:Ref<HTMLDivEleme
   useEffect(()=>{
     const viewport=window.visualViewport;
     const root=document.documentElement;
+    const media=window.matchMedia(MOBILE_SHEET_MEDIA_QUERY);
+    let baselineHeight=0,frame=0,orientation=window.screen.orientation?.type??String(window.orientation);
+    const editingSelector='input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=hidden]):not([type=file]),textarea,[contenteditable="true"]';
     const sync=()=>{
-      const height=viewport?.height??window.innerHeight;
-      const hiddenBottom=viewport
-        ?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop)
-        :0;
-      if(Number.isFinite(height)&&height>120)
-        root.style.setProperty('--ss-mobile-visual-height',Math.floor(height)+'px');
-      if(Number.isFinite(hiddenBottom)){
-        root.style.setProperty('--ss-mobile-footer-inset',Math.min(180,Math.ceil(hiddenBottom))+'px');
-        root.style.setProperty('--ss-mobile-occluded-bottom',Math.ceil(hiddenBottom)+'px');
-        const active=document.activeElement;
-        const editing=active instanceof HTMLElement&&active.matches(
-          'input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable="true"]');
-        if(hiddenBottom>160&&editing)root.dataset.ssMobileKeyboard='open';
-        else delete root.dataset.ssMobileKeyboard;
+      const nextOrientation=window.screen.orientation?.type??String(window.orientation);
+      if(nextOrientation!==orientation){orientation=nextOrientation;baselineHeight=0;}
+      const active=document.activeElement;
+      const editing=active instanceof HTMLElement&&active.matches(editingSelector);
+      const view=mobileSheetBrowserViewportGeometry({
+        viewportHeight:window.innerHeight,layoutViewportHeight:root.clientHeight,
+        visualHeight:viewport?.height,visualTop:viewport?.offsetTop,
+      });
+      const layoutHeight=Math.max(window.innerHeight,root.clientHeight,view.top+view.height);
+      const hiddenBottom=Math.max(0,layoutHeight-view.height-view.top);
+      const scale=viewport?.scale??1;
+      if(!editing&&Math.abs(scale-1)<0.05)baselineHeight=Math.max(baselineHeight,layoutHeight);
+      if(!baselineHeight)baselineHeight=layoutHeight;
+      root.style.setProperty('--ss-mobile-visual-height',view.height+'px');
+      root.style.setProperty('--ss-mobile-footer-inset',Math.min(180,Math.ceil(hiddenBottom))+'px');
+      root.style.setProperty('--ss-mobile-occluded-bottom',Math.ceil(hiddenBottom)+'px');
+      if(media.matches&&mobileFormKeyboardOpen({editing,scale,baselineHeight,visualHeight:view.height,hiddenBottom}))
+        root.dataset.ssMobileKeyboard='open';
+      else delete root.dataset.ssMobileKeyboard;
+      root.style.setProperty('--ss-mobile-visual-top',view.top+'px');
+      // Legacy modal forms without their own shared sheet/Quote reveal hook.
+      // Scroll only the nearest actual scroll owner within the active dialog.
+      if(!media.matches||!editing||!(active instanceof HTMLElement))return;
+      const dialog=active.closest<HTMLElement>('[role="dialog"][aria-modal="true"]');
+      if(!dialog||dialog.matches('.ss-mobile-sheet,.qqs-panel,.qqt-panel,.qmb-quick-area-panel'))return;
+      let body=active.parentElement;
+      while(body&&dialog.contains(body)){
+        if(/auto|scroll/.test(window.getComputedStyle(body).overflowY)&&body.scrollHeight>body.clientHeight)break;
+        body=body.parentElement;
       }
-      // Keep modal sheets inside the visible screen when the keyboard opens.
-      root.style.setProperty('--ss-mobile-visual-top',Math.max(0,Math.floor(viewport?.offsetTop??0))+'px');
+      if(!body||!dialog.contains(body))return;
+      const bounds=active.getBoundingClientRect(),port=body.getBoundingClientRect();
+      const shift=mobileSheetFieldScrollDelta(bounds.top,bounds.bottom,Math.max(port.top,view.top),Math.min(port.bottom,view.top+view.height));
+      if(shift)body.scrollTop=Math.max(0,Math.min(body.scrollHeight-body.clientHeight,body.scrollTop+shift));
     };
+    const schedule=()=>{window.cancelAnimationFrame(frame);frame=window.requestAnimationFrame(sync);};
     sync();
-    viewport?.addEventListener('resize',sync);
-    viewport?.addEventListener('scroll',sync);
-    window.addEventListener('resize',sync);
-    window.addEventListener('orientationchange',sync);
-    // Focus may switch between inputs without a viewport resize. Recheck the
-    // keyboard state so sheet gestures and bottom actions stay predictable.
-    document.addEventListener('focusin',sync);
-    document.addEventListener('focusout',sync);
+    viewport?.addEventListener('resize',schedule);
+    viewport?.addEventListener('scroll',schedule);
+    window.addEventListener('resize',schedule);
+    window.addEventListener('orientationchange',schedule);
+    document.addEventListener('focusin',schedule);
+    document.addEventListener('focusout',schedule);
     return ()=>{
-      viewport?.removeEventListener('resize',sync);
-      viewport?.removeEventListener('scroll',sync);
-      window.removeEventListener('resize',sync);
-      window.removeEventListener('orientationchange',sync);
-      document.removeEventListener('focusin',sync);
-      document.removeEventListener('focusout',sync);
+      window.cancelAnimationFrame(frame);
+      viewport?.removeEventListener('resize',schedule);
+      viewport?.removeEventListener('scroll',schedule);
+      window.removeEventListener('resize',schedule);
+      window.removeEventListener('orientationchange',schedule);
+      document.removeEventListener('focusin',schedule);
+      document.removeEventListener('focusout',schedule);
       root.style.removeProperty('--ss-mobile-visual-height');
       root.style.removeProperty('--ss-mobile-footer-inset');
       root.style.removeProperty('--ss-mobile-occluded-bottom');
