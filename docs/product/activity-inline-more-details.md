@@ -2,7 +2,8 @@
 
 Only essential fields are visible by default in the shared Log Activity,
 Activity edit and Task create-and-link forms. **More details** reveals optional
-fields without navigating away or saving the parent.
+fields without navigating away or saving the parent. The disclosure sits on
+the same row as Cancel and Create & link; the fields open above that row.
 
 - Deal: bid due date, pipeline and next action. Save the original bid deadline
   on the Deal at creation so the existing calendar and submission reminder

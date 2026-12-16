@@ -177,12 +177,12 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
         Company saved. If the {kind} could not be created, retrying uses this Company.
        </small>}
      </div>}
-    <div className="activity-related-optional">
+    <div className="activity-related-quick-buttons">
      <Button size="compact" variant="secondary" className="activity-related-more"
       aria-expanded={more} aria-controls={more?detailsId:undefined}
       onPointerDown={preserveTextFocusOnPointerDown} disabled={disabled}
       onClick={()=>setMore(value=>!value)}>
-      More details <span aria-hidden="true">{more?'⌃':'⌄'}</span>
+      More details <span aria-hidden="true">{more?'⌄':'⌃'}</span>
      </Button>
      {more&&<div className="activity-related-details" id={detailsId} role="group"
        aria-label={'Optional '+kind+' details'}>
@@ -216,10 +216,8 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
         onChange={e=>setAlias(e.target.value)}/></label>
       </>}
      </div>}
-    </div>
-    {error&&<p role="alert" className="activity-related-quick-error">{error}</p>}
-    <div className="activity-related-quick-buttons">
-     <Button variant="secondary" onPointerDown={preserveTextFocusOnPointerDown}
+     {error&&<p role="alert" className="activity-related-quick-error">{error}</p>}
+     <Button variant="secondary" className="activity-related-quick-cancel" onPointerDown={preserveTextFocusOnPointerDown}
       onClick={close} disabled={disabled}>Cancel</Button>
      <Button variant="primary" className="activity-related-quick-submit" disabled={disabled||!name.trim()}
       onPointerDown={preserveTextFocusOnPointerDown} onClick={submit}>Create &amp; link {kind}</Button>

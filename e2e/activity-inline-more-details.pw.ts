@@ -103,3 +103,37 @@ test('Company and Person optional details save to the right records and cancel c
  expect(result).toMatchObject({company:{kind:'non-customer',aliases:['Sample Masonry Group']},cancelled:false,
   person:{title:'Estimator',email:'aaron@example.test',phone:'919-555-0147'}});
 });
+
+
+test('More details shares the action row and reveals its fields above the buttons',async({page})=>{
+ const activity=await openLog(page);
+ for(const kind of ['Deal','Person','Company']){
+  await activity.getByRole('button',{name:'+ '+kind,exact:true}).click();
+  const editor=activity.getByRole('group',{name:'Create new '+kind.toLowerCase()+' while logging'});
+  const toggle=editor.getByRole('button',{name:'More details',exact:true});
+  const cancel=editor.getByRole('button',{name:'Cancel',exact:true});
+  const create=editor.getByRole('button',{name:'Create & link '+kind.toLowerCase(),exact:true});
+  const panel=editor.getByRole('group',{name:'Optional '+kind.toLowerCase()+' details'});
+  const sameRow=async()=>{
+   const boxes=await Promise.all([toggle,cancel,create].map(button=>button.boundingBox()));
+   expect(boxes.every(Boolean)).toBe(true);
+   const [a,b,c]=boxes.map(box=>box!);
+   const center=(box:typeof a)=>box.y+box.height/2;
+   expect(Math.abs(center(a)-center(b))).toBeLessThanOrEqual(1);
+   expect(Math.abs(center(a)-center(c))).toBeLessThanOrEqual(1);
+   expect(a.x+a.width).toBeLessThanOrEqual(b.x+1);
+   expect(b.x+b.width).toBeLessThanOrEqual(c.x+1);
+  };
+  await expect(panel).toHaveCount(0);
+  await sameRow();
+  await toggle.press('Enter');
+  await expect(panel).toBeVisible();
+  await sameRow();
+  const box=(await panel.boundingBox())!;
+  expect(box.y+box.height).toBeLessThan((await toggle.boundingBox())!.y);
+  await toggle.press('Tab');
+  await expect(panel.locator('input,select').first()).toBeFocused();
+  await cancel.click();
+  await expect(editor).toHaveCount(0);
+ }
+});
