@@ -4,7 +4,11 @@ import {taskAssociationKey,type TaskAssociation} from '../store/personalTaskStor
 import {taskAssociationPopoverPlacement} from '../services/taskAssociationPopover';
 import {unavailableTaskAssociations,replaceTaskAssociation,
  type AssociationVerifiedTypes} from '../services/taskAssociationIntegrity351f';
+import {preserveTextFocusOnPointerDown} from '../lib/preserveTextFocus';
 import '../task-association-popover.css';
+
+const createKinds=[{kind:'deal',label:'Deal'},{kind:'company',label:'Company'},{kind:'person',label:'Person'}] as const;
+export type AssociationCreateRequest={kind:typeof createKinds[number]['kind'];name:string};
 
 export interface AssociationOption {key:string;linked:TaskAssociation;label:string;}
 const labels:Record<TaskAssociation['type'],string>={
@@ -13,15 +17,17 @@ const labels:Record<TaskAssociation['type'],string>={
 const themeKeys=['--ss-theme-card','--ss-theme-base','--ss-theme-ink',
  '--ss-theme-muted','--ss-theme-tint','--ss-theme-border','--ss-theme-accent'];
 /** Portal the matching results out of the scrolling task form without moving content. */
-export function TaskAssociationsField({options,value,onChange,verifiedTypes={}}:{
+export function TaskAssociationsField({options,value,onChange,verifiedTypes={},onCreateRequest}:{
  options:AssociationOption[];value:TaskAssociation[];onChange:(items:TaskAssociation[])=>void;
  verifiedTypes?:AssociationVerifiedTypes;
+ onCreateRequest?:(request:AssociationCreateRequest)=>void;
 }){
  const [search,setSearch]=useState('');
  const [type,setType]=useState<'all'|TaskAssociation['type']>('all');
  const [open,setOpen]=useState(false);
  const [replacingKey,setReplacingKey]=useState<string|null>(null);
  const [activeIndex,setActiveIndex]=useState(0);
+ const [choosingKind,setChoosingKind]=useState(false);
  const [placement,setPlacement]=useState<(CSSProperties&{maxHeight:number})|null>(null);
  const searchRef=useRef<HTMLDivElement>(null);
  const inputRef=useRef<HTMLInputElement>(null);
@@ -35,6 +41,18 @@ export function TaskAssociationsField({options,value,onChange,verifiedTypes={}}:
    return options.filter(x=>!selectedKeys.has(x.key)&&(type==='all'||type===x.linked.type)
      &&words.every(word=>x.label.toLocaleLowerCase().includes(word))).slice(0,12);
  },[options,selectedKeys,type,search]);
+ const allowCreate=Boolean(onCreateRequest&&!replacingKey);
+ const chooseKind=allowCreate&&choosingKind;
+ const optionCount=chooseKind?createKinds.length:matches.length+Number(allowCreate);
+ const currentIndex=Math.min(activeIndex,optionCount-1);
+ const close=()=>{setOpen(false);setReplacingKey(null);setChoosingKind(false);};
+ const beginCreate=()=>{setChoosingKind(true);setActiveIndex(0);};
+ const choose=(kind:AssociationCreateRequest['kind'])=>{
+   if(!allowCreate)return;
+   const name=search.trim();
+   close();setSearch('');setActiveIndex(0);
+   onCreateRequest?.({kind,name});
+ };
  const positionPopover=useCallback(()=>{
    const anchor=searchRef.current;
    if(!anchor)return;
@@ -55,18 +73,18 @@ export function TaskAssociationsField({options,value,onChange,verifiedTypes={}}:
    const outside=(event:PointerEvent)=>{
      const target=event.target as Node;
      if(!searchRef.current?.contains(target)&&!popoverRef.current?.contains(target)){
-       setOpen(false);setReplacingKey(null);
+       setOpen(false);setReplacingKey(null);setChoosingKind(false);
      }
    };
    const onFocus=(event:FocusEvent)=>{
      const target=event.target as Node;
      if(!searchRef.current?.contains(target)&&!popoverRef.current?.contains(target)){
-       setOpen(false);setReplacingKey(null);
+       setOpen(false);setReplacingKey(null);setChoosingKind(false);
      }
    };
    const onEscape=(event:globalThis.KeyboardEvent)=>{
-     if(event.key==='Escape'&&open){
-       event.stopPropagation();setOpen(false);setReplacingKey(null);
+     if(event.key==='Escape'&&open&&!event.defaultPrevented){
+       event.stopPropagation();setOpen(false);setReplacingKey(null);setChoosingKind(false);
        if(popoverRef.current?.contains(document.activeElement))
          requestAnimationFrame(()=>searchRef.current?.querySelector('select')?.focus());
      }
@@ -88,7 +106,7 @@ export function TaskAssociationsField({options,value,onChange,verifiedTypes={}}:
      window.visualViewport?.removeEventListener('resize',positionPopover);
      window.visualViewport?.removeEventListener('scroll',positionPopover);
    };
- },[open,positionPopover,matches.length]);
+ },[open,positionPopover,matches.length,chooseKind,allowCreate]);
  const add=(item:AssociationOption)=>{
    if(selectedKeys.has(item.key))return;
    const next={...item.linked,label:item.label};
@@ -97,21 +115,27 @@ export function TaskAssociationsField({options,value,onChange,verifiedTypes={}}:
    inputRef.current?.focus();
  };
  const replace=(link:TaskAssociation)=>{
-   setReplacingKey(taskAssociationKey(link));
+   setReplacingKey(taskAssociationKey(link));setChoosingKind(false);
    setType(link.type);setSearch('');setActiveIndex(0);setOpen(true);
    requestAnimationFrame(()=>inputRef.current?.focus());
  };
  const submit=(event:KeyboardEvent<HTMLInputElement>)=>{
-   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setOpen(false);setReplacingKey(null);return;}
+   if(event.key==='Escape'&&open){
+     event.preventDefault();event.stopPropagation();
+     if(chooseKind){setChoosingKind(false);setActiveIndex(0);}else close();
+     return;
+   }
    if(event.key==='ArrowDown'||event.key==='ArrowUp'){
      event.preventDefault();
      if(!open){setOpen(true);setActiveIndex(0);return;}
-     if(matches.length)setActiveIndex(index=>
-       (index+(event.key==='ArrowDown'?1:-1)+matches.length)%matches.length);
+     if(optionCount)setActiveIndex((currentIndex+(event.key==='ArrowDown'?1:-1)+optionCount)%optionCount);
    }
-   if(event.key==='Enter'&&open){
-     event.preventDefault();
-     if(matches.length)add(matches[Math.min(activeIndex,matches.length-1)]);
+   if(event.key==='Enter'&&(open||onCreateRequest)){
+     event.preventDefault();event.stopPropagation();
+     if(!open){setOpen(true);setActiveIndex(0);return;}
+     if(chooseKind){if(createKinds[currentIndex])choose(createKinds[currentIndex].kind);}
+     else if(matches[currentIndex])add(matches[currentIndex]);
+     else if(allowCreate)beginCreate();
    }
  };
  return <div className="tasks-associations" aria-label="Related records">
@@ -141,38 +165,54 @@ export function TaskAssociationsField({options,value,onChange,verifiedTypes={}}:
        </span>;
      })}
    </div>}
-   <div className="tasks-associations-search" ref={searchRef}>
+   <div className="tasks-associations-search" ref={searchRef} data-association-picker-open={open?'true':undefined}>
      <select value={type} aria-label="Related record type" disabled={Boolean(replacingKey)}
-       onChange={e=>{setType(e.target.value as typeof type);setActiveIndex(0);setOpen(true);}}>
+       onChange={e=>{setType(e.target.value as typeof type);setActiveIndex(0);setChoosingKind(false);setOpen(true);}}>
        <option value="all">All types</option>
        {Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}
      </select>
      <input ref={inputRef} type="search" role="combobox" autoComplete="off"
        aria-autocomplete="list" aria-haspopup="listbox" aria-controls={listboxId}
-       aria-expanded={open} aria-activedescendant={open&&matches.length?listboxId+'-item-'+Math.min(activeIndex,matches.length-1):undefined}
-       aria-label="Search related records" placeholder="Search records to link…"
-       value={search} onFocus={()=>{setOpen(true);setActiveIndex(0);}}
-       onChange={e=>{setSearch(e.target.value);setActiveIndex(0);setOpen(true);}}
+       aria-expanded={open} aria-activedescendant={open&&placement&&optionCount?listboxId+'-item-'+currentIndex:undefined}
+       aria-label="Search related records" placeholder={allowCreate?"Find or create a record…":"Search records to link…"}
+       maxLength={allowCreate?180:undefined} value={search} onFocus={()=>{setOpen(true);setActiveIndex(0);}}
+       onChange={e=>{setSearch(e.target.value);setActiveIndex(0);setChoosingKind(false);setOpen(true);}}
        onKeyDown={submit}/>
    </div>
    {open&&placement&&createPortal(
      <div ref={popoverRef} id={listboxId} style={placement}
        className="tasks-associations-results tasks-associations-popover"
-       role="listbox" aria-label="Matching related records">
+       role="listbox" aria-label={chooseKind?"Choose a record type":"Matching related records"}>
        {replacingKey&&<p className="tasks-associations-replace-help">Choose an available {labels[type==='all'?'project':type].toLowerCase()} to replace the unavailable link. Canceling keeps the original.</p>}
-       {matches.length?matches.map((x,i)=><button type="button" role="option"
-         aria-selected={activeIndex===i} id={listboxId+'-item-'+i}
-         className={activeIndex===i?'is-active':''}
+       {chooseKind?<><p>Choose a type for {search.trim()?'“'+search.trim()+'”':'the new record'}</p>
+        {createKinds.map(({kind,label},i)=><button type="button" role="option" key={kind}
+         aria-label={label} aria-selected={currentIndex===i} id={listboxId+'-item-'+i}
+         className={currentIndex===i?'is-active':''}
+         onPointerDown={preserveTextFocusOnPointerDown}
+         onMouseEnter={()=>setActiveIndex(i)} onClick={()=>choose(kind)}>
+          <span>New</span><strong>{label}</strong><b aria-hidden="true">+</b>
+        </button>)}</>:matches.length?matches.map((x,i)=><button type="button" role="option"
+         aria-selected={currentIndex===i} id={listboxId+'-item-'+i}
+         className={currentIndex===i?'is-active':''}
          key={x.key} onMouseEnter={()=>setActiveIndex(i)} onClick={()=>add(x)}>
          <span>{labels[x.linked.type]}</span>
          <strong>{x.label.replace(/^(Quote|Deal|Company|Person|Notebook) · /,'')}</strong>
          <b aria-hidden="true">+</b>
        </button>):<p>{search?'No matching unlinked records':'No more records to link'}</p>}
        <div className="tasks-associations-popover-foot">
-         <small>{matches.length?String(matches.length)+' matches · ↑↓ to choose · Enter to link':'Try another name or record type'}</small>
-         <button type="button" className="tasks-associations-close"
-           onClick={()=>{setOpen(false);setReplacingKey(null);
-            requestAnimationFrame(()=>searchRef.current?.querySelector('select')?.focus());}}>Done</button>
+         {allowCreate&&!chooseKind
+          ?<button type="button" role="option" className="tasks-associations-create-new"
+           aria-selected={currentIndex===matches.length} id={listboxId+'-item-'+matches.length}
+           onPointerDown={preserveTextFocusOnPointerDown}
+           onMouseEnter={()=>setActiveIndex(matches.length)} onClick={beginCreate}>
+           + Create new{search.trim()?' “'+search.trim()+'”':''}
+          </button>
+          :<small>{chooseKind?'↑↓ to choose · Enter to continue':
+            matches.length?String(matches.length)+' matches · ↑↓ to choose · Enter to link':'Try another name or record type'}</small>}
+         <button type="button" className="tasks-associations-close" onPointerDown={preserveTextFocusOnPointerDown}
+           onClick={()=>{if(chooseKind){setChoosingKind(false);setActiveIndex(0);inputRef.current?.focus();return;}
+            close();requestAnimationFrame(()=>searchRef.current?.querySelector('select')?.focus());}}>
+           {chooseKind?'Back':'Done'}</button>
        </div>
      </div>,document.body)}
  </div>;

@@ -78,3 +78,16 @@
  .tasks-associations-unavailable>button,
  .tasks-association-chip>button.tasks-association-replace{min-height:44px!important;}
 }
+
+.tasks-associations-popover-foot>.tasks-associations-create-new{
+ flex:1;min-width:0;padding:6px 8px;text-align:left;overflow-wrap:anywhere;
+ border:1px solid var(--ss-theme-border);border-radius:6px;background:var(--ss-theme-base);
+ color:var(--ss-theme-ink);font-weight:700;cursor:pointer
+}
+.tasks-associations-popover-foot>.tasks-associations-create-new[aria-selected=true]{
+ border-color:var(--ss-theme-accent);background:var(--ss-theme-tint)
+}
+@media(max-width:760px){
+ .tasks-associations-popover-foot>.tasks-associations-create-new,
+ .tasks-associations-popover>button[role="option"]{min-height:44px}
+}

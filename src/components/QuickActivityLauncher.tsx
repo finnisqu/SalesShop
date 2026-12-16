@@ -7,7 +7,7 @@ import {useRolePerspectiveStore} from '../store/rolePerspectiveStore';
 import {canEditTeamArea} from '../services/teamDepartments';
 import {ActivityRelatedQuickCreate} from './ActivityRelatedQuickCreate';
 import {isOurOrgCompany} from '../services/ourOrganizationDirectory';
-import {TaskAssociationsField} from './TaskAssociationsField';
+import {TaskAssociationsField,type AssociationCreateRequest} from './TaskAssociationsField';
 import {PreviewPanelHeading,PreviewPanelClose,PreviewPanelActions} from './PreviewPanelChrome';
 import {RecordFormFeedback} from './RecordFormFeedback';
 import {useDismissibleLayer} from '../lib/useDismissibleLayer';
@@ -26,14 +26,14 @@ import {activityRelationsWithContext,primaryActivityRelations,type ActivityRelat
 import {draftStorageKey,readSavedDraft,writeSavedDraft,clearSavedDraft} from '../services/draftRecovery';
 import './sales-calendar.css';
 
-type Method='email'|'call'|'text'|'video-call'|'in-person';
+type Method='general'|'email'|'call'|'text'|'video-call'|'in-person';
 interface ActivityDraft {
  open:boolean;method:Method;notes:string;occurred:string;links:TaskAssociation[];
  createFollowUp?:boolean;followUpDate?:string;followUpTitle?:string|null;workflowTaskId?:string|null;
  pendingActivityId?:string|null;
 }
 const methods:ReadonlyArray<{id:Method;label:string}>=[
- {id:'call',label:'Call'},{id:'email',label:'Email'},
+ {id:'general',label:'General'},{id:'call',label:'Call'},{id:'email',label:'Email'},
  {id:'text',label:'Text'},{id:'video-call',label:'Video call'},
  {id:'in-person',label:'In person'},
 ];
@@ -43,7 +43,8 @@ function ActivityMethodIcon({method}:{method:Method}){
  return <svg viewBox="0 0 24 24" width="21" height="21" fill="none"
    stroke="currentColor" strokeWidth="1.85" strokeLinecap="round"
    strokeLinejoin="round" aria-hidden="true">
-  {method==='call'?<path d="M5 3h3l2.1 5.2-2.3 2.1a16 16 0 0 0 6 6l2.1-2.3L21 16v3.1a2 2 0 0 1-2.2 2C10.6 20.4 3.6 13.4 3 5.2A2 2 0 0 1 5 3Z"/>:
+  {method==='general'?<><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></>:
+   method==='call'?<path d="M5 3h3l2.1 5.2-2.3 2.1a16 16 0 0 0 6 6l2.1-2.3L21 16v3.1a2 2 0 0 1-2.2 2C10.6 20.4 3.6 13.4 3 5.2A2 2 0 0 1 5 3Z"/>:
    method==='email'?<><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="m3.5 6 8.5 7 8.5-7"/></>:
    method==='text'?<path d="M20.5 16a3 3 0 0 1-3 3H9l-5.5 3V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v10ZM7 9h10M7 13h7"/>:
    method==='video-call'?<><rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3"/></>:
@@ -77,7 +78,8 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
  const currentUser=useAuthStore(s=>s.user?.id);
  const saved=useMemo(()=>readSavedDraft<ActivityDraft>(draftKey),[draftKey]);
  const [open,setOpen]=useState(()=>saved?.open??false);
- const [method,setMethod]=useState<Method>(()=>saved?.method??'call');
+ const [method,setMethod]=useState<Method>(()=>saved?.method??'general');
+ const [createRequest,setCreateRequest]=useState<AssociationCreateRequest|null>(null);
  const [notes,setNotes]=useState(()=>saved?.notes??'');
  const [occurred,setOccurred]=useState(()=>saved?.occurred??dateTimeLocal());
  const [links,setLinks]=useState<TaskAssociation[]>(()=>saved?.links??[]);
@@ -127,13 +129,13 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
     if(request.associations?.length){
      if((notes.trim()||links.length||workflowTaskId||pendingActivityId)&&
       !window.confirm('Replace your unfinished Activity draft with this related-record interaction?'))return;
-     setLinks(request.associations);setNotes('');setMethod('call');
+     setLinks(request.associations);setNotes('');setMethod('general');
      setCreateFollowUp(false);setFollowUpDate(tomorrowKey());setFollowUpTitle(null);
      setOccurred(dateTimeLocal());
      setPendingActivityId(null);
     }else if(workflowTaskId){
      if(!window.confirm('Start a separate Activity instead of finishing your task-linked draft?'))return;
-     setPendingActivityId(null);
+     setPendingActivityId(null);setMethod('general');
     }
     // Just reopening a manual Activity keeps its pending retry ID.
     // Only a confirmed replacement starts a different recording attempt.
@@ -141,7 +143,7 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
     if(day&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&day<=localDateKey(new Date()))
       setOccurred(day+'T'+dateTimeLocal().slice(11));
    }
-   setOpen(true);
+   setCreateRequest(null);setOpen(true);
   };
   window.addEventListener('salesshop:open-activity',openForDate);
   return()=>window.removeEventListener('salesshop:open-activity',openForDate);
@@ -170,13 +172,17 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
   ...quotes.filter(q=>!q.archivedAt&&(mode!=='cloud'||q.ownerUserId===currentUser))
     .map(q=>({key:'quote:'+q.id,linked:{type:'quote' as const,id:q.id,label:'Quote · '+q.title},label:'Quote · '+q.title})),
  ];},[contacts,companies,projects,quotes,mode,currentUser]);
- const close=()=>{setOpen(false);setError('');};
+ const close=()=>{setOpen(false);setError('');setCreateRequest(null);};
  useModalScrollLock(open&&permitted);
  const activityRef=useDismissibleLayer<HTMLFormElement>(open&&permitted,()=>{if(!saving)close();});
+ const closeCreator=()=>{
+  setCreateRequest(null);
+  activityRef.current?.querySelector<HTMLInputElement>('.tasks-associations-search input')?.focus();
+ };
  const discard=()=>{
   if(loggedPendingActivity&&!window.confirm('This Activity has already been logged. Discard the remaining follow-up draft? The logged Activity will remain in CRM.'))return;
   clearSavedDraft(draftKey);
-  setMethod('call');setNotes('');setLinks([]);setOccurred(dateTimeLocal());
+  setMethod('general');setNotes('');setLinks([]);setOccurred(dateTimeLocal());
   setCreateFollowUp(false);setFollowUpDate(tomorrowKey());setFollowUpTitle(null);
   setWorkflowTaskId(null);setPendingActivityId(null);
   close();
@@ -204,7 +210,7 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
    if(linkError)return setError(linkError);
   }
   const person=primaryName(links);
-  const fallback=methods.find(x=>x.id===method)?.label||'Interaction';
+  const fallback=method==='general'?'Activity':methods.find(x=>x.id===method)?.label||'Activity';
   if(!links.some(link=>link.type!=='notebook'))return setError('Link at least one person, company, deal, or quote.');
   const timestamp=new Date(occurred);
   if(!occurred||!Number.isFinite(timestamp.getTime()))return setError('Choose a valid date and time.');
@@ -271,7 +277,7 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
   }
   if(workflowTaskId)completeTask(workflowTaskId);
   clearSavedDraft(draftKey);
-  setMethod('call');setNotes('');setOccurred(dateTimeLocal());
+  setMethod('general');setNotes('');setOccurred(dateTimeLocal());
   setCreateFollowUp(false);setFollowUpDate(tomorrowKey());setFollowUpTitle(null);
   setWorkflowTaskId(null);setPendingActivityId(null);setLinks([]);close();
   }catch(error){
@@ -313,9 +319,10 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
       onChange={e=>setOccurred(e.target.value)} required/></label>
       {!loggedPendingActivity&&<>
        <TaskAssociationsField options={options} value={links} onChange={addLinks}
-        verifiedTypes={verifiedTypes}/>
-       <ActivityRelatedQuickCreate disabled={saving}
-        onCreated={link=>addLinks([...links,link])}/>
+        verifiedTypes={verifiedTypes} onCreateRequest={!saving&&crmHydrated&&!createRequest?setCreateRequest:undefined}/>
+       {createRequest&&<ActivityRelatedQuickCreate disabled={saving}
+        key={JSON.stringify(createRequest)} initialCreate={createRequest} onDismiss={closeCreator}
+        onCreated={link=>addLinks([...links,link])}/>}
       </>}
       {loggedPendingActivity&&<p className="sales-activity-note">
        Related records and the interaction are already saved. Complete or skip the pending follow-up below.

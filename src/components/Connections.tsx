@@ -941,6 +941,7 @@ export function Connections() {
                <option value="call">Phone calls</option>
                <option value="email">Email</option>
                <option value="text">Text</option>
+               <option value="general">General</option>
                <option value="video-call">Video call</option>
                <option value="in-person">In person</option>
               </select>

@@ -30,7 +30,7 @@ type Method=NonNullable<ActivityMetadata['interactionMethod']>;
 const labels:Record<ActivityRelation['type'],string>={
  contact:'Person',company:'Company',project:'Deal',quote:'Quote',
 };
-const methods:Method[]=['call','email','text','video-call','in-person'];
+const methods:Method[]=['general','call','email','text','video-call','in-person'];
 const methodLabel=(method:Method)=>method.replaceAll('-',' ').replace(/^./,v=>v.toUpperCase());
 const localTimestamp=(timestamp:string)=>{
  const date=new Date(timestamp);
@@ -108,7 +108,7 @@ export function CalendarActivityPreview({activityId,onClose,onSelect}:{
  const openEditor=()=>{
   if(!activity||!canEdit||!scopeKey)return;
   const restored=readSavedDraft<EditDraft>(scopeKey);
-  setMethod(restored?.method??activity.metadata?.interactionMethod??'call');
+  setMethod(restored?.method??activity.metadata?.interactionMethod??'general');
   setOccurred(restored?.occurred??localTimestamp(activity.occurredAt));
   setNotes(restored?.notes??activity.metadata?.notes??'');
   setLinks(restored?.links??relationList);

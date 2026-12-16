@@ -1267,3 +1267,16 @@
   display:none;
  }
 }
+
+/* Log Activity keeps General and the explicit methods visible without tall tiles. */
+.sales-activity-dialog .sales-activity-methods{grid-template-columns:repeat(6,minmax(0,1fr))}
+.sales-activity-dialog .sales-activity-methods button{
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px;
+ min-height:38px;padding:4px;font-size:11px;line-height:1.2;
+}
+.sales-activity-dialog .sales-activity-method-icon{height:auto}
+.sales-activity-dialog .sales-activity-method-icon svg{width:14px;height:14px}
+@media(max-width:520px){
+ .sales-activity-dialog .sales-activity-methods{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .sales-activity-dialog .sales-activity-methods button{min-height:44px}
+}

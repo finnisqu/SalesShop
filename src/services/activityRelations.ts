@@ -79,7 +79,7 @@ export function activityDisplayName(links:readonly ActivityRelation[]):string{
 export function activityMethodSummary(method:NonNullable<ActivityMetadata['interactionMethod']>,
  links:readonly ActivityRelation[]):string{
  const titles:Record<typeof method,string>={
-  'call':'Call','email':'Email','text':'Text','video-call':'Video call','in-person':'In-person meeting',
+  'general':'Activity','call':'Call','email':'Email','text':'Text','video-call':'Video call','in-person':'In-person meeting',
  };
  return titles[method]+' with '+activityDisplayName(links);
 }

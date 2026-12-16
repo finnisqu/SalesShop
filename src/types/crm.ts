@@ -136,7 +136,7 @@ export interface ActivityMetadata {
   gmailMessageFingerprint?:string;
   gmailDirection?:'sent'|'received';
   /** Completed interaction saved in existing CRM metadata; no new table required. */
-  interactionMethod?: 'email'|'call'|'text'|'video-call'|'in-person';
+  interactionMethod?: 'general'|'email'|'call'|'text'|'video-call'|'in-person';
   /** Source actor for personal calendar display; remains in existing JSON metadata. */
   recordedByUserId?:string;
   /** Actual logging timestamp; differs from the sent date for historical external quotes. */

@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
+import {openInlineActivityCreator} from './helpers/logActivityCreate';
 
 async function openLog(page:Page){
  await page.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
@@ -12,8 +13,7 @@ test('Log Activity puts the bid deadline on the new Deal and preserves the unsav
  const activity=await openLog(page);
  const note='Aaron asked for pricing for this synthetic job.';
  await activity.getByRole('textbox',{name:'Notes (optional)'}).fill(note);
- await activity.getByRole('button',{name:'+ Deal',exact:true}).click();
- const deal=activity.getByRole('group',{name:'Create new deal while logging'});
+ const deal=await openInlineActivityCreator(page,activity,'Deal');
  const name='Sunscapes synthetic deadline';
  await deal.getByRole('textbox',{name:'Deal name'}).fill(name);
  const more=deal.getByRole('button',{name:'More details',exact:true});
@@ -55,10 +55,7 @@ test('Log Activity puts the bid deadline on the new Deal and preserves the unsav
 
 test('Company and Person optional details save to the right records and cancel clears unsaved details',async({page})=>{
  const activity=await openLog(page);
- const add=async(kind:'Company'|'Person')=>{
-  await activity.getByRole('button',{name:'+ '+kind,exact:true}).click();
-  return activity.getByRole('group',{name:'Create new '+kind.toLowerCase()+' while logging'});
- };
+ const add=(kind:'Company'|'Person')=>openInlineActivityCreator(page,activity,kind);
  let company=await add('Company');
  const alias=()=>company.getByRole('textbox',{name:'Alternate name'});
  await expect(alias()).toHaveCount(0);
@@ -108,8 +105,7 @@ test('Company and Person optional details save to the right records and cancel c
 test('More details shares the action row and reveals its fields above the buttons',async({page})=>{
  const activity=await openLog(page);
  for(const kind of ['Deal','Person','Company']){
-  await activity.getByRole('button',{name:'+ '+kind,exact:true}).click();
-  const editor=activity.getByRole('group',{name:'Create new '+kind.toLowerCase()+' while logging'});
+  const editor=await openInlineActivityCreator(page,activity,kind as 'Deal'|'Person'|'Company');
   const toggle=editor.getByRole('button',{name:'More details',exact:true});
   const cancel=editor.getByRole('button',{name:'Cancel',exact:true});
   const create=editor.getByRole('button',{name:'Create & link '+kind.toLowerCase(),exact:true});

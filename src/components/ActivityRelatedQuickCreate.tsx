@@ -14,13 +14,15 @@ import {Button} from '../design-system/components/Button';
 import {stageActivityCompanyName,resolveActivityCompanyStage} from '../services/activityCompanyStage351c';
 import '../activity-related-create.css';
 
-type Kind='company'|'person'|'deal';
+import type {AssociationCreateRequest} from './TaskAssociationsField';
+type Kind=AssociationCreateRequest['kind'];
 /** Inline creation within an activity form; no navigation and no nested form. */
-export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabel='Activity'}:{
+export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabel='Activity',initialCreate,onDismiss}:{
  onCreated:(link:TaskAssociation)=>void;disabled?:boolean;contextLabel?:'Activity'|'Task';
+ initialCreate?:AssociationCreateRequest;onDismiss?:()=>void;
 }){
- const [kind,setKind]=useState<Kind|null>(null);
- const [name,setName]=useState('');
+ const [kind,setKind]=useState<Kind|null>(initialCreate?.kind??null);
+ const [name,setName]=useState(initialCreate?.name??'');
  const [email,setEmail]=useState('');
  const [phone,setPhone]=useState('');
  const [title,setTitle]=useState('');
@@ -40,6 +42,7 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
  const close=()=>{
   if(!kind)return;
   setKind(null);
+  if(initialCreate){onDismiss?.();return;}
   actionsRef.current?.querySelector<HTMLButtonElement>('[data-create-kind="'+kind+'"]')?.focus();
  };
  const companies=useCrmStore(s=>s.companies);
@@ -135,16 +138,19 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
   finally{pendingRef.current=false;}
  };
  return <div className="activity-related-quick-create">
-  <div className="activity-related-quick-actions" ref={actionsRef}>
+  {!initialCreate&&<div className="activity-related-quick-actions" ref={actionsRef}>
    <span>{contextLabel==='Task'?'Create for Task':'Create while logging'}</span>
    {(['company','person','deal'] as const).map(option=><button type="button" key={option}
     disabled={disabled} data-create-kind={option} aria-pressed={kind===option}
     onPointerDown={preserveTextFocusOnPointerDown}
     onClick={()=>kind===option?setKind(null):choose(option)}>+ {option==='person'?'Person':option==='deal'?'Deal':'Company'}</button>)}
-  </div>
+  </div>}
   {kind&&<div key={kind} className="activity-related-quick-fields" data-create-kind={kind} role="group"
-    aria-label={'Create new '+kind+' while logging'}
+    aria-label={'Create new '+kind+' while logging'} data-activity-inline-creator={initialCreate?true:undefined}
     onKeyDown={event=>{
+      if(initialCreate&&event.key==='Escape'&&!event.defaultPrevented){
+        event.preventDefault();event.stopPropagation();close();return;
+      }
       if(event.key==='Enter'&&event.target instanceof HTMLInputElement&&
          !event.target.closest('.ss-unified-record-picker')){
         event.preventDefault();event.stopPropagation();

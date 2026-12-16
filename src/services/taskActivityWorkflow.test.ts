@@ -7,8 +7,8 @@ describe('guided Task completion → Activity',()=>{
   expect(taskActivityMethod(task('call'))).toBe('call');
   expect(taskActivityMethod(task('email'))).toBe('email');
   expect(taskActivityMethod(task('meeting'))).toBe('in-person');
-  expect(taskActivityMethod(task('follow-up'))).toBe('call');
-  expect(taskActivityMethod(task('todo'))).toBe('call');
+  expect(taskActivityMethod(task('follow-up'))).toBe('general');
+  expect(taskActivityMethod(task('todo'))).toBe('general');
  });
  it('retries a completion using the same Activity ID, avoiding duplicate logs',()=>{
   const owner='org:shop:user:owner',coworker='org:shop:user:coworker';

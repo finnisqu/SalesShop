@@ -1,4 +1,5 @@
 import {test,expect,type Page,type Locator} from '@playwright/test';
+import {openInlineActivityCreator} from './helpers/logActivityCreate';
 
 async function localHome(page:Page){
  await page.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
@@ -28,8 +29,7 @@ test('Log Activity keeps deal and person fields still when company search opens'
  await localHome(page);
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('salesshop:open-activity')));
  const activity=page.getByRole('dialog',{name:'Log Activity'});
- await activity.getByRole('button',{name:'+ Deal',exact:true}).click();
- const deal=activity.getByRole('group',{name:'Create new deal while logging'});
+ const deal=await openInlineActivityCreator(page,activity,'Deal');
  const name=deal.getByRole('textbox',{name:'Deal name'});
  await name.fill('Synthetic Renovation');
  const company=deal.getByRole('group',{name:'Company for new record'});
@@ -52,20 +52,21 @@ test('Log Activity keeps deal and person fields still when company search opens'
  await expect(company.getByText('New Company (not yet saved) · Synthetic Candidate Company')).toBeVisible();
  await cancel.click();
  await expect(deal).toHaveCount(0);
- await expect(activity.getByRole('button',{name:'+ Deal',exact:true})).toBeFocused();
+ await expect(activity.getByRole('combobox',{name:'Search related records'})).toBeFocused();
 
- await activity.getByRole('button',{name:'+ Person',exact:true}).click();
- const person=activity.getByRole('group',{name:'Create new person while logging'});
+ const person=await openInlineActivityCreator(page,activity,'Person');
  const popover=await expectCompanyPopover(page,person);
  await activity.getByRole('heading',{name:'Log Activity',exact:true}).click();
  await expect(popover.panel).toHaveCount(0);
  await expect(activity).toBeVisible();
+ // Close the unsaved Person before choosing the next record type.
+ await person.getByRole('button',{name:'Cancel',exact:true}).click();
+ await expect(person).toHaveCount(0);
 
- await activity.getByRole('button',{name:'+ Company',exact:true}).click();
- const companyCreate=activity.getByRole('group',{name:'Create new company while logging'});
+ const companyCreate=await openInlineActivityCreator(page,activity,'Company');
  await expect(companyCreate.getByRole('textbox',{name:'Company name'})).toBeFocused();
  await companyCreate.getByRole('button',{name:'Cancel',exact:true}).click();
- await expect(activity.getByRole('button',{name:'+ Company',exact:true})).toBeFocused();
+ await expect(activity.getByRole('combobox',{name:'Search related records'})).toBeFocused();
 
  const created=await page.evaluate(async()=>{
   const path='/src/store/crmStore.ts';

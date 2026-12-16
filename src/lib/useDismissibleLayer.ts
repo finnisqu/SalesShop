@@ -52,6 +52,8 @@ export function useDismissibleLayer<T extends HTMLElement>(
         const nestedPicker=event.target instanceof Element
           ?event.target.closest('.ss-unified-record-picker'):null;
         if(nestedPicker?.querySelector('.ss-unified-picker-panel'))return;
+        if(event.target instanceof Element&&event.target.closest(
+          '[data-association-picker-open="true"],[data-activity-inline-creator="true"]'))return;
         // Material/Sink comboboxes must handle their own first Escape.
         // This is a capture listener: if the dialog closes here, the
         // combobox's bubble listener never gets a chance to clear its menu.

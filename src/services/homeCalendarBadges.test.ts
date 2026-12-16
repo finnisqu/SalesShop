@@ -67,6 +67,13 @@ describe('Home calendar custom badges',()=>{
   expect(metricCount(index,day,'companies-created')).toBe(1);
   expect(metricCount(index,day,'people-created')).toBe(2);
  });
+ it('counts a General activity without classifying it as a call or meeting',()=>{
+  const index=buildCalendarBadgeIndex([],[],[activity('manual-touchpoint','general','general')],[],[],
+   DEFAULT_HOME_CALENDAR_SETTINGS);
+  expect(metricCount(index,day,'activities')).toBe(1);
+  expect(metricCount(index,day,'calls')).toBe(0);
+  expect(metricCount(index,day,'meetings')).toBe(0);
+ });
  it('keeps completed tasks off the agenda, with configurable historic counts',()=>{
   const finished=task('finished','completed');
   const live=buildCalendarBadgeIndex(pending,[finished],[],[],[],

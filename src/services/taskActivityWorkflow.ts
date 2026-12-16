@@ -16,7 +16,7 @@ type Method=NonNullable<ActivityMetadata['interactionMethod']>;
 export function taskActivityMethod(task:Pick<PersonalTask,'type'>):Method{
   if(task.type==='email')return 'email';
   if(task.type==='meeting')return 'in-person';
-  return 'call';
+  return task.type==='call'?'call':'general';
 }
 /** Stable workflow identity makes a retry after a tab refresh idempotent. */
 function stableHash(value:string,seed:number):string{
