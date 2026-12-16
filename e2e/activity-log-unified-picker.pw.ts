@@ -32,6 +32,7 @@ test('General is the default and the related picker can create and link without 
  await editor.getByRole('button',{name:'Create & link deal',exact:true}).click();
  await expect(log.getByRole('button',{name:'Remove Deal · '+name,exact:true})).toBeVisible();
  await expect(editor).toHaveCount(0);
+ await expect(menu).toHaveCount(0);
  await log.getByRole('button',{name:'Save activity',exact:true}).click();
  await expect(log).toHaveCount(0);
  const saved=await page.evaluate(async title=>{

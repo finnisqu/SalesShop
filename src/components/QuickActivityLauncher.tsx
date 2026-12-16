@@ -8,7 +8,7 @@ import {canEditTeamArea} from '../services/teamDepartments';
 import {ActivityRelatedQuickCreate} from './ActivityRelatedQuickCreate';
 import {ActivityLinkedDealEdit} from './ActivityLinkedDealEdit';
 import {isOurOrgCompany} from '../services/ourOrganizationDirectory';
-import {TaskAssociationsField,type AssociationCreateRequest} from './TaskAssociationsField';
+import {TaskAssociationsField,type AssociationCreateRequest,type AssociationPickerControls} from './TaskAssociationsField';
 import {PreviewPanelHeading,PreviewPanelClose,PreviewPanelActions} from './PreviewPanelChrome';
 import {RecordFormFeedback} from './RecordFormFeedback';
 import {useDismissibleLayer} from '../lib/useDismissibleLayer';
@@ -176,9 +176,10 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
  const close=()=>{setOpen(false);setError('');setCreateRequest(null);};
  useModalScrollLock(open&&permitted);
  const activityRef=useDismissibleLayer<HTMLFormElement>(open&&permitted,()=>{if(!saving)close();});
+ const relatedPickerRef=useRef<AssociationPickerControls>(null);
  const closeCreator=()=>{
   setCreateRequest(null);
-  activityRef.current?.querySelector<HTMLInputElement>('.tasks-associations-search input')?.focus();
+  relatedPickerRef.current?.focusSearch();
  };
  const discard=()=>{
   if(loggedPendingActivity&&!window.confirm('This Activity has already been logged. Discard the remaining follow-up draft? The logged Activity will remain in CRM.'))return;
@@ -320,7 +321,7 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
       onChange={e=>setOccurred(e.target.value)} required/></label>
       {!loggedPendingActivity&&<>
        <TaskAssociationsField options={options} value={links} onChange={addLinks}
-        hideTypeFilter verifiedTypes={verifiedTypes} onCreateRequest={!saving&&crmHydrated&&!createRequest?setCreateRequest:undefined}/>
+        hideTypeFilter controlsRef={relatedPickerRef} verifiedTypes={verifiedTypes} onCreateRequest={!saving&&crmHydrated&&!createRequest?setCreateRequest:undefined}/>
        {createRequest&&<ActivityRelatedQuickCreate disabled={saving}
         key={JSON.stringify(createRequest)} initialCreate={createRequest} onDismiss={closeCreator}
         onCreated={link=>addLinks([...links,link])}/>}

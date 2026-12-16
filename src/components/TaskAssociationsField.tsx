@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useId,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent} from 'react';
+import {useCallback,useEffect,useId,useImperativeHandle,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent,type Ref} from 'react';
 import {createPortal} from 'react-dom';
 import {taskAssociationKey,type TaskAssociation} from '../store/personalTaskStore';
 import {taskAssociationPopoverPlacement} from '../services/taskAssociationPopover';
@@ -10,6 +10,7 @@ import '../task-association-popover.css';
 const createKinds=[{kind:'deal',label:'Deal'},{kind:'company',label:'Company'},{kind:'person',label:'Person'}] as const;
 export type AssociationCreateRequest={kind:typeof createKinds[number]['kind'];name:string};
 
+export interface AssociationPickerControls {focusSearch:()=>void;}
 export interface AssociationOption {key:string;linked:TaskAssociation;label:string;}
 const labels:Record<TaskAssociation['type'],string>={
  quote:'Quote',project:'Deal',company:'Company',contact:'Person',notebook:'Notebook',
@@ -17,9 +18,9 @@ const labels:Record<TaskAssociation['type'],string>={
 const themeKeys=['--ss-theme-card','--ss-theme-base','--ss-theme-ink',
  '--ss-theme-muted','--ss-theme-tint','--ss-theme-border','--ss-theme-accent'];
 /** Portal the matching results out of the scrolling task form without moving content. */
-export function TaskAssociationsField({options,value,onChange,verifiedTypes={},onCreateRequest,hideTypeFilter=false}:{
+export function TaskAssociationsField({options,value,onChange,verifiedTypes={},onCreateRequest,hideTypeFilter=false,controlsRef}:{
  options:AssociationOption[];value:TaskAssociation[];onChange:(items:TaskAssociation[])=>void;
- verifiedTypes?:AssociationVerifiedTypes;hideTypeFilter?:boolean;
+ verifiedTypes?:AssociationVerifiedTypes;hideTypeFilter?:boolean;controlsRef?:Ref<AssociationPickerControls>;
  onCreateRequest?:(request:AssociationCreateRequest)=>void;
 }){
  const [search,setSearch]=useState('');
@@ -48,12 +49,15 @@ export function TaskAssociationsField({options,value,onChange,verifiedTypes={},o
  const optionCount=chooseKind?createKinds.length:matches.length+Number(allowCreate);
  const currentIndex=Math.min(activeIndex,optionCount-1);
  const close=()=>{setOpen(false);setReplacingKey(null);setChoosingKind(false);};
- const focusAfterClose=useCallback(()=>{
-   if(!hideTypeFilter){searchRef.current?.querySelector('select')?.focus();return;}
+ const focusSearch=useCallback(()=>{
    skipSearchFocus.current=true;
-   inputRef.current?.focus();
+   inputRef.current?.focus({preventScroll:true});
    skipSearchFocus.current=false;
- },[hideTypeFilter]);
+ },[]);
+ useImperativeHandle(controlsRef,()=>({focusSearch}),[focusSearch]);
+ const focusAfterClose=useCallback(()=>{
+   if(hideTypeFilter)focusSearch();else searchRef.current?.querySelector('select')?.focus();
+ },[hideTypeFilter,focusSearch]);
  const beginCreate=()=>{setChoosingKind(true);setActiveIndex(0);};
  const choose=(kind:AssociationCreateRequest['kind'])=>{
    if(!allowCreate)return;
