@@ -1,8 +1,9 @@
-/** Pure, viewport-safe geometry for the Task related-records search popover. */
+/** Pure, viewport-safe geometry for related-records search popovers. */
 export function taskAssociationPopoverPlacement(
  anchor:Pick<DOMRect,'left'|'top'|'bottom'|'width'>,
  viewport:{width:number;height:number;offsetTop?:number;offsetLeft?:number},
  measuredHeight?:number,
+ alignment:'start'|'end'='start',
 ){
  const margin=8,gap=6,desiredHeight=Math.min(264,Math.max(64,measuredHeight??264));
  // visualViewport can shrink and move when the iOS keyboard opens.
@@ -19,7 +20,8 @@ export function taskAssociationPopoverPlacement(
  const available=showAbove?above:below;
  const maxHeight=Math.min(desiredHeight,available);
  const width=Math.min(Math.max(anchor.width,230),Math.max(0,viewport.width-2*margin));
- const left=Math.max(visibleLeft+margin,Math.min(anchor.left,visibleRight-width-margin));
+ const alignedLeft=alignment==='end'?anchor.left+anchor.width-width:anchor.left;
+ const left=Math.max(visibleLeft+margin,Math.min(alignedLeft,visibleRight-width-margin));
  const top=showAbove?Math.max(visibleTop+margin,anchor.top-gap-maxHeight):Math.min(anchor.bottom+gap,visibleBottom-margin);
 
  return {top,left,width,maxHeight};

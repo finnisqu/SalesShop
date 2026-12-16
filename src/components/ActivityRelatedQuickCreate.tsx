@@ -6,6 +6,8 @@ import {companyRelationshipPatch} from '../services/companyRelationship';
 import {recordEmailError} from './RecordFormFeedback';
 import {UnifiedRecordPicker} from './UnifiedRecordPicker';
 import {recordNameKey} from '../services/recordNameKey';
+import {preserveTextFocusOnPointerDown} from '../lib/preserveTextFocus';
+import {Button} from '../design-system/components/Button';
 import {stageActivityCompanyName,resolveActivityCompanyStage} from '../services/activityCompanyStage351c';
 import '../activity-related-create.css';
 
@@ -24,6 +26,12 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
  const [createdCompanyId,setCreatedCompanyId]=useState<string|null>(null);
  const [error,setError]=useState('');
  const pendingRef=useRef(false);
+ const actionsRef=useRef<HTMLDivElement>(null);
+ const close=()=>{
+  if(!kind)return;
+  setKind(null);
+  actionsRef.current?.querySelector<HTMLButtonElement>('[data-create-kind="'+kind+'"]')?.focus();
+ };
  const companies=useCrmStore(s=>s.companies);
  const people=useCrmStore(s=>s.contacts);
  const deals=useCrmStore(s=>s.projects);
@@ -103,19 +111,19 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
     link={type:'project',id,label:'Deal · '+clean};
    }
    onCreated(link);
-   choose(kind);
-   setKind(null);
+   close();
   }catch(reason){setError(reason instanceof Error?reason.message:'Could not create this record.');}
   finally{pendingRef.current=false;}
  };
  return <div className="activity-related-quick-create">
-  <div className="activity-related-quick-actions">
+  <div className="activity-related-quick-actions" ref={actionsRef}>
    <span>{contextLabel==='Task'?'Create for Task':'Create while logging'}</span>
    {(['company','person','deal'] as const).map(option=><button type="button" key={option}
-    disabled={disabled} aria-pressed={kind===option}
+    disabled={disabled} data-create-kind={option} aria-pressed={kind===option}
+    onPointerDown={preserveTextFocusOnPointerDown}
     onClick={()=>kind===option?setKind(null):choose(option)}>+ {option==='person'?'Person':option==='deal'?'Deal':'Company'}</button>)}
   </div>
-  {kind&&<div className="activity-related-quick-fields" role="group"
+  {kind&&<div key={kind} className="activity-related-quick-fields" data-create-kind={kind} role="group"
     aria-label={'Create new '+kind+' while logging'}
     onKeyDown={event=>{
       if(event.key==='Enter'&&event.target instanceof HTMLInputElement&&
@@ -134,7 +142,7 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
       <label>Phone (optional)<input type="tel" value={phone} disabled={disabled}
        onChange={e=>setPhone(e.target.value)}/></label>
     </>}
-    {kind!=='company'&&<div className="activity-related-company-picker" role="group"
+    {kind!=='company'&&<div className="activity-related-company-picker" data-company-selected={Boolean(companyId||stagedCompanyName)} role="group"
       aria-label="Company for new record">
       <strong>Company (optional)</strong>
       <div className="ss-record-association-current">
@@ -144,8 +152,8 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
        {(companyId||stagedCompanyName)&&<button type="button" disabled={disabled}
         onClick={()=>{setCompanyId('');setStagedCompanyName('');setCreatedCompanyId(null);}}>Clear</button>}
       </div>
-      <UnifiedRecordPicker kind="Company" disabled={disabled}
-       triggerLabel={companyId||stagedCompanyName?'Change Company':'Search or create Company'}
+      <UnifiedRecordPicker kind="Company" presentation="popover" disabled={disabled}
+       triggerLabel={companyId||stagedCompanyName?'Change company':'Find company'}
        items={availableCompanies.map(c=>({id:c.id,name:c.name}))}
        onLink={id=>{setCompanyId(id);setStagedCompanyName('');setCreatedCompanyId(null);}}
        onCreate={createCompanyWhileLogging}
@@ -159,9 +167,10 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
      </div>}
     {error&&<p role="alert" className="activity-related-quick-error">{error}</p>}
     <div className="activity-related-quick-buttons">
-     <button type="button" onClick={()=>setKind(null)} disabled={disabled}>Cancel</button>
-     <button type="button" disabled={disabled||!name.trim()}
-      onClick={submit}>Create & link {kind}</button>
+     <Button variant="secondary" onPointerDown={preserveTextFocusOnPointerDown}
+      onClick={close} disabled={disabled}>Cancel</Button>
+     <Button variant="primary" className="activity-related-quick-submit" disabled={disabled||!name.trim()}
+      onPointerDown={preserveTextFocusOnPointerDown} onClick={submit}>Create &amp; link {kind}</Button>
     </div>
   </div>}
  </div>;

@@ -1,17 +1,20 @@
-import {useEffect,useRef,useState} from 'react';
+import {useId,useLayoutEffect,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
 import '../record-unified-picker.css';
 import {useDismissiblePopover} from './useDismissibleDetails';
 import {recordNameKey} from '../services/recordNameKey';
+import {taskAssociationPopoverPlacement} from '../services/taskAssociationPopover';
+import {preserveTextFocusOnPointerDown} from '../lib/preserveTextFocus';
 
 export interface RecordPickerOption{id:string;name:string;detail?:string;}
 /** Search existing links and create from the same field, like Quote material selection. */
 export function UnifiedRecordPicker({kind,items,onLink,onCreate,
-  createLabel,triggerLabel,helper,disabled,extra}:{
+  createLabel,triggerLabel,helper,disabled,extra,presentation='inline'}:{
  kind:string;items:readonly RecordPickerOption[];
  onLink:(id:string)=>void|Promise<void>;
  onCreate?:(name:string)=>void|Promise<void>;
  createLabel?:string;triggerLabel?:string;helper?:string;disabled?:boolean;extra?:ReactNode;
+ presentation?:'inline'|'popover';
 }){
  const [open,setOpen]=useState(false),[query,setQuery]=useState(''),
   [saving,setSaving]=useState(false),[error,setError]=useState('');
@@ -19,8 +22,46 @@ export function UnifiedRecordPicker({kind,items,onLink,onCreate,
  const rootRef=useRef<HTMLDivElement>(null);
  const triggerRef=useRef<HTMLButtonElement>(null);
  const pendingRef=useRef(false);
+ const panelRef=useRef<HTMLDivElement>(null);
+ const panelId=useId();
+ const floating=presentation==='popover';
  useDismissiblePopover(rootRef,open,()=>{if(!pendingRef.current){setOpen(false);setQuery('');setError('');}},'.ss-unified-picker-trigger');
- useEffect(()=>{if(open)inputRef.current?.focus();},[open]);
+ useLayoutEffect(()=>{
+  if(!open)return;
+  const panel=panelRef.current,anchor=triggerRef.current;
+  if(!floating||!panel||!anchor){inputRef.current?.focus();return;}
+
+  // Keep the picker in its original form's DOM/focus order while the browser
+  // elevates it out of scrolling or clipping sheet containers.
+  const viewport=window.visualViewport;
+  const position=()=>{
+   const bounds={
+    width:viewport?.width??window.innerWidth,height:viewport?.height??window.innerHeight,
+    offsetLeft:viewport?.offsetLeft,offsetTop:viewport?.offsetTop,
+   };
+   const rect=anchor.getBoundingClientRect();
+   const size=taskAssociationPopoverPlacement(rect,bounds,undefined,'end');
+   const above=size.top<rect.top;
+   panel.style.width=size.width+'px';
+   panel.style.left=size.left+'px';
+   panel.style.maxHeight=size.maxHeight+'px';
+   panel.style.top=above?'auto':size.top+'px';
+   panel.style.bottom=above?(window.innerHeight-rect.top+6)+'px':'auto';
+  };
+  position();
+  panel.showPopover?.();
+  inputRef.current?.focus({preventScroll:true});
+  window.addEventListener('scroll',position,true);
+  window.addEventListener('resize',position);
+  viewport?.addEventListener('resize',position);
+  viewport?.addEventListener('scroll',position);
+  return ()=>{
+   window.removeEventListener('scroll',position,true);
+   window.removeEventListener('resize',position);
+   viewport?.removeEventListener('resize',position);
+   viewport?.removeEventListener('scroll',position);
+  };
+ },[floating,open]);
  const needle=recordNameKey(query);
  const matching=items.filter(item=>recordNameKey([item.name,item.detail??''].join(' '))
   .includes(needle));
@@ -54,14 +95,20 @@ export function UnifiedRecordPicker({kind,items,onLink,onCreate,
  return <div className="ss-unified-record-picker" ref={rootRef} data-ss-popover-open={open?"true":"false"}>
   <button type="button" ref={triggerRef}
    className="connections-record-add ss-unified-picker-trigger"
-   disabled={disabled||saving} aria-expanded={open} aria-haspopup="true"
-   onClick={()=>{setOpen(prev=>!prev);setError('');setQuery('');}}> 
-   {saving?'Saving…':open?'Cancel':triggerLabel??'+ Add '+kind}
+   disabled={disabled||saving} aria-expanded={open} aria-controls={open?panelId:undefined}
+   onPointerDown={floating&&!open?preserveTextFocusOnPointerDown:undefined}
+   onClick={()=>{setOpen(prev=>!prev);setError('');setQuery('');}}>
+   {saving?'Saving…':open&&!floating?'Cancel':triggerLabel??'+ Add '+kind}
   </button>
-  {open&&<div className="ss-unified-picker-panel" role="group"
+  {open&&<div className={'ss-unified-picker-panel'+(floating?' ss-unified-picker-floating':'')} role="group"
+    id={panelId} ref={panelRef} popover={floating?'manual':undefined}
+    onPointerDown={event=>{
+     if(floating&&document.activeElement===inputRef.current&&
+      event.target instanceof Element&&event.target.closest('button'))preserveTextFocusOnPointerDown(event);
+    }}
     aria-busy={saving} aria-label={'Add '+kind}>
    <input ref={inputRef} type="search" value={query} maxLength={180}
-     placeholder={'Search '+kind.toLowerCase()+' or enter a new name…'}
+     placeholder={floating?'Search or type a name…':'Search '+kind.toLowerCase()+' or enter a new name…'}
      aria-label={'Search or create '+kind} disabled={saving}
      onChange={e=>{setQuery(e.target.value);setError('');}}
      onKeyDown={e=>{

@@ -31,4 +31,11 @@ describe('Activity-related CRM search placement',()=>{
   expect(pos.top).toBeGreaterThan(130);
   expect(pos.maxHeight).toBe(180);
  });
+ it('right-aligns a wider relationship picker without crossing the visible left edge',()=>{
+  const viewport={width:390,height:720};
+  expect(taskAssociationPopoverPlacement(
+   {left:244,width:114,top:300,bottom:344},viewport,undefined,'end').left).toBe(128);
+  expect(taskAssociationPopoverPlacement(
+   {left:14,width:100,top:300,bottom:344},viewport,undefined,'end').left).toBe(8);
+ });
 });

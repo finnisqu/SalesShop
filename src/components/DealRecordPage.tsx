@@ -280,7 +280,7 @@ export function DealRecordPage({ dealId, onBack, backLabel }: { dealId: string; 
                   setNewCompanyName('');setDraft(previous=>({...previous,companyId:''}));
                 }}>Clear</button>}
             </div>
-            <UnifiedRecordPicker kind="Company" disabled={saving}
+            <UnifiedRecordPicker kind="Company" presentation="popover" disabled={saving}
               triggerLabel={draft.companyId||newCompanyName?'Change Company':'Search or add Company'}
               items={companies.filter(company=>
                 (!isOurOrgCompany(company)&&!isOurCompany(company))||

@@ -86,7 +86,7 @@ export function ExternalQuoteBackfillDialog({onClose,onRecorded,initialDealId,in
        {selected&&editable&&<button type="button" onClick={()=>selectDeal('')}
          aria-label="Clear selected Deal">Clear</button>}
       </div>
-      <UnifiedRecordPicker kind="Deal" disabled={!editable}
+      <UnifiedRecordPicker kind="Deal" presentation="popover" disabled={!editable}
        triggerLabel={selected?'Change Deal':'Search or create Deal'}
        items={deals.slice().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))
          .map(d=>({id:d.id,name:d.name,detail:[d.companyName,d.stage].filter(Boolean).join(' · ')}))}
@@ -101,7 +101,7 @@ export function ExternalQuoteBackfillDialog({onClose,onRecorded,initialDealId,in
          {(newCompanyId||newCompanyName)&&<button type="button"
           onClick={clearCompanyChoice} aria-label="Clear new Deal Company">Clear</button>}
         </div>
-        <UnifiedRecordPicker kind="Company" disabled={!editable}
+        <UnifiedRecordPicker kind="Company" presentation="popover" disabled={!editable}
          triggerLabel={newCompanyId||newCompanyName?'Change Company':'Search or create Company'}
          items={companies.filter(company=>!isOurOrgCompany(company))
           .slice().sort((a,b)=>a.name.localeCompare(b.name))

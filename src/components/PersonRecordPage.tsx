@@ -187,7 +187,7 @@ export function PersonRecordPage({ contactId, onBack, backLabel }: { contactId: 
                   setNewCompanyName('');setDraft(previous=>({...previous,companyId:''}));
                 }}>Clear</button>}
             </div>
-            <UnifiedRecordPicker kind="Company"
+            <UnifiedRecordPicker kind="Company" presentation="popover"
               triggerLabel={draft.companyId||newCompanyName?'Change Company':'Search or add Company'}
               items={companies.filter(item=>!isOurOrgCompany(item)||item.id===draft.companyId)
                 .slice().sort((a,b)=>a.name.localeCompare(b.name))

@@ -149,7 +149,7 @@ export function BoardQuickCreate({kind,onCreate,initialPipeline,hideLauncher=fal
                     {(companyId||newCompanyName)&&<button type="button" disabled={formLocked}
                       onClick={()=>{setCompanyId('');setNewCompanyName('');}}>Clear</button>}
                   </div>
-                  <UnifiedRecordPicker kind="Company" triggerLabel="Search or create Company"
+                  <UnifiedRecordPicker kind="Company" presentation="popover" triggerLabel="Search or create Company"
                     disabled={formLocked}
                     items={companies.filter(c=>!isOurOrgCompany(c)&&!isOurCompany(c))
                       .map(c=>({id:c.id,name:c.name,detail:c.aliases?.join(', ')}))}
@@ -167,7 +167,7 @@ export function BoardQuickCreate({kind,onCreate,initialPipeline,hideLauncher=fal
                       onClick={()=>setNewPeopleNames(names=>names.filter(n=>n!==name))}>
                       New · {name} ×</button>)}
                   </div>
-                  <UnifiedRecordPicker kind="Person" triggerLabel="Search or create Person"
+                  <UnifiedRecordPicker kind="Person" presentation="popover" triggerLabel="Search or create Person"
                     disabled={formLocked}
                     items={people.map(p=>({id:p.id,name:p.name,
                       detail:personIds.includes(p.id)?'Already selected':p.email||p.title}))}
