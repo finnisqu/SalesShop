@@ -1,0 +1,32 @@
+.ss-pdf-tools{display:grid;gap:12px;padding:12px 0;color:var(--ss-theme-ink)}
+.ss-pdf-tools p{margin:0;line-height:1.5}
+.ss-pdf-fieldset{min-width:0;display:grid;gap:12px;padding:12px;border:1px solid var(--ss-theme-border);border-radius:8px}
+.ss-pdf-fieldset legend{font-weight:700;padding:0 6px}
+.ss-pdf-fieldset label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ss-pdf-fieldset label small{flex-basis:100%}
+.ss-pdf-tools input,.ss-pdf-tools select,.ss-pdf-tools button{max-width:100%;min-width:0;font:inherit}
+.ss-pdf-tools button{padding:7px 11px;border:1px solid var(--ss-theme-border);border-radius:6px;background:var(--ss-theme-card);color:var(--ss-theme-ink);cursor:pointer}
+.ss-pdf-tools button[aria-pressed="true"]{background:var(--ss-theme-tint);box-shadow:inset 0 -2px var(--ss-theme-accent)}
+.ss-pdf-tools button:disabled{opacity:.5;cursor:default}
+.ss-pdf-modes,.ss-pdf-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ss-pdf-controls input[type="number"]{width:5em}
+.ss-pdf-files{display:grid;gap:5px;margin:0;padding-left:24px}
+.ss-pdf-files li span{overflow-wrap:anywhere;margin-right:8px}
+.ss-pdf-files li button{margin-right:4px}
+.ss-pdf-preview{min-width:0;overflow:auto;background:var(--ss-theme-base);border:1px solid var(--ss-theme-border);border-radius:8px;text-align:center;padding:10px}
+.ss-pdf-sheet{position:relative;max-width:100%;vertical-align:top;line-height:0}
+.ss-pdf-sheet canvas{display:block;max-width:100%;height:auto;background:white}
+.ss-pdf-selectable{cursor:crosshair;touch-action:none;user-select:none}
+.ss-pdf-region{position:absolute;box-sizing:border-box;pointer-events:none;border:2px dashed #2563eb;background:rgba(37,99,235,.15)}
+.ss-pdf-region-clean{border:0;background:transparent}
+.ss-pdf-region img{width:100%;height:100%;object-fit:contain;display:block}
+.ss-pdf-warning{border-left:3px solid #c28224;padding:8px 10px;overflow-wrap:anywhere}
+.ss-pdf-tools .ss-pdf-export{justify-self:start;font-weight:700;min-height:40px}
+.ss-pdf-tools .ss-pdf-check{align-items:flex-start}
+.ss-pdf-tools progress{max-width:100%}
+@media(max-width:760px){.ss-pdf-fieldset{padding:8px}.ss-pdf-tools button{min-height:40px}.ss-pdf-preview{padding:4px}}
+
+.ss-pdf-text-results{display:grid;gap:6px;max-height:340px;overflow:auto}
+.ss-pdf-text-results>div{display:flex;align-items:flex-start;gap:8px;padding:6px;border-bottom:1px solid var(--ss-theme-border)}
+.ss-pdf-text-results button{flex-shrink:0}
+.ss-pdf-text-results span{overflow-wrap:anywhere;white-space:pre-wrap;min-width:0}
