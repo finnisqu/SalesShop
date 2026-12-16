@@ -2,9 +2,9 @@ import {useId,useRef,useState} from 'react';
 import {useCrmStore} from '../store/crmStore';
 import type {TaskAssociation} from '../store/personalTaskStore';
 import {isOurOrgCompany} from '../services/ourOrganizationDirectory';
-import {companyRelationshipPatch,isInternalCrmAlias,type EditableCompanyRelationship} from '../services/companyRelationship';
+import {companyRelationshipPatch,isInternalCrmAlias} from '../services/companyRelationship';
 import {companyIdentityMatches,normalizeCompanyIdentity} from '../services/crmIdentity';
-import {DEAL_PIPELINES,normalizeDealPipeline,type DealPipeline} from '../types/crm';
+import {normalizeDealPipeline} from '../types/crm';
 import {validActionDate} from '../services/projectActions';
 import {recordEmailError} from './RecordFormFeedback';
 import {UnifiedRecordPicker} from './UnifiedRecordPicker';
@@ -12,7 +12,7 @@ import {recordNameKey} from '../services/recordNameKey';
 import {preserveTextFocusOnPointerDown} from '../lib/preserveTextFocus';
 import {Button} from '../design-system/components/Button';
 import {stageActivityCompanyName,resolveActivityCompanyStage} from '../services/activityCompanyStage351c';
-import '../activity-related-create.css';
+import {emptyRecordCreateDetails,RecordCreateDetailsFields,type RecordCreateDetails} from './RecordCreateDetails';
 
 import type {AssociationCreateRequest} from './TaskAssociationsField';
 type Kind=AssociationCreateRequest['kind'];
@@ -23,19 +23,13 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
 }){
  const [kind,setKind]=useState<Kind|null>(initialCreate?.kind??null);
  const [name,setName]=useState(initialCreate?.name??'');
- const [email,setEmail]=useState('');
- const [phone,setPhone]=useState('');
- const [title,setTitle]=useState('');
  const [companyId,setCompanyId]=useState('');
  const [stagedCompanyName,setStagedCompanyName]=useState('');
  const [createdCompanyId,setCreatedCompanyId]=useState<string|null>(null);
  const [error,setError]=useState('');
  const [more,setMore]=useState(false);
- const [dueDate,setDueDate]=useState('');
- const [pipeline,setPipeline]=useState<DealPipeline|''>('');
- const [nextAction,setNextAction]=useState('');
- const [relationship,setRelationship]=useState<EditableCompanyRelationship>('prospect');
- const [alias,setAlias]=useState('');
+ const [details,setDetails]=useState<RecordCreateDetails>({...emptyRecordCreateDetails,relationship:'prospect'});
+ const {dueDate,pipeline,nextAction,email,phone,title,relationship,alias}=details;
  const detailsId=useId();
  const pendingRef=useRef(false);
  const actionsRef=useRef<HTMLDivElement>(null);
@@ -55,9 +49,8 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
  const relinkDealCompany=useCrmStore(s=>s.relinkProjectCompany);
  const availableCompanies=companies.filter(c=>!isOurOrgCompany(c)).slice()
   .sort((a,b)=>a.name.localeCompare(b.name));
- const choose=(next:Kind)=>{setKind(next);setName('');setEmail('');setPhone('');
-  setTitle('');setCompanyId('');setStagedCompanyName('');setCreatedCompanyId(null);setError('');
-  setMore(false);setDueDate('');setPipeline('');setNextAction('');setRelationship('prospect');setAlias('');
+ const choose=(next:Kind)=>{setKind(next);setName('');setCompanyId('');setStagedCompanyName('');setCreatedCompanyId(null);setError('');
+  setMore(false);setDetails({...emptyRecordCreateDetails,relationship:'prospect'});
  };
  const createCompanyWhileLogging=(raw:string)=>{
   // The nested Company picker stages a name only. Closing the Activity
@@ -105,7 +98,7 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
     id=resolveCompany(clean,relationship==='partner'?'non-customer':'customer');
     if(!id)throw new Error('Could not create the company.');
     if(!existingIds.has(id))
-      updateCompany(id,companyRelationshipPatch({aliases:alternate?[alternate]:[]},relationship));
+      updateCompany(id,companyRelationshipPatch({aliases:alternate?[alternate]:[]},relationship||'prospect'));
     link={type:'company',id,label:'Company · '+clean};
    }else if(kind==='person'){
     const emailIssue=recordEmailError(email);
@@ -186,38 +179,8 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
       onClick={()=>setMore(value=>!value)}>
       More details <span aria-hidden="true">{more?'⌄':'⌃'}</span>
      </Button>
-     {more&&<div className="activity-related-details" id={detailsId} role="group"
-       aria-label={'Optional '+kind+' details'}>
-      {kind==='deal'&&<>
-       <label>Bid due date<input type="date" value={dueDate} disabled={disabled}
-        onChange={e=>setDueDate(e.target.value)}/></label>
-       <label>Pipeline<select value={pipeline} disabled={disabled}
-        onChange={e=>setPipeline(normalizeDealPipeline(e.target.value)??'')}>
-        <option value="">Unassigned</option>
-        {DEAL_PIPELINES.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}
-       </select></label>
-       <label className="activity-related-details-wide">Next action<input value={nextAction} maxLength={240}
-        placeholder="e.g. Send pricing to Aaron" disabled={disabled} onChange={e=>setNextAction(e.target.value)}/></label>
-       <small className="activity-related-details-wide">Setting a bid due date uses the Deal’s usual submission reminder.</small>
-      </>}
-      {kind==='person'&&<>
-       <label className="activity-related-details-wide">Title / role<input value={title} maxLength={120}
-        disabled={disabled} onChange={e=>setTitle(e.target.value)}/></label>
-       <label>Email<input type="email" value={email} maxLength={254} disabled={disabled}
-        onChange={e=>setEmail(e.target.value)}/></label>
-       <label>Phone<input type="tel" value={phone} maxLength={60} disabled={disabled}
-        onChange={e=>setPhone(e.target.value)}/></label>
-      </>}
-      {kind==='company'&&<>
-       <label>Relationship<select value={relationship} disabled={disabled}
-        onChange={e=>setRelationship(e.target.value as EditableCompanyRelationship)}>
-        <option value="prospect">Prospect</option><option value="customer">Customer</option>
-        <option value="partner">Partner / other</option>
-       </select></label>
-       <label>Alternate name<input value={alias} maxLength={180} disabled={disabled}
-        onChange={e=>setAlias(e.target.value)}/></label>
-      </>}
-     </div>}
+     {more&&<RecordCreateDetailsFields id={detailsId} kind={kind} value={details}
+       onChange={setDetails} disabled={disabled}/>}
      {error&&<p role="alert" className="activity-related-quick-error">{error}</p>}
      <Button variant="secondary" className="activity-related-quick-cancel" onPointerDown={preserveTextFocusOnPointerDown}
       onClick={close} disabled={disabled}>Cancel</Button>

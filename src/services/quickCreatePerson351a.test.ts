@@ -47,7 +47,7 @@ describe('Batch 351a — universal Person quick create and contextual linking',(
   const quick=src('components/QuickCreate.tsx');
   expect(quick).toContain("if(context?.kind==='company'){");
   expect(quick).toContain("companyId=context.id;");
-  expect(quick).toContain("createPerson({name:clean,companyId,source:'manual'})");
+  expect(quick).toMatch(/createPerson\(\{name:clean,companyId,source:'manual'(?:,|\})/);
   expect(quick).toContain('updateContact(personId,{companyId:context.id});');
   expect(quick).toContain('Linking an existing Person here changes their primary Company.');
  });
@@ -79,7 +79,7 @@ describe('Batch 351a — universal Person quick create and contextual linking',(
    .rejects.toThrow(/loading/);
   const quick=src('components/QuickCreate.tsx');
   const preflight=quick.indexOf('dealLinkScope=await readyDealLinks();');
-  const create=quick.indexOf("const personId=createPerson({name:clean,companyId,source:'manual'});");
+  const create=quick.search(/const personId=createPerson\(\{name:clean,companyId,source:'manual'(?:,|\})/);
   expect(preflight).toBeGreaterThan(0);
   expect(create).toBeGreaterThan(preflight);
   expect(quick).toContain("if(latest.scope!==scope||!latest.loaded)");

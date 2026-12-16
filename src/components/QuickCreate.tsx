@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import {useModalScrollLock} from '../lib/useModalScrollLock';
 import {useDismissibleLayer} from '../lib/useDismissibleLayer';
 import {MobileSheetHandle} from './MobileSheetHandle';
@@ -17,6 +17,13 @@ import type {TaskAssociation} from '../store/personalTaskStore';
 import {useDealPeopleStore,dealPeopleScope} from '../store/dealPeopleStore';
 import {setNotebookRelatedRecord} from '../services/notebookProjectContext';
 import {recordNameKey} from '../services/recordNameKey';
+import {emptyRecordCreateDetails,RecordCreateDetailsFields} from './RecordCreateDetails';
+import {companyIdentityMatches,normalizeCompanyIdentity} from '../services/crmIdentity';
+import {companyRelationshipPatch,isInternalCrmAlias} from '../services/companyRelationship';
+import {normalizeDealPipeline} from '../types/crm';
+import {validActionDate} from '../services/projectActions';
+import {recordEmailError} from './RecordFormFeedback';
+import {preserveTextFocusOnPointerDown} from '../lib/preserveTextFocus';
 
 export type RecordCreateContext={kind:'company'|'person'|'deal';id:string;name:string};
 type NamedCreateMode = 'project' | 'account' | 'person' | null;
@@ -44,6 +51,10 @@ export function QuickCreate({context,launcherLabel}:{context?:RecordCreateContex
   const [open, setOpen] = useState(false);
   const [namedMode, setNamedMode] = useState<NamedCreateMode>(null);
   const [name, setName] = useState('');
+  const [more,setMore]=useState(false);
+  const [details,setDetails]=useState(emptyRecordCreateDetails);
+  const detailsId=useId();
+  const resetDetails=()=>{setMore(false);setDetails(emptyRecordCreateDetails);};
   const [allowSameNamePerson,setAllowSameNamePerson]=useState(false);
   const [namedCreateError,setNamedCreateError]=useState('');
   const [pendingCreated,setPendingCreated]=useState<{id:string;kind:'project'|'account'|'person'}|null>(null);
@@ -78,6 +89,7 @@ export function QuickCreate({context,launcherLabel}:{context?:RecordCreateContex
     setOpen(false);
     setNamedMode(null);
     setName('');
+    resetDetails();
     setAllowSameNamePerson(false);
     setNamedCreateError('');
     setPendingCreated(null);
@@ -184,6 +196,12 @@ export function QuickCreate({context,launcherLabel}:{context?:RecordCreateContex
         const existing=useCrmStore.getState().contacts.find(person=>
           recordNameKey(person.name||person.email||'')===recordNameKey(clean));
         if(existing&&!allowSameNamePerson)throw new Error('This Person already exists. Open or link the existing Person below, or confirm that this is someone else.');
+        const emailIssue=recordEmailError(details.email);
+        if(emailIssue){setMore(true);throw new Error(emailIssue);}
+        if(details.email.trim()&&useCrmStore.getState().contacts.some(person=>
+          person.email?.toLowerCase()===details.email.trim().toLowerCase())){
+          setMore(true);throw new Error('That email already belongs to a Person. Open their existing record instead.');
+        }
         let companyId:string|undefined;
         let dealLinkScope:string|null=null;
         if(context?.kind==='company'){
@@ -196,7 +214,8 @@ export function QuickCreate({context,launcherLabel}:{context?:RecordCreateContex
           dealLinkScope=await readyDealLinks();
           companyId=deal.companyId;
         }
-        const personId=createPerson({name:clean,companyId,source:'manual'});
+        const personId=createPerson({name:clean,companyId,source:'manual',
+          email:details.email.trim()||undefined,phone:details.phone.trim()||undefined,title:details.title.trim()||undefined});
         if(!personId)throw new Error('Could not create Person. Check their name and retry.');
         createdId=personId;
         if(context?.kind==='deal'){
@@ -210,6 +229,7 @@ export function QuickCreate({context,launcherLabel}:{context?:RecordCreateContex
         return;
       }
       if(namedMode==='project'){
+        if(!validActionDate(details.dueDate)){setMore(true);throw new Error('Enter a valid bid due date.');}
         // A contextual Deal started from a Person must not appear linked
         // until the shared Deal-Person row is available and acknowledged.
         // Preload the store before creating anything to avoid orphan Deals.
@@ -226,7 +246,9 @@ export function QuickCreate({context,launcherLabel}:{context?:RecordCreateContex
           if(latest.scope!==personLinkScope||!latest.loaded)
             throw new Error(latest.error||'Deal contacts are unavailable. Retry after they load.');
         }
-        const projectId=createProject(clean);
+        const projectId=createProject(clean,'Discovery',{
+          dueDate:details.dueDate,pipeline:normalizeDealPipeline(details.pipeline),nextAction:details.nextAction,
+        });
         if(!projectId)throw new Error('Could not create the Deal. Check its name and try again.');
         createdId=projectId;
         if(context?.kind==='company')setProjectCompany(projectId,context.id);
@@ -247,9 +269,27 @@ export function QuickCreate({context,launcherLabel}:{context?:RecordCreateContex
         openProject(projectId);
         return;
       }
-      const companyId=resolveCompany(clean,'customer');
+      const crm=useCrmStore.getState();
+      const alternate=details.alias.trim();
+      const hasDetails=Boolean(alternate||details.relationship);
+      // Existing Account links still work as before. Details on this create
+      // form must never silently overwrite an existing Company.
+      if(hasDetails&&companyIdentityMatches(crm.companies,clean).length){
+        setMore(true);throw new Error('This Company already exists. Open it to edit its details.');
+      }
+      if(alternate&&(isInternalCrmAlias(alternate.toLowerCase())||
+          !normalizeCompanyIdentity(alternate)||companyIdentityMatches(crm.companies,alternate).length)){
+        setMore(true);throw new Error('Enter an alternate name not already attached to a Company.');
+      }
+      const companyId=resolveCompany(clean,details.relationship==='partner'?'non-customer':'customer');
       if(!companyId)throw new Error('Could not create the Account. Check its name and try again.');
       createdId=companyId;
+      if(hasDetails){
+        const aliases=alternate?[alternate]:[];
+        crm.updateCompany(companyId,details.relationship
+          ?companyRelationshipPatch({aliases},details.relationship)
+          :{aliases});
+      }
       if(context?.kind==='person')updateContact(context.id,{companyId});
       if(context?.kind==='deal')setProjectCompany(context.id,companyId);
       namedCreatePending.current=false;
@@ -279,7 +319,7 @@ export function QuickCreate({context,launcherLabel}:{context?:RecordCreateContex
         </header>
 
         {namedMode ? (
-          <form className="quick-create-name-form ss-mobile-sheet-body" onSubmit={event=>{void submitNamedCreate(event);}}>
+          <form className="quick-create-name-form ss-mobile-sheet-body" noValidate onSubmit={event=>{void submitNamedCreate(event);}}>
             <label>
               <span>{namedMode === 'project' ? 'Deal name' : namedMode==='person'?'Person name':'Account / company name'}</span>
               <input autoFocus={typeof window!=='undefined'&&window.matchMedia('(min-width:761px)').matches}
@@ -312,10 +352,21 @@ export function QuickCreate({context,launcherLabel}:{context?:RecordCreateContex
                This is a different Person with the same name. Create a separate record.
               </label>
              </div>}
-            {namedCreateError&&<p className="quick-create-error" role="alert">{namedCreateError}</p>}
-            <div>
-              <button type="button" className="quick-create-secondary"
-                onClick={() => pendingCreated?close():(setNamedMode(null),setName(''),setAllowSameNamePerson(false),setNamedCreateError(''))}
+            <div className="quick-create-name-actions">
+              {!pendingCreated&&<>
+                <button type="button" className="quick-create-secondary quick-create-more"
+                  aria-expanded={more} aria-controls={more?detailsId:undefined}
+                  disabled={namedCreateSaving} onPointerDown={preserveTextFocusOnPointerDown}
+                  onClick={()=>setMore(value=>!value)}>
+                  More details <span aria-hidden="true">{more?'⌄':'⌃'}</span>
+                </button>
+                {more&&<RecordCreateDetailsFields id={detailsId}
+                  kind={namedMode==='project'?'deal':namedMode==='account'?'company':'person'}
+                  value={details} onChange={setDetails} disabled={namedCreateSaving} allowUnclassified/>}
+              </>}
+              {namedCreateError&&<p className="quick-create-error" role="alert">{namedCreateError}</p>}
+              <button type="button" className="quick-create-secondary quick-create-back"
+                onClick={() => pendingCreated?close():(setNamedMode(null),setName(''),resetDetails(),setAllowSameNamePerson(false),setNamedCreateError(''))}
                 disabled={namedCreateSaving}>
                 {pendingCreated?'Close':'Back'}
               </button>
