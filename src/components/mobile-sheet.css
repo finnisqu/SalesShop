@@ -148,3 +148,13 @@
   min-height:44px;
  }
 }
+
+/* iOS Chrome can leave a browser-owned accessory strip below VisualViewport.
+   Paint through that strip without expanding the interactive sheet or moving
+   its actions into native keyboard controls. The browser clips the paint at
+   the real web-content boundary; the shadow does not receive pointer events. */
+@media(max-width:760px), (orientation:landscape) and (max-height:520px) and (pointer:coarse){
+ :root[data-sales-theme][data-ss-mobile-keyboard="open"] .ss-mobile-sheet-backdrop:has(>.ss-mobile-sheet:focus-within){
+  box-shadow:0 96px 0 0 var(--ss-theme-card,#fffaf0);
+ }
+}
