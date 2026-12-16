@@ -160,18 +160,14 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
     <label>{kind==='person'?'Full name':kind==='deal'?'Deal name':'Company name'}
      <input autoFocus value={name} maxLength={180} disabled={disabled}
       onChange={e=>setName(e.target.value)}/></label>
-    {kind!=='company'&&<div className="activity-related-company-picker" data-company-selected={Boolean(companyId||stagedCompanyName)} role="group"
+    {kind!=='company'&&<div className="activity-related-company-picker" role="group"
       aria-label="Company for new record">
       <strong>Company (optional)</strong>
-      <div className="ss-record-association-current">
-       <span>{stagedCompanyName?'New Company (not yet saved) · '+stagedCompanyName:companyId
-         ?availableCompanies.find(c=>c.id===companyId)?.name??'Selected company'
-         :'Unassigned'}</span>
-       {(companyId||stagedCompanyName)&&<button type="button" disabled={disabled}
-        onClick={()=>{setCompanyId('');setStagedCompanyName('');setCreatedCompanyId(null);}}>Clear</button>}
-      </div>
-      <UnifiedRecordPicker kind="Company" presentation="popover" disabled={disabled}
-       triggerLabel={companyId||stagedCompanyName?'Change company':'Find company'}
+      <UnifiedRecordPicker kind="Company" disabled={disabled}
+       field={{label:'Company (optional)',selected:stagedCompanyName
+         ?stagedCompanyName
+         :companyId?availableCompanies.find(c=>c.id===companyId)?.name??'Selected company':undefined,
+        onClear:()=>{setCompanyId('');setStagedCompanyName('');setCreatedCompanyId(null);}}}
        items={availableCompanies.map(c=>({id:c.id,name:c.name}))}
        onLink={id=>{setCompanyId(id);setStagedCompanyName('');setCreatedCompanyId(null);}}
        onCreate={createCompanyWhileLogging}

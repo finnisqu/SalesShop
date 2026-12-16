@@ -44,27 +44,8 @@
  outline:2px solid var(--ss-focus,var(--ss-theme-accent));outline-offset:2px;
 }
 .activity-related-quick-error{grid-area:error;margin:0 0 8px;color:var(--ss-danger,#b34343);font-size:11px}
-.activity-related-company-picker{
- display:grid;align-content:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;min-width:0;
-}
-.activity-related-quick-fields[data-create-kind=person] .activity-related-company-picker{grid-column:1/-1}
-.activity-related-company-picker>:is(strong,small),
-.activity-related-company-picker[data-company-selected=true]>:is(.ss-record-association-current,.ss-unified-record-picker){
- grid-column:1/-1;
-}
-.activity-related-company-picker>.ss-record-association-current{
- min-height:36px;box-sizing:border-box;padding-block:5px;background:var(--ss-theme-card);
-}
+.activity-related-company-picker{display:grid;align-content:start;gap:6px;min-width:0}
 .activity-related-company-picker .ss-unified-record-picker{margin:0}
-.activity-related-company-picker .ss-unified-picker-trigger{
- min-height:36px;margin:0;padding:5px 8px;white-space:normal;
- border:1px solid var(--ss-theme-border);border-radius:7px;
- background:var(--ss-theme-card);color:var(--ss-theme-ink);
- font:700 12px/1.3 var(--ss-font-body,system-ui,sans-serif);cursor:pointer;
-}
-.activity-related-company-picker .ss-unified-picker-trigger[aria-expanded=true]{
- border-color:var(--ss-theme-accent);background:var(--ss-theme-tint);
-}
 .activity-related-company-picker .ss-unified-picker-panel{padding:8px}
 .activity-related-company-created{
  color:var(--ss-theme-muted);font:500 11px/1.4 var(--ss-font-body,system-ui,sans-serif);
@@ -75,11 +56,8 @@
  .activity-related-quick-actions>button{padding-inline:5px}
  .activity-related-quick-fields{grid-template-columns:minmax(0,1fr)}
  .activity-related-quick-fields>label>input{font-size:16px;height:44px}
- .activity-related-quick-actions button,.activity-related-quick-buttons button,
- .activity-related-company-picker>.ss-record-association-current,
- .activity-related-company-picker .ss-unified-picker-trigger{min-height:44px}
+ .activity-related-quick-actions button,.activity-related-quick-buttons button{min-height:44px}
 }
-@media(max-width:350px){.activity-related-company-picker{grid-template-columns:minmax(0,1fr)}}
 
 .activity-related-details{
  grid-area:details;display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));

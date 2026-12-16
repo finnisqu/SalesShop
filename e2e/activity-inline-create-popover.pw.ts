@@ -8,11 +8,13 @@ async function localHome(page:Page){
 }
 
 async function expectCompanyPopover(page:Page,container:Locator){
- const trigger=container.getByRole('button',{name:/^(Find company|Search or create Company)$/i});
+ const direct=container.getByRole('searchbox',{name:'Company (optional)',exact:true});
+ const field=await direct.isVisible();
+ const trigger=field?direct:container.getByRole('button',{name:'Search or create Company',exact:true});
  const before=await container.boundingBox();
  await trigger.click();
  const panel=container.getByRole('group',{name:'Add Company',exact:true});
- const input=panel.getByRole('searchbox',{name:'Search or create Company'});
+ const input=field?direct:panel.getByRole('searchbox',{name:'Search or create Company'});
  await expect(input).toBeFocused();
  await expect(panel).toHaveCSS('position','fixed');
  expect(await panel.evaluate(node=>node.matches(':popover-open'))).toBe(true);
@@ -49,7 +51,7 @@ test('Log Activity keeps deal and person fields still when company search opens'
  await trigger.click();
  await input.fill('Synthetic Candidate Company');
  await panel.getByRole('button',{name:/Create New Company/}).click();
- await expect(company.getByText('New Company (not yet saved) · Synthetic Candidate Company')).toBeVisible();
+ await expect(company.getByRole('searchbox',{name:'Company (optional)',exact:true})).toHaveValue('Synthetic Candidate Company');
  await cancel.click();
  await expect(deal).toHaveCount(0);
  await expect(activity.getByRole('combobox',{name:'Search related records'})).toBeFocused();

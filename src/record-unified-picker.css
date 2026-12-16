@@ -96,3 +96,32 @@
 .ss-unified-picker-floating :is(.ss-unified-picker-create,.ss-unified-picker-help){
  overflow-wrap:anywhere;
 }
+
+/* Opt-in direct field: selection and the edit affordance share one control. */
+.ss-unified-picker-field{
+ display:flex;align-items:center;min-width:0;min-height:36px;
+ border:1px solid var(--ss-theme-border);border-radius:7px;background:var(--ss-theme-card)
+}
+.ss-unified-picker-field:focus-within{border-color:var(--ss-theme-accent)}
+.ss-unified-picker-field .ss-unified-picker-search-field{
+ box-sizing:border-box;min-width:0;flex:1;width:100%;padding:6px 8px;min-height:34px;
+ border:0;border-radius:6px;background:transparent;color:var(--ss-theme-ink);
+ font:500 12px/1.3 var(--ss-font-body,system-ui,sans-serif);
+}
+.ss-unified-picker-field .ss-unified-picker-search-field:read-only{cursor:pointer}
+.ss-unified-picker-field .ss-unified-picker-pencil{
+ flex:none;display:grid;place-items:center;width:33px;height:33px;margin:0;
+ padding:0;border:0;border-radius:6px;background:transparent;color:var(--ss-theme-accent);cursor:pointer
+}
+.ss-unified-picker-clear{
+ align-self:flex-start;border:0;border-radius:6px;background:transparent;color:var(--ss-theme-ink);
+ padding:5px 7px;min-height:32px;font-size:11px;cursor:pointer
+}
+.ss-unified-picker-field .ss-unified-picker-pencil:hover,.ss-unified-picker-clear:hover{
+ background:var(--ss-theme-tint)
+}
+@media(max-width:760px){
+ .ss-unified-picker-field,.ss-unified-picker-field .ss-unified-picker-search-field{min-height:44px}
+ .ss-unified-picker-field .ss-unified-picker-search-field{font-size:16px}
+ .ss-unified-picker-field .ss-unified-picker-pencil,.ss-unified-picker-clear{min-width:44px;min-height:44px}
+}
