@@ -1,6 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 import type {Project} from '../types/crm';
 import {useCrmStore} from './crmStore';
+import {localCrmRepository} from '../data/crmRepository';
 
 vi.mock('../data/crmRepository',()=>({
   localCrmRepository:{load:vi.fn(()=>null),save:vi.fn()},
@@ -79,5 +80,34 @@ describe('CRM Deal inline and partial edit data integrity',()=>{
     useCrmStore.getState().updateProject('missing-deal',{companyName:'New contractor'});
     expect(useCrmStore.getState().companies).toHaveLength(0);
     expect(useCrmStore.getState().projects).toHaveLength(1);
+  });
+
+  it('persists an initial bid date once and preserves it when the date moves',()=>{
+    const save=vi.mocked(localCrmRepository.save);
+    save.mockClear();
+    const store=useCrmStore.getState();
+    const id=store.createProject('Sunscapes fixture','Discovery',{
+      dueDate:'2026-12-29',pipeline:'commercial',nextAction:'  Send pricing  ',
+    })!;
+    const saved=useCrmStore.getState().projects.find(row=>row.id===id)!;
+    expect(saved).toMatchObject({dueDate:'2026-12-29',originalDueDate:'2026-12-29',
+      dueDateResponsibility:'neutral',pipeline:'commercial',nextAction:'Send pricing'});
+    expect(saved.dueDateHistory).toBeUndefined();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][0].projects).toContainEqual(saved);
+    store.updateProject(id,{dueDate:'2026-12-30'});
+    expect(useCrmStore.getState().projects.find(row=>row.id===id)).toMatchObject({
+      dueDate:'2026-12-30',originalDueDate:'2026-12-29',
+      dueDateHistory:[{from:'2026-12-29',to:'2026-12-30'}]});
+  });
+
+  it('rejects an impossible calendar date before creating a Deal, Company or activity',()=>{
+    const save=vi.mocked(localCrmRepository.save);
+    save.mockClear();
+    expect(()=>useCrmStore.getState().createProject('Invalid fixture','Discovery',{
+      companyName:'Should not be created',dueDate:'2026-02-29',
+    })).toThrow('Enter a valid bid due date.');
+    expect(save).not.toHaveBeenCalled();
+    expect(useCrmStore.getState()).toMatchObject({companies:[],activities:[],projects:[startingDeal]});
   });
 });

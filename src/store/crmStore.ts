@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { localCrmRepository } from '../data/crmRepository';
 import { supabase } from '../lib/supabase';
 import { applyProjectStageTransition } from '../services/boardIntegrity';
+import {validActionDate} from '../services/projectActions';
 import {confirmedExternalQuoteDeal} from '../services/externalQuoteDealConfirmation';
 import {reconcileExternalQuoteDealAfterAck} from '../services/externalQuoteDealReconcile';
 import {
@@ -486,6 +487,8 @@ export const useCrmStore = create<CrmState>((set, get) => ({
   createProject: (name, stage = 'Discovery', details = {}) => {
     const cleanName = name.trim();
     if (!cleanName) return null;
+    const dueDate=details.dueDate?.trim();
+    if(dueDate&&!validActionDate(dueDate))throw new Error('Enter a valid bid due date.');
     const timestamp = now();
     const ensured = ensureCompany(get().companies, details.companyName, timestamp);
     const project: Project = {
@@ -495,6 +498,8 @@ export const useCrmStore = create<CrmState>((set, get) => ({
       companyName: ensured.companyName,
       stage,
       pipeline: details.pipeline,
+      ...(dueDate?{dueDate,originalDueDate:dueDate,dueDateResponsibility:'neutral' as const}:{}),
+      nextAction:details.nextAction?.trim()||undefined,
       // Newly created Deals are mine by default; reassignment remains explicit.
       assignedUserId:useAuthStore.getState().mode==='cloud'
         ?(details.assignedUserId===undefined?useAuthStore.getState().user?.id:

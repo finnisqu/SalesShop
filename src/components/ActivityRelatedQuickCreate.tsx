@@ -1,8 +1,11 @@
-import {useRef,useState} from 'react';
+import {useId,useRef,useState} from 'react';
 import {useCrmStore} from '../store/crmStore';
 import type {TaskAssociation} from '../store/personalTaskStore';
 import {isOurOrgCompany} from '../services/ourOrganizationDirectory';
-import {companyRelationshipPatch} from '../services/companyRelationship';
+import {companyRelationshipPatch,isInternalCrmAlias,type EditableCompanyRelationship} from '../services/companyRelationship';
+import {companyIdentityMatches,normalizeCompanyIdentity} from '../services/crmIdentity';
+import {DEAL_PIPELINES,normalizeDealPipeline,type DealPipeline} from '../types/crm';
+import {validActionDate} from '../services/projectActions';
 import {recordEmailError} from './RecordFormFeedback';
 import {UnifiedRecordPicker} from './UnifiedRecordPicker';
 import {recordNameKey} from '../services/recordNameKey';
@@ -25,6 +28,13 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
  const [stagedCompanyName,setStagedCompanyName]=useState('');
  const [createdCompanyId,setCreatedCompanyId]=useState<string|null>(null);
  const [error,setError]=useState('');
+ const [more,setMore]=useState(false);
+ const [dueDate,setDueDate]=useState('');
+ const [pipeline,setPipeline]=useState<DealPipeline|''>('');
+ const [nextAction,setNextAction]=useState('');
+ const [relationship,setRelationship]=useState<EditableCompanyRelationship>('prospect');
+ const [alias,setAlias]=useState('');
+ const detailsId=useId();
  const pendingRef=useRef(false);
  const actionsRef=useRef<HTMLDivElement>(null);
  const close=()=>{
@@ -43,7 +53,9 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
  const availableCompanies=companies.filter(c=>!isOurOrgCompany(c)).slice()
   .sort((a,b)=>a.name.localeCompare(b.name));
  const choose=(next:Kind)=>{setKind(next);setName('');setEmail('');setPhone('');
-  setTitle('');setCompanyId('');setStagedCompanyName('');setCreatedCompanyId(null);setError('');};
+  setTitle('');setCompanyId('');setStagedCompanyName('');setCreatedCompanyId(null);setError('');
+  setMore(false);setDueDate('');setPipeline('');setNextAction('');setRelationship('prospect');setAlias('');
+ };
  const createCompanyWhileLogging=(raw:string)=>{
   // The nested Company picker stages a name only. Closing the Activity
   // form or switching record type must not leave an unused Company behind.
@@ -77,18 +89,24 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
    let id:string|undefined|null;
    let link:TaskAssociation;
    if(kind==='company'){
-    if(companies.some(c=>recordNameKey(c.name)===recordNameKey(clean))){
+    const existing=useCrmStore.getState().companies;
+    if(existing.some(c=>recordNameKey(c.name)===recordNameKey(clean))||companyIdentityMatches(existing,clean).length){
      setError('That company already exists. Find and link it above.');return;
     }
-    const existingIds=new Set(useCrmStore.getState().companies.map(c=>c.id));
-    id=resolveCompany(clean,'customer');
+    const alternate=alias.trim();
+    if(alternate&&(isInternalCrmAlias(alternate.toLowerCase())||
+        !normalizeCompanyIdentity(alternate)||companyIdentityMatches(existing,alternate).length)){
+     setMore(true);setError('Enter an alternate name not already attached to a Company.');return;
+    }
+    const existingIds=new Set(existing.map(c=>c.id));
+    id=resolveCompany(clean,relationship==='partner'?'non-customer':'customer');
     if(!id)throw new Error('Could not create the company.');
     if(!existingIds.has(id))
-      updateCompany(id,companyRelationshipPatch({aliases:[]},'prospect'));
+      updateCompany(id,companyRelationshipPatch({aliases:alternate?[alternate]:[]},relationship));
     link={type:'company',id,label:'Company · '+clean};
    }else if(kind==='person'){
     const emailIssue=recordEmailError(email);
-    if(emailIssue){setError(emailIssue);return;}
+    if(emailIssue){setMore(true);setError(emailIssue);return;}
     if(people.some(p=>(email.trim()&&p.email?.toLowerCase()===email.trim().toLowerCase())||
       (recordNameKey(p.name)===recordNameKey(clean)&&!stagedCompanyName&&
        (p.companyId??'')===companyId))){
@@ -100,12 +118,13 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
     if(!id)throw new Error('Could not create the person.');
     link={type:'contact',id,label:'Person · '+clean};
    }else{
+    if(!validActionDate(dueDate)){setMore(true);setError('Enter a valid bid due date.');return;}
     if(deals.some(d=>recordNameKey(d.name)===recordNameKey(clean)&&
       (d.companyId??'')===companyId)){
      setError('That Deal already exists. Find and link it above.');return;
     }
     const resolvedCompanyId=resolveSelectedCompany();
-    id=createDeal(clean,'Discovery');
+    id=createDeal(clean,'Discovery',{dueDate,pipeline:normalizeDealPipeline(pipeline),nextAction});
     if(!id)throw new Error('Could not create the Deal.');
     if(resolvedCompanyId)relinkDealCompany(id,resolvedCompanyId);
     link={type:'project',id,label:'Deal · '+clean};
@@ -128,20 +147,13 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
     onKeyDown={event=>{
       if(event.key==='Enter'&&event.target instanceof HTMLInputElement&&
          !event.target.closest('.ss-unified-record-picker')){
-        event.preventDefault();event.stopPropagation();submit();
+        event.preventDefault();event.stopPropagation();
+        if(event.target.type!=='date')submit();
       }
     }}>
     <label>{kind==='person'?'Full name':kind==='deal'?'Deal name':'Company name'}
      <input autoFocus value={name} maxLength={180} disabled={disabled}
       onChange={e=>setName(e.target.value)}/></label>
-    {kind==='person'&&<>
-      <label>Title / role (optional)<input value={title} maxLength={120} disabled={disabled}
-       onChange={e=>setTitle(e.target.value)}/></label>
-      <label>Email (optional)<input type="email" value={email} disabled={disabled}
-       onChange={e=>setEmail(e.target.value)}/></label>
-      <label>Phone (optional)<input type="tel" value={phone} disabled={disabled}
-       onChange={e=>setPhone(e.target.value)}/></label>
-    </>}
     {kind!=='company'&&<div className="activity-related-company-picker" data-company-selected={Boolean(companyId||stagedCompanyName)} role="group"
       aria-label="Company for new record">
       <strong>Company (optional)</strong>
@@ -165,6 +177,46 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
         Company saved. If the {kind} could not be created, retrying uses this Company.
        </small>}
      </div>}
+    <div className="activity-related-optional">
+     <Button size="compact" variant="secondary" className="activity-related-more"
+      aria-expanded={more} aria-controls={more?detailsId:undefined}
+      onPointerDown={preserveTextFocusOnPointerDown} disabled={disabled}
+      onClick={()=>setMore(value=>!value)}>
+      More details <span aria-hidden="true">{more?'⌃':'⌄'}</span>
+     </Button>
+     {more&&<div className="activity-related-details" id={detailsId} role="group"
+       aria-label={'Optional '+kind+' details'}>
+      {kind==='deal'&&<>
+       <label>Bid due date<input type="date" value={dueDate} disabled={disabled}
+        onChange={e=>setDueDate(e.target.value)}/></label>
+       <label>Pipeline<select value={pipeline} disabled={disabled}
+        onChange={e=>setPipeline(normalizeDealPipeline(e.target.value)??'')}>
+        <option value="">Unassigned</option>
+        {DEAL_PIPELINES.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}
+       </select></label>
+       <label className="activity-related-details-wide">Next action<input value={nextAction} maxLength={240}
+        placeholder="e.g. Send pricing to Aaron" disabled={disabled} onChange={e=>setNextAction(e.target.value)}/></label>
+       <small className="activity-related-details-wide">Setting a bid due date uses the Deal’s usual submission reminder.</small>
+      </>}
+      {kind==='person'&&<>
+       <label className="activity-related-details-wide">Title / role<input value={title} maxLength={120}
+        disabled={disabled} onChange={e=>setTitle(e.target.value)}/></label>
+       <label>Email<input type="email" value={email} maxLength={254} disabled={disabled}
+        onChange={e=>setEmail(e.target.value)}/></label>
+       <label>Phone<input type="tel" value={phone} maxLength={60} disabled={disabled}
+        onChange={e=>setPhone(e.target.value)}/></label>
+      </>}
+      {kind==='company'&&<>
+       <label>Relationship<select value={relationship} disabled={disabled}
+        onChange={e=>setRelationship(e.target.value as EditableCompanyRelationship)}>
+        <option value="prospect">Prospect</option><option value="customer">Customer</option>
+        <option value="partner">Partner / other</option>
+       </select></label>
+       <label>Alternate name<input value={alias} maxLength={180} disabled={disabled}
+        onChange={e=>setAlias(e.target.value)}/></label>
+      </>}
+     </div>}
+    </div>
     {error&&<p role="alert" className="activity-related-quick-error">{error}</p>}
     <div className="activity-related-quick-buttons">
      <Button variant="secondary" onPointerDown={preserveTextFocusOnPointerDown}

@@ -191,6 +191,8 @@ export interface CrmDocument {
 export interface CreateProjectDetails {
   companyName?: string;
   pipeline?: DealPipeline;
+  dueDate?: string;
+  nextAction?: string;
   amount?: number;
   /** New Deal owner; undefined inherits the creator, empty string means unassigned. */
   assignedUserId?: string;
