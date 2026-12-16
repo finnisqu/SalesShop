@@ -1268,15 +1268,25 @@
  }
 }
 
-/* Log Activity keeps General and the explicit methods visible without tall tiles. */
+/* Six full-size method tiles on desktop; two rows on narrow screens. */
 .sales-activity-dialog .sales-activity-methods{grid-template-columns:repeat(6,minmax(0,1fr))}
-.sales-activity-dialog .sales-activity-methods button{
- display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px;
- min-height:38px;padding:4px;font-size:11px;line-height:1.2;
-}
-.sales-activity-dialog .sales-activity-method-icon{height:auto}
-.sales-activity-dialog .sales-activity-method-icon svg{width:14px;height:14px}
 @media(max-width:520px){
  .sales-activity-dialog .sales-activity-methods{grid-template-columns:repeat(3,minmax(0,1fr))}
- .sales-activity-dialog .sales-activity-methods button{min-height:44px}
+}
+
+.sales-activity-linked-edit{display:grid;gap:8px;min-width:0}
+.sales-activity-linked-edit-toggle{justify-self:start}
+.sales-activity-linked-edit-fields{display:grid;gap:8px;padding:10px;
+ border:1px solid var(--ss-theme-border);border-radius:9px;background:var(--ss-theme-base)}
+.sales-activity-linked-edit-fields>label{display:grid;gap:4px;min-width:0;
+ font-size:12px;font-weight:700}
+.sales-activity-linked-edit-fields select{width:100%;min-width:0;min-height:38px;
+ padding:6px 8px;border:1px solid var(--ss-theme-border);border-radius:8px;
+ color:var(--ss-theme-ink);background:var(--ss-theme-card);font:inherit}
+.sales-activity-linked-edit-fields>small,.sales-activity-linked-edit>small{
+ color:var(--ss-theme-muted);font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+.sales-activity-linked-edit-fields .sales-activity-linked-edit-actions{
+ display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+@media(max-width:760px){
+ .sales-activity-linked-edit-toggle,.sales-activity-linked-edit-actions button{min-height:44px}
 }

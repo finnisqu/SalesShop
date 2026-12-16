@@ -6,6 +6,7 @@ import {useAuthStore} from '../store/authStore';
 import {useRolePerspectiveStore} from '../store/rolePerspectiveStore';
 import {canEditTeamArea} from '../services/teamDepartments';
 import {ActivityRelatedQuickCreate} from './ActivityRelatedQuickCreate';
+import {ActivityLinkedDealEdit} from './ActivityLinkedDealEdit';
 import {isOurOrgCompany} from '../services/ourOrganizationDirectory';
 import {TaskAssociationsField,type AssociationCreateRequest} from './TaskAssociationsField';
 import {PreviewPanelHeading,PreviewPanelClose,PreviewPanelActions} from './PreviewPanelChrome';
@@ -319,10 +320,12 @@ function ActivityLauncherInner({label='Log Activity',compact=false,tile=false,he
       onChange={e=>setOccurred(e.target.value)} required/></label>
       {!loggedPendingActivity&&<>
        <TaskAssociationsField options={options} value={links} onChange={addLinks}
-        verifiedTypes={verifiedTypes} onCreateRequest={!saving&&crmHydrated&&!createRequest?setCreateRequest:undefined}/>
+        hideTypeFilter verifiedTypes={verifiedTypes} onCreateRequest={!saving&&crmHydrated&&!createRequest?setCreateRequest:undefined}/>
        {createRequest&&<ActivityRelatedQuickCreate disabled={saving}
         key={JSON.stringify(createRequest)} initialCreate={createRequest} onDismiss={closeCreator}
         onCreated={link=>addLinks([...links,link])}/>}
+       {crmHydrated&&(mode==='local'||Boolean(orgId&&currentUser))&&!createRequest&&
+        <ActivityLinkedDealEdit projects={projects} links={links} disabled={saving}/>}
       </>}
       {loggedPendingActivity&&<p className="sales-activity-note">
        Related records and the interaction are already saved. Complete or skip the pending follow-up below.
