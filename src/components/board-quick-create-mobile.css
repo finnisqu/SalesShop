@@ -49,7 +49,7 @@
  }
  :root[data-sales-theme] .board-create-sheet>footer{
   box-sizing:border-box;
-  display:flex;align-items:center;justify-content:flex-end;
+  display:flex;align-items:stretch;justify-content:flex-end;
   flex:0 0 auto;gap:8px;
   background:var(--ss-theme-card);
   margin:0;border-top:1px solid var(--ss-theme-border);

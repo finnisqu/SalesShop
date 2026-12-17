@@ -29,8 +29,9 @@ describe('SalesShop streamlined workspace contract',()=>{
  it('keeps Companies, People and Deals creation inside modal sheets',()=>{
   expect(connections).toContain('createPortal(');
   expect(connections).toContain('connections-create-dialog');
-  for(const p of ['addCompany','addPerson'])
-   expect(connections).toContain('onSubmit={'+p+'}');
+  expect(connections).toContain('onSubmit={companyCreating?addCompany:addPerson}');
+  expect(connections).toContain('connections-create-dialog ss-mobile-sheet');
+  expect(connections).toContain('connections-create-actions ss-mobile-sheet-actions');
   expect(connections).toContain('aria-modal="true"');
   expect(connections).toContain('<BoardQuickCreate kind="Deal"');
   expect(src('src/components/BoardQuickCreate.tsx')).toContain('role="dialog" aria-modal="true"');

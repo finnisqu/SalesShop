@@ -3,6 +3,8 @@ import {createPortal} from 'react-dom';
 import {WorkspaceLoadingState} from './WorkspaceLoadingState';
 import { CompanyRecordPage } from './CompanyRecordPage';
 import {Board,createDealFromQuickCreate} from './Board';
+import {MobileSheetHandle} from './MobileSheetHandle';
+import {UnifiedRecordPicker} from './UnifiedRecordPicker';
 import {BoardQuickCreate} from './BoardQuickCreate';
 import {scopedStorageKey} from '../lib/developerPlayground';
 import {useWorktableDirectoryState} from './useWorktableDirectoryState';
@@ -558,9 +560,11 @@ export function Connections() {
 
   const closeNewRecord=()=>{
     setCompanyCreating(false);setPersonCreating(false);
+    setNewCompany('');setNewCompanyRelationship('prospect');
+    setNewPerson('');setNewPersonEmail('');setNewPersonCompany('');
   };
   const isCreateOpen=companyCreating||personCreating;
-  const newRecordRef=useDismissibleLayer<HTMLElement>(isCreateOpen,closeNewRecord);
+  const newRecordRef=useDismissibleLayer<HTMLFormElement>(isCreateOpen,closeNewRecord);
   useModalScrollLock(isCreateOpen);
   // A Company → Deal → Person journey should return to its immediate related
   // record. Direct navigation and records opened from a directory still use
@@ -992,38 +996,46 @@ export function Connections() {
         onClose={()=>setPreview(null)} onSelect={setPreview}
         onGoToQuotePage={openQuoteMetadata}/>}
       {(companyCreating||personCreating)&&createPortal(
-        <div className="connections-create-backdrop" onPointerDown={event=>{
+        <div className="connections-create-backdrop ss-mobile-sheet-backdrop" onPointerDown={event=>{
           if(event.target===event.currentTarget)closeNewRecord();
         }}>
-          <section ref={newRecordRef} className="connections-create-dialog" role="dialog" aria-modal="true"
-            aria-label={companyCreating?'New company':'New person'}>
+          <form ref={newRecordRef} className="connections-create-dialog ss-mobile-sheet" role="dialog" aria-modal="true"
+            aria-label={companyCreating?'New company':'New person'} onSubmit={companyCreating?addCompany:addPerson}>
+            <MobileSheetHandle onClose={closeNewRecord}/>
             <header className="connections-create-heading">
               <div><small>RECORDS · CREATE</small>
                 <h2>{companyCreating?'New company':'New person'}</h2>
               </div>
               <PreviewPanelClose onClose={closeNewRecord} label="Close new record" initialFocus={false}/>
             </header>
-            {companyCreating && <form className="connections-add-form" onSubmit={addCompany}>
-                
-                <label><span>Company name</span><input value={newCompany} onChange={(e) => setNewCompany(e.target.value)} data-dialog-initial-focus autoFocus required placeholder="Builder or supplier name" /></label>
+            <div className="connections-add-form ss-mobile-sheet-body">
+              {companyCreating ? <>
+                <label><span>Company name</span><input value={newCompany} onChange={(e) => setNewCompany(e.target.value)} data-dialog-initial-focus required placeholder="Builder or supplier name" /></label>
                 <label><span>Relationship</span><select value={newCompanyRelationship}
                   onChange={e=>setNewCompanyRelationship(e.target.value as EditableCompanyRelationship)}>
                   <option value="prospect">Prospect</option>
                   <option value="customer">Customer</option>
                   <option value="partner">Partner / other</option>
                 </select></label>
-                <div><button type="button" onClick={() => setCompanyCreating(false)}>Cancel</button><button type="submit" className="primary">Save & open</button></div>
-              </form>}
-            {personCreating && <form className="connections-add-form" onSubmit={addPerson}>
-                
-                <label><span>Name</span><input data-dialog-initial-focus autoFocus value={newPerson} onChange={(e) => setNewPerson(e.target.value)} placeholder="Contact name" /></label>
-                <label><span>Email</span><input type="email" value={newPersonEmail} onChange={(e) => setNewPersonEmail(e.target.value)} placeholder="Email address" /></label>
-                <label><span>Company</span><select value={newPersonCompany} onChange={(e) => setNewPersonCompany(e.target.value)}>
-                  <option value="">No company yet</option>{companies.slice().sort((a,b) => a.name.localeCompare(b.name)).map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
-                </select></label>
-                <div><button type="button" onClick={() => setPersonCreating(false)}>Cancel</button><button className="primary" type="submit" disabled={!newPerson.trim() && !newPersonEmail.trim()}>Add person</button></div>
-              </form>}
-          </section>
+              </> : <>
+                <label><span>Name</span><input data-dialog-initial-focus value={newPerson} onChange={(e) => setNewPerson(e.target.value)} placeholder="Contact name" /></label>
+                <div className="connections-create-company-field">
+                  <span>Company (optional)</span>
+                  <UnifiedRecordPicker kind="Company"
+                    field={{label:'Company (optional)',selected:companies.find(c=>c.id===newPersonCompany)?.name,
+                      onClear:()=>setNewPersonCompany('')}}
+                    items={companies.map(c=>({id:c.id,name:c.name}))}
+                    onLink={setNewPersonCompany}/>
+                </div>
+                <label className="connections-create-email"><span>Email</span><input type="email" value={newPersonEmail} onChange={(e) => setNewPersonEmail(e.target.value)} placeholder="Email address" /></label>
+              </>}
+            </div>
+            <footer className="connections-create-actions ss-mobile-sheet-actions">
+              <Button onClick={closeNewRecord}>Cancel</Button>
+              <Button type="submit" variant="primary"
+                disabled={companyCreating?!newCompany.trim():!newPerson.trim()&&!newPersonEmail.trim()}>Create &amp; open</Button>
+            </footer>
+          </form>
         </div>,document.body)}
     </main>
   );

@@ -25,3 +25,7 @@ Inventory method: searched production TSX for native forms, editable input/selec
 ## First-batch acceptance and rollback
 
 Browser coverage: Board create and cancel, name-only save/reload, optional fields collapsed by default, populated due date saved even after collapse, picker Escape only closing the popover, and shared Log Activity/Quick Create regressions. Use disposable local records. Run `npm test` and `npm run build`; verify exact Cloudflare production version and signed-in form without saving records. No database or permission changes. Roll back to `e0c96eb` (Cloudflare `0bfbf44c`) if the release breaks creation. Next batch: full Records and the email/Task/milestone side forms.
+
+## Records directory batch
+
+The People and Companies directory forms now share the mobile sheet body and action row, with Cancel and Create & open. People use the direct, floating Company search and still accept an email-only contact. Cancel and dismissal clear unsaved values. Companies still default to Prospect and existing records are not relabeled automatically. The Board action row keeps equal-height buttons at narrow widths. Next: align Project Actions and the email-to-milestone form without changing approval, linking, date confirmation, or save behavior.
