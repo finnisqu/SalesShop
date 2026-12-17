@@ -1,3 +1,4 @@
+import {RecordCreateMoreButton} from './RecordCreateMoreButton';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import {useModalScrollLock} from '../lib/useModalScrollLock';
 import {useDismissibleLayer} from '../lib/useDismissibleLayer';
@@ -23,7 +24,6 @@ import {companyRelationshipPatch,isInternalCrmAlias} from '../services/companyRe
 import {normalizeDealPipeline} from '../types/crm';
 import {validActionDate} from '../services/projectActions';
 import {recordEmailError} from './RecordFormFeedback';
-import {preserveTextFocusOnPointerDown} from '../lib/preserveTextFocus';
 
 export type RecordCreateContext={kind:'company'|'person'|'deal';id:string;name:string};
 type NamedCreateMode = 'project' | 'account' | 'person' | null;
@@ -354,12 +354,9 @@ export function QuickCreate({context,launcherLabel}:{context?:RecordCreateContex
              </div>}
             <div className="quick-create-name-actions">
               {!pendingCreated&&<>
-                <button type="button" className="quick-create-secondary quick-create-more"
-                  aria-expanded={more} aria-controls={more?detailsId:undefined}
-                  disabled={namedCreateSaving} onPointerDown={preserveTextFocusOnPointerDown}
-                  onClick={()=>setMore(value=>!value)}>
-                  More details <span aria-hidden="true">{more?'⌄':'⌃'}</span>
-                </button>
+                <RecordCreateMoreButton className="quick-create-secondary quick-create-more"
+                  expanded={more} detailsId={detailsId} disabled={namedCreateSaving}
+                  onToggle={()=>setMore(value=>!value)}/>
                 {more&&<RecordCreateDetailsFields id={detailsId}
                   kind={namedMode==='project'?'deal':namedMode==='account'?'company':'person'}
                   value={details} onChange={setDetails} disabled={namedCreateSaving} allowUnclassified/>}

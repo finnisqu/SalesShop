@@ -17,10 +17,10 @@ assert(app.includes('event.code'),'Keyboard shortcuts must use physical digit ke
 assert(app.includes("closest('input,textarea,select,[contenteditable]"),'Shortcuts must ignore editing controls');
 const quick=source('src/components/BoardQuickCreate.tsx');
 assert(contains(quick,[
-  'className="board-create-name-input"','More details',
+  'className="board-create-name-input"','<RecordCreateMoreButton',
   '<UnifiedRecordPicker kind="Company"','<UnifiedRecordPicker kind="Person"',
   'personIds,newPeopleNames','Bid due date',
-  "kind==='Deal'&&more?details:undefined",
+  "kind==='Deal'&&hasOptionalDetails?details:undefined",
   'onCreate={value=>{setCompanyId',
   // Name-first creation now validates existing People and stages a unique
   // new name; it no longer uses the old one-line onCreate setter.

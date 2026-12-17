@@ -1,3 +1,4 @@
+import {RecordCreateMoreButton} from './RecordCreateMoreButton';
 import {useEffect,useId,useRef,useState,type FormEvent} from 'react';
 import {useModalScrollLock} from '../lib/useModalScrollLock';
 import {useDismissibleLayer} from '../lib/useDismissibleLayer';
@@ -62,6 +63,7 @@ export function BoardQuickCreate({kind,onCreate,initialPipeline,hideLauncher=fal
   const savingRef=useRef(false);
   const trigger=useRef<HTMLButtonElement>(null);
   const inputId=useId();
+  const detailsId=useId();
   const reset=()=>{
     setOpen(false);setName('');setError('');setMore(false);
     setCompanyId('');setNewCompanyName('');setPersonIds([]);setNewPeopleNames([]);setDueDate('');
@@ -85,22 +87,25 @@ export function BoardQuickCreate({kind,onCreate,initialPipeline,hideLauncher=fal
     const clean=name.trim();if(!clean||savingRef.current||pendingCreated)return;
     // Do not create any record when the optional value is invalid.
     const amountValue=amount.trim()?Number(amount):undefined;
-    if(kind==='Deal'&&more&&amountValue!==undefined&&
+    if(kind==='Deal'&&amountValue!==undefined&&
       (!Number.isFinite(amountValue)||amountValue<0)){
       setError('Deal value must be a nonnegative number.');return;
     }
     // Block a second Enter or click before React paints the disabled button.
     savingRef.current=true;setSaving(true);setError('');
     try{
+      // Collapsing the disclosure only hides fields. It never clears the draft.
+      const hasOptionalDetails=more||Boolean(companyId||newCompanyName||personIds.length||
+        newPeopleNames.length||dueDate||stage!=='Discovery'||pipeline||amountValue!==undefined||assignedUserId!==null);
       const details:BoardDealCreateDetails={
         ...(companyId?{companyId}:{}),...(newCompanyName?{newCompanyName}:{}),
         personIds,newPeopleNames,...(dueDate?{dueDate}:{}),
-        ...(more?{stage,...(pipeline?{pipeline}:{}),
+        ...(hasOptionalDetails?{stage,...(pipeline?{pipeline}:{}),
           ...(amountValue!==undefined?{amount:amountValue}:{}),
           ...(assignedUserId!==null?{assignedUserId}:{}),
         }:{}),
       };
-      const result=await onCreate(clean,kind==='Deal'&&more?details:undefined);
+      const result=await onCreate(clean,kind==='Deal'&&hasOptionalDetails?details:undefined);
       if(!result){setError('This name could not be saved. Check for duplicates and try again.');return;}
       if(typeof result==='object'){
         setPendingCreated(result.id);
@@ -135,27 +140,20 @@ export function BoardQuickCreate({kind,onCreate,initialPipeline,hideLauncher=fal
               required value={name}
               onChange={event=>{setName(event.target.value);setError('');}}
               maxLength={180} placeholder={kind==='Deal'?'Name of the opportunity':'Company or account name'}/>
-            {kind==='Deal'&&<>
-              <button type="button" className="board-create-more" aria-expanded={more}
-                onClick={()=>setMore(value=>!value)} disabled={formLocked}>
-                More details <span aria-hidden="true">{more?'⌃':'⌄'}</span>
-              </button>
-              {more&&<div className="board-create-details" role="group" aria-label="New deal details">
+            {kind==='Deal'&&more&&<div id={detailsId} className="board-create-details" role="group" aria-label="New deal details">
                 <div className="board-create-related">
-                  <strong>Company</strong>
-                  <div className="ss-record-association-current">
-                    <span>{newCompanyName?'New · '+newCompanyName:
-                      companies.find(c=>c.id===companyId)?.name||'No company selected'}</span>
-                    {(companyId||newCompanyName)&&<button type="button" disabled={formLocked}
-                      onClick={()=>{setCompanyId('');setNewCompanyName('');}}>Clear</button>}
-                  </div>
-                  <UnifiedRecordPicker kind="Company" presentation="popover" triggerLabel="Search or create Company"
+                  <strong>Company (optional)</strong>
+                  <UnifiedRecordPicker kind="Company"
+                    field={{label:'Company (optional)',
+                      selected:newCompanyName||companies.find(c=>c.id===companyId)?.name,
+                      onClear:()=>{setCompanyId('');setNewCompanyName('');}}}
                     disabled={formLocked}
                     items={companies.filter(c=>!isOurOrgCompany(c)&&!isOurCompany(c))
                       .map(c=>({id:c.id,name:c.name,detail:c.aliases?.join(', ')}))}
                     onLink={id=>{setCompanyId(id);setNewCompanyName('');}}
                     onCreate={value=>{setCompanyId('');setNewCompanyName(value.trim());}}
                     helper="New Companies are created only after saving the Deal."/>
+                  {newCompanyName&&<small>New company, not saved yet.</small>}
                 </div>
                 <div className="board-create-related">
                   <strong>People</strong>
@@ -217,10 +215,12 @@ export function BoardQuickCreate({kind,onCreate,initialPipeline,hideLauncher=fal
                   <small>Choose a salesperson before saving. Submission tasks follow the Deal assignment.</small>
                 </div>
               </div>}
-            </>}
             {error&&<p role="alert" className="board-create-error">{error}</p>}
           </div>
           <footer className="ss-mobile-sheet-actions">
+            {kind==='Deal'&&!pendingCreated&&<RecordCreateMoreButton className="board-create-more"
+              expanded={more} detailsId={detailsId} disabled={formLocked}
+              onToggle={()=>setMore(value=>!value)}/>}
             <button type="button" onClick={close} disabled={saving}>Cancel</button>
             {pendingCreated?
               <button type="button" className="is-primary" onClick={openPendingCreated}>

@@ -63,6 +63,15 @@
  }
 }
 
+/* Keep the disclosure on the action row at every viewport. */
+.board-create-sheet>footer>button.board-create-more{
+ margin-inline-end:auto;
+ white-space:normal;
+}
+@media(max-width:760px){
+ :root[data-sales-theme] .board-create-sheet>footer>button{padding-inline:6px}
+}
+
 /* Shared record-field visual language for Board quick-create, desktop and phone. */
 .board-create-sheet .board-create-fields :is(.board-create-name-input,input[type="date"]){
  box-sizing:border-box;width:100%;min-width:0;min-height:42px;
@@ -73,11 +82,6 @@
 .board-create-sheet .board-create-fields :is(input,button):focus-visible{
  outline:2px solid var(--ss-theme-accent);outline-offset:2px;
 }
-.board-create-more{display:flex;align-items:center;justify-content:space-between;
- width:100%;min-height:39px;margin-top:4px;padding:9px 11px;
- border:1px solid var(--ss-theme-border);border-radius:9px;
- background:var(--ss-theme-card);color:var(--ss-theme-ink);
- font-size:12px;font-weight:700;cursor:pointer}
 .board-create-details{display:grid;gap:10px;min-width:0;padding:6px 0}
 .board-create-details>label,.board-create-related>strong{font-size:12px;font-weight:700}
 .board-create-related{display:grid;gap:7px;min-width:0}
@@ -95,7 +99,7 @@
    is portaled to the document body (outside .sales-app style selectors). */
 :root[data-sales-theme] .board-create-sheet .board-create-details
  :is(.ss-unified-picker-trigger,.ss-unified-picker-create,.ss-unified-picker-results>button,
- .ss-record-association-current>button,.board-create-chips>button){
+ .board-create-chips>button){
  box-sizing:border-box;min-height:39px;
  padding:9px 11px;
  border:1px solid var(--ss-theme-border);border-radius:9px;
@@ -113,7 +117,7 @@
  box-shadow:0 8px 24px #0002;
 }
 :root[data-sales-theme] .board-create-sheet .board-create-details
- :is(.ss-unified-picker-panel input,.ss-record-association-current){
+ .ss-unified-picker-panel input{
  box-sizing:border-box;width:100%;min-width:0;min-height:41px;
  padding:9px 11px;border:1px solid var(--ss-theme-border);border-radius:9px;
  background:var(--ss-theme-base);color:var(--ss-theme-ink);

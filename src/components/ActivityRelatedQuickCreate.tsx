@@ -1,3 +1,4 @@
+import {RecordCreateMoreButton} from './RecordCreateMoreButton';
 import {useId,useRef,useState} from 'react';
 import {useCrmStore} from '../store/crmStore';
 import type {TaskAssociation} from '../store/personalTaskStore';
@@ -173,12 +174,8 @@ export function ActivityRelatedQuickCreate({onCreated,disabled=false,contextLabe
        </small>}
      </div>}
     <div className="activity-related-quick-buttons">
-     <Button size="compact" variant="secondary" className="activity-related-more"
-      aria-expanded={more} aria-controls={more?detailsId:undefined}
-      onPointerDown={preserveTextFocusOnPointerDown} disabled={disabled}
-      onClick={()=>setMore(value=>!value)}>
-      More details <span aria-hidden="true">{more?'⌄':'⌃'}</span>
-     </Button>
+     <RecordCreateMoreButton className="activity-related-more" expanded={more} detailsId={detailsId}
+      disabled={disabled} onToggle={()=>setMore(value=>!value)}/>
      {more&&<RecordCreateDetailsFields id={detailsId} kind={kind} value={details}
        onChange={setDetails} disabled={disabled}/>}
      {error&&<p role="alert" className="activity-related-quick-error">{error}</p>}
