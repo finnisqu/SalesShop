@@ -199,6 +199,12 @@ test('Email can add a reviewed Project Action and update the same milestone by d
  await form.getByRole('combobox',{name:'Deal',exact:true}).selectOption('qc-action-deal');
  const date=form.getByLabel('Due date',{exact:true});
  await expect(date).toHaveValue('2027-04-21');
+ await form.getByLabel('Title',{exact:true}).fill('Abandoned milestone');
+ await form.getByRole('button',{name:'Cancel',exact:true}).click();
+ await expect(form).toBeHidden();
+ await add.click();
+ await form.getByRole('combobox',{name:'Deal',exact:true}).selectOption('qc-action-deal');
+ await expect(form.getByLabel('Title',{exact:true})).not.toHaveValue('Abandoned milestone');
  await expect(form.getByRole('button',{name:'Add milestone',exact:true})).toBeDisabled();
  await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('qc-project-action-evidence'))).toBeNull();
  await form.getByLabel('Title',{exact:true}).fill('Building 5 installation');

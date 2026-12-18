@@ -29,3 +29,9 @@ Browser coverage: Board create and cancel, name-only save/reload, optional field
 ## Records directory batch
 
 The People and Companies directory forms now share the mobile sheet body and action row, with Cancel and Create & open. People use the direct, floating Company search and still accept an email-only contact. Cancel and dismissal clear unsaved values. Companies still default to Prospect and existing records are not relabeled automatically. The Board action row keeps equal-height buttons at narrow widths. Next: align Project Actions and the email-to-milestone form without changing approval, linking, date confirmation, or save behavior.
+
+## Project Actions and email milestone batch
+
+Deal milestone and starter-checklist forms share the same Cancel/primary action row as the email milestone form. Due date and required grouping stay visible. Notes sit above the action row under More details, with existing notes open when editing; collapsing does not discard entered notes. The email form adds Cancel without altering explicit date review, suggested dates, duplicate prevention, browser-only source sharing, or the save call. No schema, authentication, or permission changes. Rollback baseline: `255950d` (Cloudflare `6b125652`).
+
+Tablet and landscape checks also exposed stacked record panels overlapping as the workspace shrank the record grid below the height of its contents. The narrow workspace now keeps the grid at its natural height so scrolling, rather than overlap, makes form controls reachable. The wide record layout is unchanged.

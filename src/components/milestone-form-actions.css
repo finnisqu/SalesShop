@@ -1,0 +1,12 @@
+.milestone-form-actions {
+  display:flex;align-items:stretch;justify-content:flex-end;flex-wrap:wrap;
+  gap:8px;min-width:0;margin-block-start:4px
+}
+.milestone-form-actions .ss-button {max-inline-size:100%;white-space:normal}
+.milestone-form-actions .milestone-more {margin-inline-end:auto}
+.ss-email-milestone-form .milestone-form-actions [data-ss-variant=primary] {
+  background:var(--ss-theme-accent);color:var(--ss-theme-contrast);border-color:var(--ss-theme-accent)
+}
+@media(max-width:600px) {
+  .milestone-form-actions .ss-button {min-block-size:44px}
+}

@@ -711,6 +711,9 @@
 @media(max-width:1100px){
  :root[data-sales-theme] .sales-app.view-dashboard
  .connections-record-page>.connections-record-columns{
+  /* The workspace scrolls at these widths. Shrinking this flex child
+     compresses its grid tracks and lets adjacent record panels overlap. */
+  flex:0 0 auto;
   height:auto!important;min-height:0!important;
  }
 }

@@ -814,7 +814,7 @@ export function EmailWorkspace({contacts,deals,companies}:{
        <EmailProjectAction key={current.id+'|'+mailbox} thread={current} details={details}
         scope={expectedScope} mailbox={mailbox} deals={deals}
         suggestedDealId={relatedDeals.length===1?relatedDeals[0].targetId:undefined}
-        onSaved={message=>{setNotice(message);setEmailAction(null);}}/>
+        onCancel={()=>setEmailAction(null)} onSaved={message=>{setNotice(message);setEmailAction(null);}}/>
       :emailAction==='link'?<>
     <div className="ss-email-associations">
      <h4>Linked CRM records</h4>

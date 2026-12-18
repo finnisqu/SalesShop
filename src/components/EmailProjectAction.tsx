@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {MilestoneFormActions} from './MilestoneFormActions';
 import type {Project} from '../types/crm';
 import type {GmailThreadDetails,GmailThreadSummary} from '../services/gmailRead359a';
 import {linkedEmailMilestone,prepareEmailMilestone,rememberEmailMilestone,suggestEmailMilestone}
@@ -13,9 +14,9 @@ import {useCrmStore} from '../store/crmStore';
 import {useGmailSessionStore,validGmailToken} from '../store/gmailSession359a';
 import {useRolePerspectiveStore} from '../store/rolePerspectiveStore';
 
-export function EmailProjectAction({thread,details,scope,mailbox,deals,suggestedDealId,onSaved}:{
+export function EmailProjectAction({thread,details,scope,mailbox,deals,suggestedDealId,onSaved,onCancel}:{
  thread:GmailThreadSummary;details:GmailThreadDetails|null;scope:string;mailbox:string;
- deals:readonly Project[];suggestedDealId?:string;onSaved:(message:string)=>void;
+ deals:readonly Project[];suggestedDealId?:string;onSaved:(message:string)=>void;onCancel:()=>void;
 }){
  const latest=details?.summary.id===thread.id?details.messages.at(-1):undefined;
  const [suggestion]=useState(()=>suggestEmailMilestone(thread.subject,latest?.text??''));
@@ -121,11 +122,13 @@ export function EmailProjectAction({thread,details,scope,mailbox,deals,suggested
     <label className="ss-email-milestone-confirm"><input type="checkbox" checked={checked} disabled={saving}
      onChange={event=>setChecked(event.target.checked)}/>I’ve reviewed the milestone and date.</label>
     <p>The Gmail link is private to this browser and mailbox. No email body is saved.</p>
-    <button type="submit" disabled={saving||!checked||(selected?(!dueDate||dueDate===selected.dueDate):!title.trim())}>
-     {saving?'Saving…':selected?'Update milestone date':'Add milestone'}</button>
    </>}
   </>}
   {error&&<div role="alert" className="ss-email-error">{error}{' '}
    <button type="button" disabled={saving} onClick={()=>reload(value=>value+1)}>Reload checklist</button></div>}
+  <MilestoneFormActions saving={saving} onCancel={onCancel}
+   submit={snapshot?.dealId===dealId&&!sourceRow?.completed
+    ? (selected?'Update milestone date':'Add milestone') : undefined}
+   submitDisabled={!checked||(selected?(!dueDate||dueDate===selected.dueDate):!title.trim())}/>
  </form>;
 }

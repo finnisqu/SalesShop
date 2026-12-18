@@ -35,7 +35,17 @@ test('Project Actions on a Deal support scoped templates, deadlines, completion 
   const install='Building 5: Install countertops';
   await panel.getByRole('button',{name:'Edit '+install}).click();
   await panel.getByLabel('Due date').fill('2020-04-16');
-  await panel.getByRole('textbox',{name:'Notes'}).fill('Confirm cabinets are ready.');
+  const form=panel.getByRole('form',{name:'Edit milestone'});
+  const more=form.getByRole('button',{name:'More details'});
+  const notes=form.getByRole('textbox',{name:'Notes'});
+  await expect(notes).toBeHidden();
+  await more.click();
+  await notes.fill('Confirm cabinets are ready.');
+  await more.click();
+  await expect(notes).toBeHidden();
+  await more.click();
+  await expect(notes).toHaveValue('Confirm cabinets are ready.');
+  await more.click();
   await panel.getByRole('button',{name:'Save milestone'}).click();
   await expect(panel.locator('.project-action-next')).toContainText(install);
   await expect(panel.locator('.project-action-next')).toContainText('Overdue');

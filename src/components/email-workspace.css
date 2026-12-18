@@ -682,7 +682,6 @@
 .ss-email-milestone-form>.ss-email-milestone-diff{
  padding:8px;border:1px solid var(--ss-theme-border);border-radius:8px;background:var(--ss-theme-tint)
 }
-.ss-email-milestone-form>button{justify-self:start}
 @media(max-width:600px){
  .ss-email-milestone-form :is(select,input:not([type=checkbox])){font-size:16px;min-height:44px}
  .ss-email-milestone-confirm{min-height:44px}

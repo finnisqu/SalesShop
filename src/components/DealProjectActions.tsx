@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { MilestoneFormActions } from './MilestoneFormActions';
+import { RecordCreateMoreButton } from './RecordCreateMoreButton';
 import { RecordCard } from './RecordPageLayout';
 import { useAuthStore } from '../store/authStore';
 import { projectActionTaskId, taskScope, usePersonalTaskStore } from '../store/personalTaskStore';
@@ -46,6 +48,8 @@ function Checklist({scope, editable, personalScope}: {
   const [template,setTemplate] = useState<{kind:'phase'|'building'; name:string} | null>(null);
   const [removing,setRemoving] = useState<string | null>(null);
   const [showDone,setShowDone] = useState(false);
+  const [more,setMore] = useState(false);
+  const notesId = useId();
   const pending = useRef(false);
   const accountMode=useAuthStore(state=>state.mode);
   const accountOrg=useAuthStore(state=>state.organizationId);
@@ -154,7 +158,7 @@ function Checklist({scope, editable, personalScope}: {
           <span>{rows.length ? 'All milestones complete.' : 'No milestones yet.'}</span>}</p>
         {editable && <div className="project-action-buttons" aria-label="Add project milestones">
           <button type="button" disabled={saving || rows.length>=PROJECT_ACTION_LIMIT}
-            onClick={()=>{setTemplate(null);setEditor({draft:{...emptyProjectAction}});}}>Add milestone</button>
+            onClick={()=>{setTemplate(null);setMore(false);setEditor({draft:{...emptyProjectAction}});}}>Add milestone</button>
           <button type="button" disabled={saving || rows.length>=PROJECT_ACTION_LIMIT}
             onClick={()=>{setEditor(null);setTemplate({kind:'phase',name:''});}}>Add phase checklist</button>
           <button type="button" disabled={saving || rows.length>=PROJECT_ACTION_LIMIT}
@@ -166,10 +170,8 @@ function Checklist({scope, editable, personalScope}: {
             <input autoFocus required maxLength={PROJECT_ACTION_GROUP_LIMIT} disabled={saving} value={template.name}
               placeholder={template.kind==='phase'?'e.g. Phase 1':'e.g. Building 5'}
               onChange={event=>setTemplate({...template,name:event.target.value})}/></label>
-          <div className="project-action-buttons">
-            <button type="submit" disabled={saving || !template.name.trim()}>Add starter milestones</button>
-            <button type="button" disabled={saving} onClick={()=>setTemplate(null)}>Cancel</button>
-          </div>
+          <MilestoneFormActions saving={saving} submit="Add starter milestones"
+            submitDisabled={!template.name.trim()} onCancel={()=>setTemplate(null)}/>
         </form>}
         {editor && editable && <form onSubmit={submitAction} className="project-action-form"
           aria-label={editor.row?'Edit milestone':'New milestone'}>
@@ -185,12 +187,12 @@ function Checklist({scope, editable, personalScope}: {
             onChange={event=>editDraft({groupName:event.target.value})}/></label>}
           <label>Due date<input type="date" min="1000-01-01" max="9999-12-31" disabled={saving}
             value={editor.draft.dueDate} onChange={event=>editDraft({dueDate:event.target.value})}/></label>
-          <label>Notes<textarea rows={2} maxLength={PROJECT_ACTION_NOTES_LIMIT} disabled={saving}
-            value={editor.draft.notes} onChange={event=>editDraft({notes:event.target.value})}/></label>
-          <div className="project-action-buttons">
-            <button type="submit" disabled={saving || !editor.draft.title.trim()}>Save milestone</button>
-            <button type="button" disabled={saving} onClick={()=>setEditor(null)}>Cancel</button>
-          </div>
+          {more && <label id={notesId}>Notes<textarea rows={2} maxLength={PROJECT_ACTION_NOTES_LIMIT} disabled={saving}
+            value={editor.draft.notes} onChange={event=>editDraft({notes:event.target.value})}/></label>}
+          <MilestoneFormActions saving={saving} submit="Save milestone"
+            submitDisabled={!editor.draft.title.trim()} onCancel={()=>setEditor(null)}
+            more={<RecordCreateMoreButton className="milestone-more" expanded={more} detailsId={notesId}
+              disabled={saving} onToggle={()=>setMore(value=>!value)}/>}/>
         </form>}
         {done > 0 && <button type="button" aria-expanded={showDone}
           onClick={()=>setShowDone(value=>!value)}>{showDone?'Hide':'Show'} completed ({done})</button>}
@@ -217,7 +219,7 @@ function Checklist({scope, editable, personalScope}: {
               </div>
               {editable && <div className="project-action-buttons">
                 <button type="button" disabled={saving} aria-label={'Edit '+label}
-                  onClick={()=>{setTemplate(null);setEditor({row,draft:{...row}});}}>Edit</button>
+                  onClick={()=>{setTemplate(null);setMore(Boolean(row.notes));setEditor({row,draft:{...row}});}}>Edit</button>
                 {task && !task.deletedAt && <button type="button" aria-label={'Open task for '+label}
                   onClick={()=>requestTaskModal({mode:'preview',id:task.id})}>Open task</button>}
                 {!task && !row.completed && taskReady && <button type="button"
