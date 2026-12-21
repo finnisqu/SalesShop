@@ -1,3 +1,5 @@
+> **December 21 — Quick Quote upgraded edge profiles (review, not live):** [Upgraded edge profile charge](docs/product/quick-quote-upgraded-edge.md) defaults to $6/LF, with editable selling rate, opt-in countertop edge selections and a manual LF option. Linked lengths follow geometry and exclusions; no automatic changes to existing quotes or schema. Local build/unit verification completed; browser and authenticated acceptance pending.
+
 > **December 10 — Email to milestones, Bid Due, and Home milestones (review, not live):** [Three review-first workflows](docs/product/email-project-workflow-dec10.md) use existing Deal, checklist, and Task permissions. Gmail remains read-only.
 
 > **December 10 — Gmail inbox (live):** Cloudflare version `e2ab3235` serves SalesShop commit `6fc81b9`. Signed-in verification loaded 50 conversations without reconnecting; Inbox, Sent, Unread, Refresh, Previous/Next, and optional diagnostics are available.

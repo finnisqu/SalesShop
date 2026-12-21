@@ -1,3 +1,4 @@
+import {totalBillableUpgradedEdgeLf} from './quoteTakeoffsLite';
 import {
   type Quote,
   type QuoteAreaScope,
@@ -22,9 +23,12 @@ export const QUOTE_AREA_SCOPE_META: Record<QuoteAreaScopeField, { label: string;
   vanitySinkCount: { label: 'Vanity sinks', shortLabel: 'Vanity sinks', unit: 'Each' },
   cutoutCount: { label: 'Cutouts', shortLabel: 'Cutouts', unit: 'Each' },
   miterInches: { label: 'Miter edge inches', shortLabel: 'Miter', unit: 'IN' },
+  upgradedEdgeLf: { label: 'Upgraded edge LF', shortLabel: 'Upgraded edge', unit: 'LF' },
 };
 
 export function scopeValue(scope: QuoteAreaScope | undefined, field: QuoteAreaScopeField) {
+  // Older measured Areas may not yet have a stored upgraded-edge total.
+  if(field==='upgradedEdgeLf'&&Array.isArray(scope?.takeoffPieces))return totalBillableUpgradedEdgeLf(scope.takeoffPieces);
   const value = scope?.[field];
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
@@ -76,7 +80,7 @@ export function applyAreaScopeQuantity(
     field,
     capturedValue: value,
     appliedAt,
-    ...((field === 'countertopSf'||field === 'splashLf'||field === 'miterInches') && Array.isArray(section.scope?.takeoffPieces) ? { syncMode: 'live' as const } : {}),
+    ...((field === 'countertopSf'||field === 'splashLf'||field === 'miterInches'||field === 'upgradedEdgeLf') && Array.isArray(section.scope?.takeoffPieces) ? { syncMode: 'live' as const } : {}),
   };
   return { quantity: value, quantitySource };
 }

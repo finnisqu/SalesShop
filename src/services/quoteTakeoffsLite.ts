@@ -98,6 +98,19 @@ export function totalBillableMiterInches(pieces:QuoteTakeoffPiece[]):number {
  return Math.round(pieces.reduce((sum,piece)=>sum+
    (piece.excludedFromQuote?0:takeoffPieceMiterInches(piece)),0)*100)/100;
 }
+/** Selected countertop edges (not splash or the whole perimeter). Retain
+ * exact LF for pricing; presentation can round independently. */
+function upgradedEdgeInches(piece:QuoteTakeoffPiece):number {
+ if(!isValidTakeoffPiece(piece))return 0;
+ return ((piece.upgradeFront?piece.lengthIn!:0)+(piece.upgradeBack?piece.lengthIn!:0)
+  +(piece.upgradeLeft?piece.widthIn!:0)+(piece.upgradeRight?piece.widthIn!:0))*piece.count;
+}
+export function takeoffPieceUpgradedEdgeLf(piece:QuoteTakeoffPiece):number {
+ return upgradedEdgeInches(piece)/12;
+}
+export function totalBillableUpgradedEdgeLf(pieces:QuoteTakeoffPiece[]):number {
+ return pieces.reduce((sum,piece)=>sum+(piece.excludedFromQuote?0:upgradedEdgeInches(piece)),0)/12;
+}
 export function totalSplashSf(pieces:QuoteTakeoffPiece[]):number {
   return roundSf(pieces.reduce((acc,piece)=>acc+takeoffPieceSplashSf(piece),0));
 }
@@ -328,18 +341,19 @@ export function patchQuoteTakeoff(
   const total=roundedBillableTakeoffSf(pieces,section.scope?.billableSfRounding);
   const splash=totalBillableSplashLf(pieces);
   const miter=totalBillableMiterInches(pieces);
+  const upgradedEdgeLf=totalBillableUpgradedEdgeLf(pieces);
   return {
     ...quote,
     sections:quote.sections.map(s=>s.id===sectionId
       ? {...s,scope:{...(s.scope??{}),takeoffPieces:pieces,
-        countertopSf:total,takeoffTopSf:topSf,takeoffSplashSf:splashSf,splashLf:splash,miterInches:miter}}
+        countertopSf:total,takeoffTopSf:topSf,takeoffSplashSf:splashSf,splashLf:splash,miterInches:miter,upgradedEdgeLf}}
       : s),
     lines:quote.lines.map(line=>{
       const source=line.quantitySource;
       if(line.sectionId!==sectionId||line.pricingMode!=='quantity-rate'
         ||source?.kind!=='area-scope'||source.sectionId!==sectionId
-        ||(source.field!=='countertopSf'&&source.field!=='splashLf'&&source.field!=='miterInches')||source.syncMode!=='live')return line;
-      const quantity=source.field==='splashLf'?splash:source.field==='miterInches'?miter:total;
+        ||(source.field!=='countertopSf'&&source.field!=='splashLf'&&source.field!=='miterInches'&&source.field!=='upgradedEdgeLf')||source.syncMode!=='live')return line;
+      const quantity=source.field==='splashLf'?splash:source.field==='miterInches'?miter:source.field==='upgradedEdgeLf'?upgradedEdgeLf:total;
       return {...line,quantity,quantitySource:{...source,capturedValue:quantity,appliedAt}};
     }),
   };
@@ -362,7 +376,7 @@ export function detachQuoteTakeoff(quote:Quote, sectionId:string):Quote {
     lines:quote.lines.map(line=>{
       const source=line.quantitySource;
       if(line.sectionId!==sectionId || source?.kind!=='area-scope'
-        ||(source.field!=='countertopSf'&&source.field!=='splashLf'&&source.field!=='miterInches')||source.sectionId!==sectionId||source.syncMode!=='live')return line;
+        ||(source.field!=='countertopSf'&&source.field!=='splashLf'&&source.field!=='miterInches'&&source.field!=='upgradedEdgeLf')||source.sectionId!==sectionId||source.syncMode!=='live')return line;
       const {syncMode: _live, ...snapshot}=source;
       void _live;
       return {...line,quantitySource:snapshot};

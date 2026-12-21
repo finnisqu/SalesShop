@@ -5,6 +5,7 @@ import {useQuoteStore} from '../store/quoteStore';
 import {useOtherCatalogStore} from '../store/otherCatalogStore';
 import {createQuoteOtherSnapshot,otherSnapshotLinePatch} from '../services/quoteOtherSnapshot';
 import {liveOtherSelection} from '../services/quoteCatalogLiveReselection';
+import {DEFAULT_UPGRADED_EDGE_SELL_RATE,hasLinkedUpgradedEdgeCharge,upgradedEdgeChargePatch} from '../services/quoteUpgradedEdge';
 import {applyAreaScopeQuantity} from '../services/quoteAreaScope';
 import {totalBillableMiterInches,totalBillableSplashLf} from '../services/quoteTakeoffsLite';
 import {QuoteBetaRateCatalog,rateItemToQuotePatch} from './QuoteBetaRateCatalog';
@@ -57,6 +58,14 @@ export function QuoteChargeMenu({quote,section,onAdded}:{quote:Quote;section?:Qu
    unitLabel:field==='miterInches'?'IN':'LF',rate:undefined,amount:undefined,
   }));
  };
+ const addUpgradedEdge=()=>{
+  const latest=live(),area=latest?.sections.find(s=>s.id===section?.id);
+  if(!latest||!quoteIsCommerciallyEditable(latest)||(section&&!area))return;
+  if(area&&hasLinkedUpgradedEdgeCharge(latest.lines,area.id)){
+   setError('An upgraded edge charge already follows these takeoffs. Edit that row.');return;
+  }
+  added(useQuoteStore.getState().addCatalogLine(quote.id,'rate',upgradedEdgeChargePatch(area)));
+ };
  const search=find.trim().toLowerCase();
  const products=open?items.filter(i=>i.active).flatMap(item=>item.variants.filter(v=>v.active&&
   [item.name,item.brand,item.sku,v.label,v.sku].filter(Boolean).join(' ').toLowerCase().includes(search))
@@ -89,6 +98,7 @@ export function QuoteChargeMenu({quote,section,onAdded}:{quote:Quote;section?:Qu
       <button type="button" onClick={()=>linked('splashLf')}>Backsplash labor · LF</button>
      </div></>}
      <h3>Charges &amp; adjustments</h3><div className="qq-charge-choices">
+      <button type="button" onClick={addUpgradedEdge}>Upgraded edge profile · ${DEFAULT_UPGRADED_EDGE_SELL_RATE}/LF</button>
       {categories.map(([key,label])=><button type="button" key={key} onClick={()=>category(key,label)}>{label}</button>)}
       {kinds.slice(0,3).map(([kind,label])=><button type="button" key={kind} onClick={()=>added(add(kind))}>{label}</button>)}
       <button type="button" onClick={()=>added(useQuoteStore.getState().addCatalogLine(quote.id,'item',{

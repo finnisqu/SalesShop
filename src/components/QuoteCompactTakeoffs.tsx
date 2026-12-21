@@ -6,6 +6,7 @@ import {materialBuyingEvidence} from '../services/materialBuyingEvidence';
 import {writeManualSf,writeStoneTotal,type DetailKind} from './QuoteQuickAreaSummary';
 import {MaterialBuyingEvidence} from './MaterialBuyingEvidence';
 import {QuoteChargeMenu} from './QuoteChargeMenu';
+import {DEFAULT_UPGRADED_EDGE_SELL_RATE,UPGRADED_EDGE_CHOICES,hasLinkedUpgradedEdgeCharge,upgradedEdgeChargePatch} from '../services/quoteUpgradedEdge';
 import {QuoteSinkFaucetFields} from './QuoteSinkFaucetFields';
 import {QuoteAreaFabricationDefaults} from './QuoteAreaFabricationDefaults';
 import {QuoteRateLineFields} from './QuoteRateLineFields';
@@ -35,7 +36,7 @@ import {parseQuickGridNumber} from '../services/quoteGridValue';
 import {quoteIsCommerciallyEditable} from '../services/quoteIntegrity';
 import {newTakeoffPiece,newTakeoffSink,takeoffPieceSf,takeoffPieceSplashSf,
  takeoffPieceSplashEdgeSf,takeoffSplashEdgeHeightIn,takeoffSplashEdgeLengthIn,isSplashEdgeExcluded,
- parseInches,takeoffPieceMiterInches} from '../services/quoteTakeoffsLite';
+ parseInches,takeoffPieceMiterInches,takeoffPieceUpgradedEdgeLf} from '../services/quoteTakeoffsLite';
 import {quickAreaSummary} from '../services/quoteQuickAreaSummary';
 import {TakeoffSinkCatalog} from './TakeoffCatalogPickers';
 import type {QuoteScopeRowRef,QuoteScopeBulkOperation} from '../services/quoteScopeRowBatch';
@@ -264,7 +265,7 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
   .reduce((sum,item)=>sum+quoteLineAmount(item),0):0;
  const priceLabel=rowRef.kind==='splash'?(excluded?'Excluded':'Included with stone'):
   money.format(piece?allocatedPiecePrice:sink?sinkSellingPrice:line&&line.includeInTotal?quoteLineAmount(line):0);
- const canDeleteLinked=editable&&line?.quantitySource?.syncMode==='live'&&['miterInches','splashLf'].includes(line.quantitySource.field)&&!line.takeoffSinkId;
+ const canDeleteLinked=editable&&line?.quantitySource?.syncMode==='live'&&['miterInches','splashLf','upgradedEdgeLf'].includes(line.quantitySource.field)&&!line.takeoffSinkId;
  const canMove=canChangeRow&&(eligibleAreas.length>0||rowRef.kind==='line'&&!!currentAreaId);
  const toggleContract=()=>{
   if(!canChangeRow)return;
@@ -414,6 +415,20 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
          <input type="checkbox" disabled={!editable} checked={!!piece[field]}
           onChange={e=>patchPiece({[field]:e.target.checked})}/>{label}</label>)}
        </div>
+       <div className="qqt-panel-section-title"><strong>Upgraded edge profile</strong>
+        <small>{sf.format(takeoffPieceUpgradedEdgeLf(piece))} LF selected{piece.excludedFromQuote?' · excluded':''}</small></div>
+       <div className="qqt-edge-options" role="group" aria-label="Upgraded countertop edges">
+        {UPGRADED_EDGE_CHOICES.map(([field,label])=><label className="qqt-check-label" key={field}>
+         <input type="checkbox" aria-label={'Upgrade '+label.toLowerCase()+' edge'} disabled={!editable} checked={!!piece[field]}
+          onChange={e=>patchPiece({[field]:e.target.checked})}/>{label}</label>)}
+       </div>
+       {section&&!hasLinkedUpgradedEdgeCharge(quote.lines,section.id)&&<button type="button" disabled={!editable}
+        onClick={()=>{
+         const latest=useQuoteStore.getState().quotes.find(q=>q.id===quote.id);
+         const area=latest?.sections.find(a=>a.id===section.id);
+         if(!latest||!area||hasLinkedUpgradedEdgeCharge(latest.lines,area.id))return;
+         store.addCatalogLine(quote.id,'rate',upgradedEdgeChargePatch(area));
+        }}>Add upgraded edge charge · ${DEFAULT_UPGRADED_EDGE_SELL_RATE}/LF</button>}
       </>}
      {sink&&section&&<>
        <label>Sink model / Catalog
@@ -472,7 +487,7 @@ function DetailPopup({quote,section,piece,sink,line,rowRef,onClose,onDuplicate,o
         <label>Private total cost (override)<SmallInput alwaysInput label="Private charge cost" disabled={!editable}
          value={line.internalCost} commit={v=>patchLine({internalCost:v})}/></label>
        </div>
-       {line.quantitySource?.syncMode==='live'&&<small>Quantity follows measured {line.quantitySource.field==='miterInches'?'miter inches':line.quantitySource.field==='splashLf'?'splash length':'takeoff SF'}.</small>}
+       {line.quantitySource?.syncMode==='live'&&<small>Quantity follows measured {line.quantitySource.field==='miterInches'?'miter inches':line.quantitySource.field==='splashLf'?'splash length':line.quantitySource.field==='upgradedEdgeLf'?'upgraded edge length (LF)':'takeoff SF'}.</small>}
        <label className="qqt-check-label"><input type="checkbox" checked={line.customerVisible&&!line.internalOnlyCost} disabled={!editable||line.internalOnlyCost}
         onChange={e=>patchLine({customerVisible:e.target.checked})}/> Show on customer document</label>
        <label className="qqt-check-label"><input type="checkbox" checked={line.includeInTotal} disabled={!editable}
@@ -647,7 +662,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
   const section=quote.sections.find(s=>s.id===ref.sectionId);
   if(ref.kind==='line'){
    const line=quote.lines.find(l=>l.id===ref.id);
-   if(!line||line.takeoffSinkId||line.quantitySource?.syncMode==='live'&&!['miterInches','splashLf'].includes(line.quantitySource.field))return;
+   if(!line||line.takeoffSinkId||line.quantitySource?.syncMode==='live'&&!['miterInches','splashLf','upgradedEdgeLf'].includes(line.quantitySource.field))return;
    if(window.confirm('Delete this charge? You can Undo.'))store.deleteLine(quote.id,line.id);
    return;
   }
@@ -731,7 +746,7 @@ export function QuoteCompactTakeoffs({quote,columns,onAreaDetails,focusArea,onGe
      materialLabel?'Undated':'—');
   }
   if(technical)cells.push(
-   top?detailButton('Edit edge profile for '+top.name,top.edgeProfile??'Flat'):'—',
+   top?detailButton('Edit edge profile for '+top.name,(top.edgeProfile??'Flat')+(takeoffPieceUpgradedEdgeLf(top)?' · '+sf.format(takeoffPieceUpgradedEdgeLf(top))+' LF upgraded':'')):'—',
    top?detailButton('Edit splash edges for '+top.name,splashEdges||'Add edges'):splashRow?ref.edge:'—',
    top?detailButton('Edit miter edges for '+top.name,miter?sf.format(miter)+' IN':'Add edges'):'—',
    sink?detailButton('Edit faucet holes for '+sink.name,(sink.faucetHoleOffsetsIn??[0]).length+' holes'):
