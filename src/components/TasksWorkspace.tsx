@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useId,useMemo,useRef,useState,type FormEvent} from 'react';
 import {usePersonalTaskStore,taskScope,normalizedTaskAssociations,taskAssociationKey,type TaskAssociation,type PersonalTask,type TaskChanges,type TaskLink,type TaskPriority,type TaskPromotion,type TaskStatus,type TaskType,type TaskSubtask,subtaskProgress,normalizedSubtasks,
  isProtectedBidTask,bidTaskDealId} from '../store/personalTaskStore';
 import {TaskAssociationsField} from './TaskAssociationsField';
@@ -25,6 +25,7 @@ import {RecordEditField,RecordFormFeedback,RECORD_CHANGE_APPLIED_MESSAGE,type Re
 import {useDismissibleLayer} from '../lib/useDismissibleLayer';
 import {useModalScrollLock} from '../lib/useModalScrollLock';
 import {MobileSheetHandle} from './MobileSheetHandle';
+import {RecordCreateMoreButton} from './RecordCreateMoreButton';
 import type {TaskBulkChange} from './TaskBulkEditDialog';
 import '../tasks-table.css';
 import {useQuoteStore} from '../store/quoteStore';
@@ -121,6 +122,8 @@ export function TaskEditor({initial,onCancel,onSave}:{
   };
   const [formError,setFormError]=useState('');
   const [showCreateRelated,setShowCreateRelated]=useState(false);
+  const [showMore,setShowMore]=useState(false);
+  const detailsId=useId();
   const [selectedLinks,setSelectedLinks]=useState<TaskAssociation[]>(()=>recovered?.selectedLinks??normalizedTaskAssociations(initial));
   // Every form change is durable locally before submission. No unsaved task is sent to cloud.
   useEffect(()=>{
@@ -221,6 +224,19 @@ export function TaskEditor({initial,onCancel,onSave}:{
          disabled={!canCreateRelatedCrm} onCreated={linkCreatedRecord}/>
        </>}
       </section>}
+      <section className="tasks-editor-section" aria-label="Deadline">
+       <div className="tasks-editor-grid">
+        <label>Current due date<input type="date" value={dueDate} title="Task deadline"
+         disabled={isProtectedBidTask(initial)}
+         onChange={e=>{setDueDate(e.target.value);setDueDateResponsibility('neutral');setDueDateChangeReason('');}}/></label>
+        <label>Due time<input type="time" disabled={!dueDate} value={dueTime}
+         onChange={e=>setDueTime(e.target.value)}/></label>
+       </div>
+      </section>
+      {isProtectedBidTask(initial)&&<p className="tasks-bid-guard-help" role="note">
+       Bid submission completion is recorded through confirmed Quote delivery or an external quote submission, not the Task status selector.
+      </p>}
+      {showMore&&<div id={detailsId} className="tasks-editor-optional">
       <section className="tasks-editor-section">
        <div className="tasks-editor-section-heading"><strong>Details</strong></div>
        <div className="tasks-editor-grid">
@@ -238,20 +254,12 @@ export function TaskEditor({initial,onCancel,onSave}:{
         </label>
        </div>
       </section>
-      {isProtectedBidTask(initial)&&<p className="tasks-bid-guard-help" role="note">
-       Bid submission completion is recorded through confirmed Quote delivery or an external quote submission, not the Task status selector.
-      </p>}
       <section className="tasks-editor-section">
        <div className="tasks-editor-section-heading"><strong>Schedule</strong>
         <small>Leave Start blank if available now.</small></div>
        <div className="tasks-editor-grid tasks-editor-date-grid">
         <label>Start on<input type="date" value={startDate} title="Optional start date"
          onChange={e=>setStartDate(e.target.value)}/></label>
-        <label>Current due date<input type="date" value={dueDate} title="Task deadline"
-         disabled={isProtectedBidTask(initial)}
-         onChange={e=>{setDueDate(e.target.value);setDueDateResponsibility('neutral');setDueDateChangeReason('');}}/></label>
-        <label>Due time<input type="time" disabled={!dueDate} value={dueTime}
-         onChange={e=>setDueTime(e.target.value)}/></label>
         {initialTaskId&&<label>Original due date
          <input type="text" readOnly value={draft.originalDueDate??'Not previously recorded'}/></label>}
         {!isProtectedBidTask(initial)&&<>
@@ -311,10 +319,16 @@ export function TaskEditor({initial,onCancel,onSave}:{
       <label className="tasks-editor-notes">Notes<textarea rows={2} maxLength={5000}
        value={notes} onChange={e=>setNotes(e.target.value)}
        placeholder="Context or next steps…"/></label>
-      <p className="tasks-editor-due-hint">Unsaved changes are kept on this device if you close or reload SalesShop.</p>
+      </div>}
+      <div className="tasks-editor-draft-actions">
+       <p className="tasks-editor-due-hint">Unsaved changes are kept on this device if you close or reload SalesShop.</p>
+       <button type="button" onClick={discard}>Discard draft</button>
+      </div>
       <RecordFormFeedback notice={formError&&formError!=='Enter a task title.'?{kind:'error',message:formError}:null}/>
       </div>
-      <PreviewPanelActions className="ss-record-editor-actions ss-mobile-sheet-actions"><button type="button" onClick={discard}>Discard draft</button>
+      <PreviewPanelActions className="ss-record-editor-actions ss-mobile-sheet-actions">
+       <RecordCreateMoreButton className="tasks-editor-more" detailsId={detailsId} expanded={showMore}
+        onToggle={()=>setShowMore(value=>!value)}/>
        <button type="button" onClick={close}>Close</button>
        <button type="submit" className="tasks-primary">Save task</button></PreviewPanelActions>
     </form>

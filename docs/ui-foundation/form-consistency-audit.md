@@ -35,3 +35,7 @@ The People and Companies directory forms now share the mobile sheet body and act
 Deal milestone and starter-checklist forms share the same Cancel/primary action row as the email milestone form. Due date and required grouping stay visible. Notes sit above the action row under More details, with existing notes open when editing; collapsing does not discard entered notes. The email form adds Cancel without altering explicit date review, suggested dates, duplicate prevention, browser-only source sharing, or the save call. No schema, authentication, or permission changes. Rollback baseline: `255950d` (Cloudflare `6b125652`).
 
 Tablet and landscape checks also exposed stacked record panels overlapping as the workspace shrank the record grid below the height of its contents. The narrow workspace now keeps the grid at its natural height so scrolling, rather than overlap, makes form controls reachable. The wide record layout is unchanged.
+
+## Task editor batch
+
+Quick Create, Tasks and contextual Task entry points share the same editor. Title, related records and current deadline stay visible. More details beside Close and Save task reveals optional task, schedule, reminder, checklist and note fields above the actions. Closing keeps the recoverable draft on this device; the distinct Discard draft action clears it. Existing task defaults, link creation and save semantics, bid protection and completion rules are unchanged. Bulk changes keep their separate explicit review and apply flow. Rollback baseline: `099eaa0` (Cloudflare `3d225847`).

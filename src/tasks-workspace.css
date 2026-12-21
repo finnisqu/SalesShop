@@ -537,3 +537,12 @@
  .tasks-preview-card .tasks-preview-actions-right{justify-content:flex-end}
  .tasks-preview-card .tasks-preview-action-groups button{min-height:44px}
 }
+
+.tasks-editor-optional{display:grid;min-width:0;gap:9px}
+.tasks-editor-draft-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px}
+.tasks-editor-draft-actions p{margin:0}
+.tasks-editor-draft-actions button{
+ min-height:36px;padding:4px 7px;border:0;background:transparent;
+ color:var(--ss-theme-ink);font:inherit;font-size:11px;text-decoration:underline;
+}
+.tasks-editor footer .tasks-editor-more{margin-inline-end:auto}
