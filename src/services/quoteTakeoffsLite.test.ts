@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { Quote,QuoteTakeoffPiece,QuoteLine } from '../types/quote';
+import {quoteLineAmount,quoteTotal,type Quote,type QuoteTakeoffPiece,type QuoteLine} from '../types/quote';
+import {hasLinkedUpgradedEdgeCharge,upgradedEdgeChargePatch} from './quoteUpgradedEdge';
+import {presentItemizedQuoteLines} from './quoteCustomerPresentation';
+import {quickAreaSummary} from './quoteQuickAreaSummary';
 import { applyAreaScopeQuantity,resolveLineAreaScopeState } from './quoteAreaScope';
 import {
   parseInches,isValidTakeoffPiece,takeoffPieceSf,totalTakeoffSf,
   patchQuoteTakeoff,detachQuoteTakeoff,sectionTakeoffSf,newTakeoffPiece,
   takeoffPieceMiterInches,totalBillableMiterInches,roundedBillableTakeoffSf,
+  takeoffPieceUpgradedEdgeLf,totalBillableUpgradedEdgeLf,
   takeoffCustomerDetails,takeoffCustomerSpecs,
 } from './quoteTakeoffsLite';
 
@@ -174,4 +178,62 @@ describe('Takeoffs Lite: precise fractional-inch piece measurements',()=>{
     expect(takeoffCustomerSpecs(quote().sections[1])).toBe('');
   });
 
+});
+
+describe('upgraded edge profile selling charge',()=>{
+  it('measures only checked sides, including island back and repeated pieces',()=>{
+    const p={...piece('island',96,25.5,2),upgradeFront:true,upgradeBack:true,upgradeLeft:true};
+    expect(takeoffPieceUpgradedEdgeLf(p)).toBe(36.25);
+    expect(totalBillableUpgradedEdgeLf([p,{...p,excludedFromQuote:true},piece('flat',96,36),{...p,widthIn:undefined}])).toBe(36.25);
+  });
+  it('defaults manual and live charges to $6 per LF without treating that as internal cost',()=>{
+    const manual=upgradedEdgeChargePatch(quote().sections[0],at);
+    expect(manual).toMatchObject({description:'Upgraded edge profile',rate:6,unitLabel:'LF',pricingMode:'quantity-rate'});
+    expect(manual.quantitySource).toBeUndefined();
+    expect(manual.unitCost).toBeUndefined();
+    const p={...piece('vanity',48,25.5),upgradeRight:true};
+    const measured=patchQuoteTakeoff(quote(),'kitchen',[p],at);
+    const charge={id:'upgrade',kind:'rate',customerVisible:true,includeInTotal:true,...upgradedEdgeChargePatch(measured.sections[0],at)} as QuoteLine;
+    expect(charge.quantity).toBe(2.125);
+    expect(quoteLineAmount(charge)).toBe(12.75);
+    expect(charge.quantitySource).toMatchObject({field:'upgradedEdgeLf',syncMode:'live'});
+    expect(resolveLineAreaScopeState(measured,charge)?.changed).toBe(false);
+  });
+  it('preserves exact sell quantity and customer totals through serialization and rolls hidden charges into the Area',()=>{
+    const p={...piece('island',96,25.5),upgradeFront:true,upgradeRight:true};
+    const q=patchQuoteTakeoff(quote(),'kitchen',[p],at);
+    const charge={id:'upgrade',kind:'rate',customerVisible:true,includeInTotal:true,...upgradedEdgeChargePatch(q.sections[0],at)} as QuoteLine;
+    q.lines.push(charge);
+    const reloaded=JSON.parse(JSON.stringify(q)) as Quote;
+    expect(hasLinkedUpgradedEdgeCharge(reloaded.lines,'kitchen')).toBe(true);
+    const row=presentItemizedQuoteLines(reloaded.lines).find(row=>row.id==='upgrade');
+    expect(row?.amount).toBe(60.75);
+    expect(row?.source?.unitLabel).toBe('LF');
+    const area=reloaded.sections[0],lines=reloaded.lines.filter(l=>l.sectionId===area.id);
+    expect(quickAreaSummary(reloaded,area).total).toBe(lines.reduce((n,l)=>n+quoteLineAmount(l),0));
+    const hidden=lines.map(l=>l.id==='upgrade'?{...l,customerVisible:false}:l);
+    expect(presentItemizedQuoteLines(hidden).reduce((n,l)=>n+l.amount,0)).toBe(lines.reduce((n,l)=>n+quoteLineAmount(l),0));
+    // A legacy measured Area lacking the derived field gets a zero, live charge.
+    const legacy={...area,scope:{takeoffPieces:[piece('flat',96,25.5)]}};
+    expect(upgradedEdgeChargePatch(legacy,at)).toMatchObject({quantity:0,quantitySource:{syncMode:'live',capturedValue:0}});
+  });
+  it('recalculates upgraded edge selling totals when edited, excluded, restored or detached',()=>{
+    const p={...piece('island',96,36,2),upgradeFront:true,upgradeRight:true};
+    const start=patchQuoteTakeoff(quote(),'kitchen',[p],at);
+    const charge={id:'upgrade',kind:'rate',customerVisible:true,includeInTotal:true,...upgradedEdgeChargePatch(start.sections[0],at),rate:8} as QuoteLine;
+    start.lines.push(charge);
+    expect(quoteLineAmount(charge)).toBe(176);
+    const changed=patchQuoteTakeoff(start,'kitchen',[{...p,lengthIn:108}],at);
+    expect(changed.lines.at(-1)?.quantity).toBe(24);
+    expect(quoteLineAmount(changed.lines.at(-1)!)).toBe(192);
+    const struck=patchQuoteTakeoff(changed,'kitchen',[{...p,lengthIn:108,excludedFromQuote:true}],at);
+    expect(struck.lines.at(-1)?.quantity).toBe(0);
+    expect(quoteTotal(struck)).toBe(quoteTotal({...struck,lines:struck.lines.slice(0,-1)}));
+    const restored=patchQuoteTakeoff(struck,'kitchen',[{...p,lengthIn:108}],at);
+    expect(quoteTotal(restored)-quoteTotal({...restored,lines:restored.lines.slice(0,-1)})).toBe(192);
+    const detached=detachQuoteTakeoff(restored,'kitchen');
+    expect(detached.lines.at(-1)?.quantitySource?.syncMode).toBeUndefined();
+    expect(detached.lines.at(-1)?.quantity).toBe(24);
+    expect(detached.lines.at(-1)?.rate).toBe(8);
+  });
 });

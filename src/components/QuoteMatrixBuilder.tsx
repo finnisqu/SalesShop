@@ -1,3 +1,4 @@
+import {UPGRADED_EDGE_CHOICES,hasLinkedUpgradedEdgeCharge,upgradedEdgeChargePatch,DEFAULT_UPGRADED_EDGE_SELL_RATE} from '../services/quoteUpgradedEdge';
 import {QuotePriceRoundingControl} from './QuotePriceRoundingControl';
 import {useQuoteColumnViews} from '../lib/useQuoteColumnViews';
 import {QuoteColumnControls} from './QuoteColumnControls';
@@ -159,6 +160,8 @@ function EdgesCell({quote,section,piece,editable}:{quote:Quote;section:QuoteSect
   label={'Edges for '+piece.name} disabled={!editable} render={()=><div className="qmx-edge-menu">
     {labels.map(([flag,label])=><label key={flag}><input type="checkbox"
      checked={!!piece[flag]} onChange={e=>patch({[flag]:e.target.checked})}/>{label}</label>)}
+    <strong>Upgraded edge profile</strong>
+    {UPGRADED_EDGE_CHOICES.map(([flag,label])=><label key={flag}><input type="checkbox" checked={!!piece[flag]} onChange={e=>patch({[flag]:e.target.checked})}/>Upgrade {label}</label>)}
     <label>Edge profile<input type="text" value={piece.edgeProfile??'Flat'}
      onChange={e=>patch({edgeProfile:e.target.value})}/></label>
     <label>Splash height (in)<CellNumber label="Splash height" value={piece.splashHeightIn??4}
@@ -419,6 +422,12 @@ export function QuoteMatrixBuilder({quote,onAddArea,onLayouts,onCopyArea,onAdvan
     <button type="button" disabled={!editable||!destination} onClick={()=>addCharge(destination==='general'?general?.id:destination,'discount')}>+ Discount</button>
     <button type="button" disabled={!editable||!destination||destination==='general'} onClick={()=>addMiter(destination)}>+ Linked miter</button>
     <details className="qmx-more"><summary>+ Specialty</summary><div>
+     <button type="button" disabled={!editable||!destination} onClick={()=>{
+      const latest=useQuoteStore.getState().quotes.find(q=>q.id===quote.id);
+      const area=latest?.sections.find(s=>s.id===(destination==='general'?general?.id:destination));
+      if(!latest||(destination!=='general'&&!area)||area&&hasLinkedUpgradedEdgeCharge(latest.lines,area.id))return;
+      store.addCatalogLine(quote.id,'rate',upgradedEdgeChargePatch(area));
+     }}>+ Upgraded edge · ${DEFAULT_UPGRADED_EDGE_SELL_RATE}/LF</button>
      {(['product','specialty','freight','tax','tariff','breakage'] as const).map(type=>
       <button key={type} type="button" disabled={!editable||!destination}
        onClick={()=>addOther(destination==='general'?general?.id:destination,type)}>+ {type}</button>)}

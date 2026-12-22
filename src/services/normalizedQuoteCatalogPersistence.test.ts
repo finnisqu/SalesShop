@@ -3,7 +3,9 @@ import {loadNormalizedQuotes} from './normalizedQuoteSync';
 import {buildCatalogQuoteLinePatch} from './catalogQuoteInsertion';
 import {quoteCloudLineReference} from './quoteCloudLineMetadata';
 import {summarizeQuoteInternalPricing} from './quoteInternalPricing';
-import {quoteTotal,type QuoteLine} from '../types/quote';
+import {quoteTotal,type QuoteLine,type QuoteSection} from '../types/quote';
+import {upgradedEdgeChargePatch} from './quoteUpgradedEdge';
+import {patchQuoteTakeoff} from './quoteTakeoffsLite';
 import type {StockMaterial} from '../types/settings';
 import type {SinkModel} from '../types/sink';
 import type {RateBookItem} from '../types/rateBook';
@@ -44,7 +46,7 @@ const asLine=(id:string,kind:QuoteLine['kind'],patch:Partial<QuoteLine>):QuoteLi
 const dbLine=(line:QuoteLine,sortOrder:number):Row=>({
  id:line.id,quote_id:'quote-catalog',section_id:line.sectionId??null,
  kind:line.kind,description:line.description,pricing_mode:line.pricingMode,
- quantity:line.quantity??null,rate:line.rate??null,amount:line.amount??null,
+ quantity:line.quantity??null,quantity_source:freeze(line.quantitySource),rate:line.rate??null,amount:line.amount??null,
  internal_cost:line.internalCost??null,
  customer_visible:line.customerVisible,include_in_total:line.includeInTotal,
  material_reference:freeze(line.materialReference),
@@ -164,5 +166,30 @@ describe('Batch 326 — normalized Catalog Quote reload',()=>{
   expect(quote.history[0].customerTotal).toBe(1700);
   expect(quote.history[0].lines[0].materialReference?.snapshot?.costPerSf).toBe(12);
   expect(quote.history[0].lines[3].otherReference?.snapshot.sellPrice).toBe(95);
+ });
+});
+
+describe('normalized upgraded-edge quote reload',()=>{
+ it('retains selected edges, linked LF, customer rate and the frozen prior revision',async()=>{
+  const area:QuoteSection={id:'kitchen',title:'Kitchen',customerVisible:true,scope:{
+   takeoffPieces:[{id:'top',name:'Island',lengthIn:96,widthIn:25.5,count:2,upgradeBack:true,upgradeRight:true}],
+   upgradedEdgeLf:20.25,
+  }};
+  const charge=asLine('upgrade','rate',upgradedEdgeChargePatch(area));
+  fixture.rows.quotes=[{id:'quote-catalog',quote_number:'Q-20261221-001',document_type:'quote',
+   original_quote_date:'2026-12-21',quote_date:'2026-12-21',revision:1,status:'Draft',title:'Upgraded edge',
+   customer_quantity:true,customer_rate:true,customer_line_amount:true,
+   created_at:'2026-12-21T18:00:00Z',updated_at:'2026-12-21T18:00:00Z'}];
+  fixture.rows.quote_sections=[{id:area.id,quote_id:'quote-catalog',title:area.title,customer_visible:true,scope:freeze(area.scope),sort_order:0}];
+  fixture.rows.quote_lines=[dbLine(charge,0)];
+  fixture.rows.quote_revisions=[{quote_id:'quote-catalog',revision:0,snapshot:{revision:0,status:'Sent',
+   title:'Prior standard edge',customerTotal:0,lines:[],sections:[]}}];
+  const loaded=(await loadNormalizedQuotes('shop'))!.quotes[0];
+  expect(loaded.lines[0]).toMatchObject({quantity:20.25,rate:6,unitLabel:'LF',costCategory:'specialty',
+   quantitySource:{field:'upgradedEdgeLf',syncMode:'live',sectionId:area.id}});
+  expect(quoteTotal(loaded)).toBe(121.5);
+  const changed=patchQuoteTakeoff(loaded,area.id,[{...loaded.sections[0].scope!.takeoffPieces![0],count:1}]);
+  expect(quoteTotal(changed)).toBe(60.75);
+  expect(changed.history[0]).toMatchObject({customerTotal:0,lines:[]});
  });
 });

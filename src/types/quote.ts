@@ -81,6 +81,7 @@ export const QUOTE_AREA_SCOPE_FIELDS = [
   'vanitySinkCount',
   'cutoutCount',
   'miterInches',
+  'upgradedEdgeLf',
 ] as const;
 export type QuoteAreaScopeField = (typeof QUOTE_AREA_SCOPE_FIELDS)[number];
 
@@ -121,6 +122,11 @@ export interface QuoteTakeoffPiece {
   miterFront?: boolean;
   miterLeft?: boolean;
   miterRight?: boolean;
+  /** Explicit countertop edges receiving an upgraded profile; never infer from profile text. */
+  upgradeFront?: boolean;
+  upgradeBack?: boolean;
+  upgradeLeft?: boolean;
+  upgradeRight?: boolean;
   /** Retain measured geometry, but exclude this top and its splashes from the current quote. */
   excludedFromQuote?: boolean;
   /** Keep measured splash edges for later, without billing their material. */
@@ -202,6 +208,8 @@ export interface QuoteAreaScope {
   cutoutCount?: number;
   /** Sum of opted-in miter edges, following source-piece geometry. */
   miterInches?: number;
+  /** Billable linear feet of explicitly selected upgraded countertop edges. */
+  upgradedEdgeLf?: number;
 }
 
 /** Explicit quote-wide internal slab buying group; never automatically changes customer prices. */
