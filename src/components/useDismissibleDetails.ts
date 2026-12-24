@@ -5,7 +5,7 @@ import {useEffect,useRef,type RefObject} from 'react';
  * Outside pointer clicks dismiss without stealing focus; Escape dismisses
  * and returns focus to the menu's own summary control.
  */
-export function useDismissibleDetails(ref:RefObject<HTMLDetailsElement|null>){
+export function useDismissibleDetails(ref:RefObject<HTMLDetailsElement|null>,handleEscape=true){
  useEffect(()=>{
   const outside=(event:PointerEvent)=>{
    const menu=ref.current;
@@ -15,8 +15,10 @@ export function useDismissibleDetails(ref:RefObject<HTMLDetailsElement|null>){
    const menu=ref.current;
    // A menu should only handle Escape from its own focused descendants.
    // Otherwise one keypress closes every open dropdown on the page.
-   if(event.key!=='Escape'||event.defaultPrevented||!menu?.open||
+   if(!handleEscape||event.key!=='Escape'||event.defaultPrevented||!menu?.open||
      !menu.contains(event.target as Node))return;
+   const commandOwner=event.target instanceof Element?event.target.closest('[data-ss-command-menu][open]'):null;
+   if(commandOwner&&commandOwner!==menu&&menu.contains(commandOwner))return;
    event.preventDefault();
    event.stopPropagation();
    menu.open=false;
@@ -28,7 +30,7 @@ export function useDismissibleDetails(ref:RefObject<HTMLDetailsElement|null>){
    document.removeEventListener('pointerdown',outside,true);
    document.removeEventListener('keydown',escape,true);
   };
- },[ref]);
+ },[ref,handleEscape]);
 }
 
 /** The same dismissal contract for controlled, non-details More popovers. */
@@ -53,6 +55,8 @@ export function useDismissiblePopover(
    const innerOpen=event.target instanceof Element
     ?event.target.closest('[data-ss-popover-open="true"]'):null;
    if(innerOpen&&innerOpen!==root&&root.contains(innerOpen))return;
+   const commandOwner=event.target instanceof Element?event.target.closest('[data-ss-command-menu][open]'):null;
+   if(commandOwner&&commandOwner!==root&&root.contains(commandOwner))return;
    event.preventDefault();
    event.stopPropagation();
    latest.current();

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "canonicalRepository": "finnisqu/SalesShop",
+  "canonicalDirectory": "src/ui-shared",
+  "files": {
+    "anchored-popup.ts": "55c32238bb842b30a87082743d242a54b6b780281cdad4bb9fba76860f7f3045",
+    "command-menu.ts": "3adb077c15f151e13eaea7b25538b1a3433363915870abbd2027a75036bd447d"
+  }
+}
